@@ -75,6 +75,8 @@ revoke all on ot_repuestos, ot_repuestos_devoluciones from authenticated, anon;
 create or replace function desde_ot() returns boolean
 language sql stable as $$ select coalesce(current_setting('taller.desde_ot', true), '') = 'si' $$;
 
+-- Solo si todavía no está instalada la versión final (015), para no pisarla al volver a ejecutar.
+do $do$ begin if to_regclass('public.inv_cierres') is null then execute $fn$
 create or replace function tg_movimiento_inventario() returns trigger
 language plpgsql as $$
 begin
@@ -109,7 +111,8 @@ begin
     select id into new.vehiculo_id from vehiculos where clave_movil(codigo) = clave_movil(new.movil) limit 1;
   end if;
   return new;
-end $$;
+end $$
+$fn$; end if; end $do$;
 
 -- ------------------------------------------------- Funciones de bodega
 -- Datos de la OT que van a la salida del kardex.

@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -260,6 +260,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/012_permisos_api.sql` → **Run** (da a los usuarios con sesión acceso a las tablas; necesario en proyectos nuevos de Supabase).
    Y otra con `base_de_datos/013_fase3a_inventario.sql` → **Run** (Inventarios: artículos, saldo inicial, movimientos e importación del kardex).
    Y otra con `base_de_datos/014_fase3b_bodega.sql` → **Run** (bodega: repuestos en la OT con salida automática en el kardex).
+   Y otra con `base_de_datos/015_fase3c_kardex.sql` → **Run** (conteos, comparación mensual y cierre, compras, herramientas, pérdidas, componentes y Hunter).
+   Si ya había ejecutado el 013 antes, vuelva a ejecutarlo una vez **antes** del 015 (guarda el kilometraje con 3 decimales, como el kardex) y después importe otra vez el kardex.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -360,6 +362,20 @@ Use una OT **de prueba**: mientras bodega siga anotando en el kardex anterior, l
 4. En la lista: ✏️ **Corregir** (cambia la misma salida del kardex) o **Anular línea** con motivo; ↺ **Devolución a bodega** (entrada enlazada a la OT).
 5. **Inventarios → Movimientos**, filtro OT: la salida aparece sola con la OT, el móvil, el km y sin S3. Ahí solo se completa el **S3 / E2 / factura**; la cantidad se corrige desde la OT.
 6. Como **maestro**, en la OT (segmento 6) se ve el costo de cada línea y los totales de **repuestos de mecánica** y **de soldadura**. Los extracontables dicen “sin costo (extracontable)”. El técnico ve los repuestos sin costos.
+
+---
+
+## 3e. Probar la entrega 3c (resto del kardex)
+
+Antes: en **Maestros → Parámetros y clave** defina la clave de aprobación, y en **Maestros → Usuarios** dé el permiso **Aprobar ajustes** a quien apruebe.
+
+1. **Resumen:** los cinco grupos del kardex (inventario, despachos con su gráfico por día y repeticiones, insumos, componentes y gestión de bodega). Botones **Reporte de gestión de inventario** y **Reporte de componentes** (Excel o PDF, por mes, año o rango).
+2. **Conteos:** aparecen los conteos del kardex. **Nuevo conteo** (por ejemplo, “Artículos con saldo negativo”) → se cuenta **a ciegas** (no se ve el saldo) → **Terminar y enviar a aprobación** → **Aprobar y ajustar saldos** con la clave. Los ajustes aparecen en Movimientos.
+3. **Comparación mensual:** elija el mes → **Cargar kardex del sistema** (el archivo del sistema contable) o **Pegar saldos del sistema** → escriba el conteo físico (Enter = siguiente fila) → **Ajustar kardex al físico** (clave) → **Cerrar mes** (clave). Con el mes cerrado no se registran movimientos ni despachos con esa fecha; **Reabrir mes** también pide la clave. **Exportar cuadre** baja el Excel.
+   - Al cargar el kardex del sistema con costos, los repuestos de las OT de ese mes se recalculan con el costo nuevo; con el mes cerrado quedan fijos.
+4. **Compras / Herramientas / Pérdida de insumos:** ingreso rápido tipo Excel, formulario, anular con motivo. En una compra, **Registrar entrada a bodega** la marca recibida y registra la entrada.
+5. **Registro de componentes:** matriz y pronóstico por sistema (vencidos, próximos, bajo uso), clic en un móvil para su ficha, historial, **Por confirmar** (✓ es cambio / ✕ relleno), plan semanal, flota y km de Hunter (**Adjuntar reporte de Hunter** o **Pegar**) y parámetros (los cambia el maestro).
+6. **Listas y ajustes:** listas desplegables, estado de la clave y **Descargar el kardex completo (Excel)** con todas las hojas.
 
 ---
 
@@ -495,6 +511,8 @@ Las cuentas están a su nombre. Si en el futuro otra persona debe administrar el
   - `prueba_importar_kardex.mjs <ruta_json> [veces]`: importa el kardex en la base local sin navegador y muestra la verificación.
   - `prueba_bodega.sql`: despacho a la OT por rol, salida automática en el kardex, corrección, devolución, anulación, costos y OT cerrada.
   - `prueba_fase3b.cjs` (después de importar el kardex y `preparar_fase3b.sql`): tablero de bodega, despacho con autollenado de componente, corrección, devolución, anulación, S3 y costos en la OT.
+  - `prueba_kardex3c.sql`: conteo a ciegas y aprobación con clave, carga del sistema contable, costos dudosos, ajuste al físico, recálculo de costos de la OT, cierre y reapertura de mes, compras y Hunter.
+  - `prueba_fase3c.cjs` (después de importar el kardex y `preparar_fase3c.sql`): resumen, conteos, comparación mensual y cierre, compras, herramientas, componentes, Hunter y reportes.
   - `prueba_fase1.cjs`: ingreso, menú por rol, catálogo en cápsulas, técnicos, vehículos, clave, permisos extra y perfil del técnico, en Chrome de PC y de celular (deja capturas).
   - Corren contra PostgreSQL local + PostgREST + `servidor_simulado.mjs`, que imita a Supabase.
 - **Fases siguientes** (sección 10 de la especificación):

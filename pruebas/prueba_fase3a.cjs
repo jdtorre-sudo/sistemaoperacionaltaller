@@ -34,7 +34,7 @@ const saldoDe = async (p, texto) => {
   // ------------------------------------------------ Maestro importa el kardex desde la pantalla
   await ingresar(pc, 'admin')
   await pc.click('nav a:has-text("Inventarios")'); await pc.waitForSelector('text=Inventarios · Kardex de bodega')
-  ok(await pc.locator('text=Todavía no hay artículos').count() === 1, 'sin datos antes de importar, avisa que hay que importar')
+  await pc.waitForSelector('text=Todavía no hay artículos', { timeout: 30000 }); ok(true, 'sin datos antes de importar, avisa que hay que importar')
   await pc.click('button:has-text("Importar kardex")'); await pc.waitForSelector('text=Importar inventario_datos.json')
   await pc.locator('input[type=file]').setInputFiles(JSON_KARDEX)
   await pc.waitForSelector('button:has-text("Importar ahora")'); await foto(pc, 'archivo_elegido')

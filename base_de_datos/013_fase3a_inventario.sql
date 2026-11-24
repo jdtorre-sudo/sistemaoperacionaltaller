@@ -164,7 +164,7 @@ create table if not exists movimientos_inventario (
   factura             text,
   e2                  text,
   s3                  text,
-  km                  numeric(12,1),
+  km                  numeric(14,3),
   llanta              text,
   motivo_llanta       text,
   kit_embrague        text,
@@ -215,6 +215,8 @@ do $$ begin perform aplicar_reglas_comunes(); end $$;
 create or replace function desde_ot() returns boolean
 language sql stable as $$ select coalesce(current_setting('taller.desde_ot', true), '') = 'si' $$;
 
+-- Solo si todavía no está instalada la versión final (015), para no pisarla al volver a ejecutar.
+do $do$ begin if to_regclass('public.inv_cierres') is null then execute $fn$
 create or replace function tg_movimiento_inventario() returns trigger
 language plpgsql as $$
 begin
@@ -249,7 +251,8 @@ begin
     select id into new.vehiculo_id from vehiculos where clave_movil(codigo) = clave_movil(new.movil) limit 1;
   end if;
   return new;
-end $$;
+end $$
+$fn$; end if; end $do$;
 drop trigger if exists t3_movimiento on movimientos_inventario;
 create trigger t3_movimiento before insert or update on movimientos_inventario
   for each row execute function tg_movimiento_inventario();
@@ -328,6 +331,8 @@ drop view if exists v_saldos_articulo;
 drop view if exists v_saldo_inicial;
 drop view if exists v_resumen_inventario;
 drop view if exists v_movimientos_por_mes;
+-- El kardex anota algunos km en miles (271.373): se guardan con 3 decimales, sin redondear.
+alter table movimientos_inventario alter column km type numeric(14,3);
 
 -- Saldo por artículo: conteo inicial + entradas − salidas (como el kardex).
 create view v_saldos_articulo as
@@ -676,6 +681,9 @@ begin
            'saldo_inicial', (select count(*) from saldo_inicial where not anulado),
            'movimientos', (select count(*) from movimientos_inventario where origen = 'kardex' and not anulado),
            'otras', (select jsonb_object_agg(coleccion, n) from (select coleccion, count(*) n from kardex_importado where not eliminado group by 1) z)));
+  if to_regprocedure('aplicar_kardex_importado(uuid)') is not null then
+    v := v || jsonb_build_object('kardex_3c', aplicar_kardex_importado(p_importacion));
+  end if;
   update importaciones_kardex
      set estado = case when v_n = v_ok then 'completa' else 'con diferencias' end,
          verificacion = v, terminado_en = now()
