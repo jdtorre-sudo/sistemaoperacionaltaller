@@ -46,7 +46,7 @@ export default function App() {
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
       {/* ENCABEZADO INDUSTRIAL (franja roja) */}
       <header className="bg-industrial-navy text-white shadow-lg border-b-4 border-industrial-red sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-3">
+        <div className="max-w-[1920px] mx-auto px-4 lg:px-6 py-3 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button className="md:hidden bg-slate-800/90 border border-slate-700 rounded-xl w-10 h-10 flex items-center justify-center" aria-label="Menú" onClick={() => setMenuAbierto(!menuAbierto)}>
               <i className={`fa-solid ${menuAbierto ? 'fa-xmark' : 'fa-bars'}`} />
@@ -77,7 +77,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 py-6 flex-1 w-full flex flex-col md:flex-row gap-6">
+      <div className="max-w-[1920px] mx-auto px-4 lg:px-6 py-6 flex-1 w-full flex flex-col md:flex-row gap-6">
         {/* MENÚ LATERAL DE CÁPSULAS */}
         <aside className={'w-full md:w-64 shrink-0 ' + (menuAbierto ? '' : 'hidden md:block')}>
           <div className="bg-industrial-navy text-white rounded-3xl p-4 shadow-xl border border-slate-800 md:sticky md:top-24">
@@ -119,7 +119,7 @@ export default function App() {
       </div>
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+        <div className="max-w-[1920px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres (Mecánica y Soldadura)</p>
           <p className="text-slate-500">Fase 2 · OT por segmentos y ambientes de taller</p>
         </div>
