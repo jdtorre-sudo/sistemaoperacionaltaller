@@ -10,6 +10,7 @@ import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
+import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
 
 function Segmento({ n, titulo, icono, estado, tono = 'neutro', abierto = true, children }: { n: number | string; titulo: string; icono: string; estado?: string; tono?: TonoInsignia; abierto?: boolean; children: ReactNode }) {
@@ -219,8 +220,8 @@ export default function OrdenDetalle() {
       <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
       </Segmento>
-      <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Fase 4" abierto={false}>
-        <p className="text-xs text-slate-500">En la Fase 4: talleres externos, cotizaciones con cuadro comparativo, aprobación por monto, OC, factura y garantía.</p>
+      <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Talleres externos" tono="info" abierto={false}>
+        <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />
       </Segmento>
 
       {/* SEGMENTO 8 */}
@@ -237,6 +238,17 @@ export default function OrdenDetalle() {
         </div>
         {asignado && !cerrada && <NuevaObservacion codigo={miTecnico!.codigo} onEnviar={t => accion(() => supabase.from('comentarios_ot').insert({ orden_trabajo_id: ot.id, texto: t }), 'Observación guardada', 'Quedó registrada con su código.')} />}
         {!asignado && miTecnico && !cerrada && <p className="text-[11px] text-slate-400">Usted no está asignado a trabajos de esta OT, por eso no puede escribir aquí.</p>}
+      </Segmento>
+
+      {/* FASE 4: CONTROL DE CALIDAD, ACTA Y CIERRE */}
+      <Segmento n="QC" titulo="Control de calidad" icono="fa-clipboard-check" estado="Antes de entregar" tono="info" abierto={false}>
+        <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />
+      </Segmento>
+      <Segmento n="AE" titulo="Acta de entrega" icono="fa-file-signature" abierto={false}>
+        <SegmentoActa ot={ot} cerrada={cerrada} cat={cat} checklistIngreso={d.checklist as any} onCambio={cargar} />
+      </Segmento>
+      <Segmento n="✓" titulo="Cierre de la OT y costos" icono="fa-lock" estado={cerrada ? 'Cerrada' : 'Abierta'} tono={cerrada ? 'ok' : 'alerta'} abierto={cerrada}>
+        <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} />
       </Segmento>
 
       {/* HISTORIAL Y ANULACIÓN */}

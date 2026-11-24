@@ -52,7 +52,7 @@ export default function Inicio() {
           {FASES.map(f => (
             <div key={f.n} className="bg-white p-3.5 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-xs">
               <div><p className="font-bold text-slate-800">Fase {f.n}. {f.t}</p><p className="text-[11px] text-slate-500">{f.d}</p></div>
-              {f.n <= 2 ? <Pildora tipo="ok">LISTA</Pildora> : f.n === 3 ? <Pildora tipo="info">3a y 3b LISTAS · 3c EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
+              {f.n <= 3 ? <Pildora tipo="ok">LISTA</Pildora> : f.n === 4 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
             </div>
           ))}
         </div>

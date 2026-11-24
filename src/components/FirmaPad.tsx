@@ -25,12 +25,12 @@ export default function FirmaPad({ titulo, valor, onChange }: { titulo: string; 
   }, [])
 
   return (
-    <div className="firma">
-      <div className="firma-cab"><span className="etiqueta">{titulo}</span>
-        <button type="button" className="boton chico" onClick={() => { pad.current?.clear(); onChange('') }}>Borrar</button>
+    <div className="space-y-1">
+      <div className="flex items-center justify-between"><span className="etiqueta !mb-0">{titulo}</span>
+        <button type="button" className="text-[11px] font-bold text-industrial-blue" onClick={() => { pad.current?.clear(); onChange('') }}>Borrar</button>
       </div>
-      <canvas ref={lienzo} className={valor ? 'firmado' : ''} />
-      {!valor && <span className="ayuda">Firme con el dedo dentro del recuadro.</span>}
+      <canvas ref={lienzo} className={'w-full h-36 rounded-xl border-2 border-dashed bg-white touch-none ' + (valor ? 'border-emerald-400' : 'border-slate-300')} />
+      {!valor && <span className="text-[11px] text-slate-400">Firme con el dedo o el mouse dentro del recuadro.</span>}
     </div>
   )
 }
