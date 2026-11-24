@@ -5,7 +5,7 @@ import type { Permiso, Rol } from './tipos'
 
 export interface ItemMenu {
   k: string; n: string; icono: string; ruta: string
-  fase?: number              // si existe, todavía no está construido
+  fase?: number | string     // si existe, todavía no está construido
   descripcion?: string        // qué traerá (pantalla "próximamente")
   ver: (rol: Rol, tiene: (p: Permiso) => boolean) => boolean
 }
@@ -23,9 +23,9 @@ export const MENU: ItemMenu[] = [
     descripcion: 'El mismo formato de cápsulas que Soldadura, con los sistemas mecánicos del catálogo de Maestros.' },
   { k: 'tareas', n: 'Trabajos asignados', icono: 'fa-list-check', ruta: '/mis-trabajos', ver: r => r === 'tecnico',
     descripcion: 'Sus trabajos activos en las OT donde está asignado, y el espacio para escribir su observación de técnico.' },
-  { k: 'bodega', n: 'Bodega · OT abiertas', icono: 'fa-boxes-stacked', ruta: '/proximamente/bodega', fase: 3, ver: (r, t) => r === 'maestro' || t('bodega'),
+  { k: 'bodega', n: 'Bodega · OT abiertas', icono: 'fa-boxes-stacked', ruta: '/proximamente/bodega', fase: '3b', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'Tablero de OT abiertas para asignar repuestos: cada línea genera la salida en el kardex con la OT, el móvil y el km.' },
-  { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/proximamente/inventarios', fase: 3, ver: (r, t) => r === 'maestro' || t('bodega'),
+  { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/inventarios', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'El kardex de bodega completo (mismas pestañas) y la importación de inventario_datos.json con verificación de saldos.' },
   { k: 'personal', n: 'Gestión de personal', icono: 'fa-users-gear', ruta: '/proximamente/personal', fase: 5, ver: (r, t) => operan(r) || t('gestion_personal'),
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },

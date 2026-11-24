@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -257,6 +257,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
 4. Otra **New query** con `base_de_datos/009_fase2_ot.sql` → **Run** (OT por segmentos).
    Luego otra con `base_de_datos/010_tempario_mecanica.sql` → **Run** (tempario de mecánica y eléctricos definido con los técnicos).
    Y otra con `base_de_datos/011_tempario_reubicar.sql` → **Run** (pasa dirección, refrigeración e inyección a sus cápsulas).
+   Y otra con `base_de_datos/012_permisos_api.sql` → **Run** (da a los usuarios con sesión acceso a las tablas; necesario en proyectos nuevos de Supabase).
+   Y otra con `base_de_datos/013_fase3a_inventario.sql` → **Run** (Inventarios: artículos, saldo inicial, movimientos e importación del kardex).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -318,6 +320,28 @@ Ingrese como **supervisor** (`jefe`) y siga este guion:
    - Segmento 5: cambie el trabajo 1 a **Terminado**, agregue fotos de antes/después y la observación del supervisor.
    - Pruebe pasar la OT a **Entregado / cerrado** con trabajos pendientes: no lo permite.
 5. **Técnico (en celular):** ingrese como `tecnico` (M01) → **Trabajos asignados** → **Ver OT y observar** → escriba su observación. Queda con su código, fecha y hora, y no la puede editar. No ve cómo cambiar estados.
+
+---
+
+## 3c. Probar la entrega 3a (Inventarios)
+
+Necesita el archivo `inventario_datos.json` más reciente del kardex (OneDrive).
+
+1. Ingrese como **maestro** → **Inventarios** → pestaña **Importar kardex** → **Elegir archivo** → **Importar ahora**.
+   - Tarda menos de un minuto. Al final sale el **Reporte de verificación de saldos**: debe decir **“Todos los saldos coinciden”**.
+   - **Descargar Excel** baja el saldo de cada artículo antes (kardex) y después (sistema).
+   - Se puede volver a importar un archivo más nuevo: lo que ya existe se actualiza, lo nuevo se agrega y lo eliminado en el kardex queda anulado.
+2. **Resumen:** artículos, valor del inventario contable, negativos, bajo mínimo, sin movimiento 60+ días y movimientos por mes.
+3. **Saldo inicial 1-ago:** el conteo oficial, bloqueado, con sus resúmenes por criterio y nota.
+4. **Saldo actual:** busque un artículo y haga clic: se abre su ficha con el kardex (saldo inicial + cada movimiento con su saldo).
+   **Exportar Excel** baja las hojas SALDO INICIAL 1-AGO, MOVIMIENTOS y SALDO ACTUAL con las mismas columnas del kardex.
+5. **Movimientos:**
+   - **Ingreso rápido:** escriba como en Excel (código, salida, móvil…). La fila se guarda sola al pasar a otra fila. Una salida sin OT pide el motivo en Observaciones. Si el artículo no existe, toque **＋ Crear** (queda como extracontable).
+   - **Entrada / Salida con formulario.** Clic en una fila del historial para editarla o **Anular** con motivo.
+   - Filtros por fechas, texto, móvil, OT, quién registró, contables/extracontables, entradas/salidas, salidas contables sin S3 y ajustes.
+6. Ingrese como **bodega**: ve Inventarios sin la pestaña Importar, y sin costos si no tiene el permiso **Ver costos**.
+
+Las pestañas marcadas **3c** (componentes, conteos, comparación mensual, compras, herramientas, pérdidas, listas y ajustes) se construyen en la entrega 3c; sus datos ya quedan guardados al importar.
 
 ---
 
@@ -449,6 +473,8 @@ Las cuentas están a su nombre. Si en el futuro otra persona debe administrar el
   - `prueba_maestros.sql`: permisos de Maestros por rol, tarifas ocultas al técnico, clave de aprobación, unidades rentadas, catálogo y preventivos.
   - `prueba_ot.sql`: OT por segmentos, cálculo de horas y reparto, hallazgos, novedades, observaciones y cierre, por rol.
   - `prueba_fase2.cjs`: abrir OT, foto, cápsulas, reparto 70/30, inspeccionado OK, imprevisto, segmentos y técnico en celular.
+  - `prueba_fase3a.cjs` (con `KARDEX_JSON=ruta`): importar el kardex desde la pantalla, verificación de saldos, ingreso rápido, formulario, anulación y permisos de bodega.
+  - `prueba_importar_kardex.mjs <ruta_json> [veces]`: importa el kardex en la base local sin navegador y muestra la verificación.
   - `prueba_fase1.cjs`: ingreso, menú por rol, catálogo en cápsulas, técnicos, vehículos, clave, permisos extra y perfil del técnico, en Chrome de PC y de celular (deja capturas).
   - Corren contra PostgreSQL local + PostgREST + `servidor_simulado.mjs`, que imita a Supabase.
 - **Fases siguientes** (sección 10 de la especificación):

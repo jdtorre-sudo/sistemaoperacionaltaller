@@ -16,6 +16,7 @@ import NuevaOrden from './paginas/NuevaOrden'
 import OrdenDetalle from './paginas/OrdenDetalle'
 import Ambiente from './paginas/Ambiente'
 import MisTrabajos from './paginas/MisTrabajos'
+import Inventarios from './paginas/Inventarios'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -109,6 +110,8 @@ export default function App() {
             <Route path="/ot/:id" element={<OrdenDetalle />} />
             <Route path="/ambiente/:taller" element={<Ambiente />} />
             <Route path="/mis-trabajos" element={<MisTrabajos />} />
+            <Route path="/inventarios" element={<Inventarios />} />
+            <Route path="/inventarios/:pestana" element={<Inventarios />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
