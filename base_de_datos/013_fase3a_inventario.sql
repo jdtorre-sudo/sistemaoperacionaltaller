@@ -211,13 +211,26 @@ create table if not exists kardex_importado (
 do $$ begin perform aplicar_reglas_comunes(); end $$;
 
 -- ------------------------------------------------- Reglas de un movimiento
+-- (Misma definición que en 014: así da igual el orden en que se vuelvan a ejecutar.)
+create or replace function desde_ot() returns boolean
+language sql stable as $$ select coalesce(current_setting('taller.desde_ot', true), '') = 'si' $$;
+
 create or replace function tg_movimiento_inventario() returns trigger
 language plpgsql as $$
 begin
   if importando() then return new; end if;
   if tg_op = 'UPDATE' and old.origen = 'kardex' and new.anulado = old.anulado then
-    -- Se permite corregir datos de un movimiento importado, nunca su origen.
     new.origen := old.origen;
+  end if;
+  if tg_op = 'UPDATE' and old.origen = 'ot' and not desde_ot() then
+    if new.articulo_id is distinct from old.articulo_id or new.entrada is distinct from old.entrada
+       or new.salida is distinct from old.salida or new.orden_trabajo_id is distinct from old.orden_trabajo_id
+       or new.anulado is distinct from old.anulado or new.fecha is distinct from old.fecha or new.origen is distinct from old.origen then
+      raise exception 'Este movimiento es un despacho a la OT %: corríjalo desde la OT (segmento Repuestos).', coalesce(old.ot_referencia, '');
+    end if;
+  end if;
+  if tg_op = 'INSERT' and new.origen = 'ot' and not desde_ot() then
+    raise exception 'Los despachos a una OT se registran desde la OT.';
   end if;
   if new.entrada > 0 and new.salida > 0 then raise exception 'Ponga entrada o salida, no las dos.'; end if;
   if not (new.entrada > 0 or new.salida > 0) then raise exception 'Falta la cantidad.'; end if;

@@ -353,7 +353,9 @@ function FormMovimiento({ mov, dirInicial, buscar, listas, puede, onCerrar, onGu
   const [ocupado, setOcupado] = useState(false)
   const it = v.cod ? buscar(v.cod) : null
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value })
-  const editable = puede && !mov?.anulado && claveOk
+  const deOT = mov?.origen === 'ot'
+  const editable = puede && !mov?.anulado && claveOk && !deOT
+  const editableDoc = puede && !mov?.anulado && claveOk
 
   async function guardar(otro: boolean) {
     msg.limpiar()
@@ -364,6 +366,12 @@ function FormMovimiento({ mov, dirInicial, buscar, listas, puede, onCerrar, onGu
     let km: number | null = null
     if (v.km?.trim()) { km = pNum(v.km); if (km === null) { msg.mal('Kilometraje no válido.'); return } }
     if (dir === 'S' && !v.ot?.trim() && !v.observacion?.trim() && !mov?.orden_trabajo_id) { msg.mal('Una salida sin OT necesita el motivo en Observaciones.'); return }
+    if (deOT && mov) {
+      setOcupado(true)
+      try { await guardarMovimiento(mov.id, { s3: v.s3?.trim(), e2: v.e2?.trim(), factura: v.factura?.trim() }); toast('Movimiento guardado', 'S3 / E2 actualizados'); onGuardado(); onCerrar() }
+      catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+      return
+    }
     setOcupado(true)
     try {
       await guardarMovimiento(mov?.id || null, {
@@ -384,7 +392,7 @@ function FormMovimiento({ mov, dirInicial, buscar, listas, puede, onCerrar, onGu
   }
 
   const campo = (k: string, h: string, extra: Record<string, unknown> = {}) => (
-    <Campo etiqueta={h}><input className="campo-texto" value={v[k] || ''} onChange={set(k)} disabled={!editable} {...extra} /></Campo>
+    <Campo etiqueta={h}><input className="campo-texto" value={v[k] || ''} onChange={set(k)} disabled={!(['s3', 'e2', 'factura'].includes(k) ? editableDoc : editable)} {...extra} /></Campo>
   )
   const lista = (k: string, h: string) => (
     <Campo etiqueta={h}><select className="campo-texto" value={v[k] || ''} onChange={set(k)} disabled={!editable}>
@@ -395,12 +403,13 @@ function FormMovimiento({ mov, dirInicial, buscar, listas, puede, onCerrar, onGu
   return (
     <Modal titulo={mov ? 'Editar movimiento' : 'Nuevo movimiento'} icono="fa-arrow-right-arrow-left" onCerrar={onCerrar} ancho="max-w-3xl"
       pie={<>
-        {mov && puede && !mov.anulado && claveOk && <BotonAnular onAnular={async m => { await anularMovimiento(mov.id, m); toast('Movimiento anulado'); onGuardado(); onCerrar() }} />}
+        {mov && puede && !mov.anulado && claveOk && !deOT && <BotonAnular onAnular={async m => { await anularMovimiento(mov.id, m); toast('Movimiento anulado'); onGuardado(); onCerrar() }} />}
         <span className="flex-1" />
         {!mov && editable && <button type="button" className="btn-gris" disabled={ocupado} onClick={() => void guardar(true)}>Guardar y registrar otro</button>}
-        {editable && <button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar(false)}><i className="fa-solid fa-floppy-disk" />Guardar</button>}
+        {editableDoc && <button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar(false)}><i className="fa-solid fa-floppy-disk" />Guardar</button>}
       </>}>
       {mov?.anulado && <Aviso tipo="alerta">Movimiento anulado: {mov.anulado_motivo}</Aviso>}
+      {deOT && !mov?.anulado && <Aviso tipo="info">Este movimiento es un despacho a la <b>{mov?.ot_numero || mov?.ot_referencia}</b>. La cantidad, el artículo y la anulación se corrigen desde la OT (segmento Repuestos). Aquí solo se completan el S3, el E2 y la factura.</Aviso>}
       {mov?.ajuste && !claveOk && (
         <div className="space-y-2">
           <Aviso tipo="alerta">Este movimiento es un ajuste de saldo aprobado. Modificarlo requiere la clave de aprobación.</Aviso>

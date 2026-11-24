@@ -1,0 +1,329 @@
+// Segmento 6 de la OT: repuestos e insumos despachados por bodega.
+// Cada línea genera sola la salida en el kardex (con la OT, el móvil y el km del segmento 1).
+import { useEffect, useMemo, useState } from 'react'
+import { supabase, ok, mensajeError } from '../../lib/supabase'
+import { useSesion } from '../../lib/sesion'
+import { fM, fN, leerListasKardex, leerSaldos, norm, pNum, type SaldoArticulo } from '../../lib/inventario'
+import { fechaHora, nombreTaller } from '../../lib/formato'
+import type { Trabajo } from '../../lib/ot'
+import type { SistemaPreventivo, Taller, Tecnico } from '../../lib/tipos'
+import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from '../ui'
+import { PildoraTipo } from '../TablaKardex'
+
+export interface LineaRepuesto {
+  id: string; numero_linea: number; articulo_id: string; codigo: string | null; articulo: string; tipo: string
+  cantidad: number; devuelto: number; neto: number; tecnico_id: string | null; tecnico_codigo: string | null; tecnico_nombre: string | null
+  trabajo_id: string | null; trabajo_linea: number | null; trabajo_sistema: string | null; trabajo_intervencion: string | null; taller: Taller
+  llanta: string | null; motivo_llanta: string | null; kit_embrague: string | null; frenos: string | null; aceite: string | null; inyeccion: string | null
+  observacion: string | null; fecha: string; s3: string | null; despachado_por: string; creado_en: string; anulado: boolean; anulado_motivo: string | null
+  devoluciones: { cantidad: number; motivo: string; fecha: string }[]; costo_unitario: number | null; costo_total: number | null
+}
+
+export async function leerRepuestos(ot: string): Promise<LineaRepuesto[]> {
+  return (ok(await supabase.from('v_ot_repuestos').select('*').eq('orden_trabajo_id', ot).order('numero_linea')) as LineaRepuesto[])
+    .map(r => ({ ...r, cantidad: Number(r.cantidad), devuelto: Number(r.devuelto), neto: Number(r.neto), costo_total: r.costo_total === null ? null : Number(r.costo_total) }))
+}
+
+const CAMPOS_COMP = ['llanta', 'motivo_llanta', 'kit_embrague', 'frenos', 'aceite', 'inyeccion'] as const
+
+/** Sistema preventivo del repuesto: primero por el trabajo (intervención enlazada), si no por el nombre del artículo. */
+function detectarSistema(art: SaldoArticulo | null, trabajo: Trabajo | undefined, enlaces: Record<string, string>, prev: SistemaPreventivo[]): { codigo: string; por: string } | null {
+  const porId = new Map(prev.map(p => [p.id, p]))
+  if (trabajo && enlaces[trabajo.intervencion_id]) { const p = porId.get(enlaces[trabajo.intervencion_id]); if (p) return { codigo: p.codigo, por: 'el trabajo' } }
+  if (!art) return null
+  const n = norm(art.nombre), lista = (s?: string | null) => String(s || '').split(',').map(x => norm(x)).filter(Boolean)
+  for (const p of prev) {
+    if (lista(p.excluye).some(w => n.includes(w))) continue
+    if (lista(p.incluye).some(w => n.includes(w))) return { codigo: p.codigo, por: 'el nombre del artículo' }
+  }
+  return null
+}
+/** Valores sugeridos para los campos de componente del kardex. */
+function sugerencia(codigo: string, art: SaldoArticulo | null): Partial<Record<typeof CAMPOS_COMP[number], string>> {
+  const n = norm(art?.nombre)
+  if (codigo === 'aceite') return { aceite: 'MOTOR' }
+  if (codigo === 'caja') return { aceite: /CORONA|DIFERENCIAL/.test(n) && !/CAJA|TRANSMISION/.test(n) ? 'CORONA' : 'CAJA' }
+  if (codigo === 'embrague') return { kit_embrague: /PLATO/.test(n) && !/KIT/.test(n) ? 'PLATO' : /VOLANTE/.test(n) ? 'VOLANTE' : 'COMPLETO' }
+  if (codigo === 'frenos') return { frenos: 'ZAPATAS COMPLETAS' }
+  if (codigo === 'inyeccion') return { inyeccion: /BOMBA/.test(n) && /INYECTOR/.test(n.replace(/BOMBA DE INYECCION|BOMBA INYECCION/g, '')) ? 'BOMBA E INYECTORES' : /BOMBA/.test(n) ? 'BOMBA' : 'INYECTORES' }
+  if (codigo === 'llantas') return { llanta: art?.nombre || '' }
+  return {}
+}
+
+export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, preventivos, onCambio }: {
+  ot: string; otNumero: string; cerrada: boolean; trabajos: Trabajo[]; tecnicos: Tecnico[]; preventivos: SistemaPreventivo[]; onCambio?: () => void
+}) {
+  const { tiene } = useSesion()
+  const toast = useToast()
+  const bodega = tiene('bodega'), costos = tiene('ver_costos')
+  const [lineas, setLineas] = useState<LineaRepuesto[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [form, setForm] = useState<LineaRepuesto | null | undefined>(undefined)
+  const [devolver, setDevolver] = useState<LineaRepuesto | null>(null)
+
+  const cargar = async () => { try { setLineas(await leerRepuestos(ot)); setError(null) } catch (e) { setError(mensajeError(e)) } }
+  useEffect(() => { void cargar() // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ot])
+  const recargar = async () => { await cargar(); onCambio?.() }
+
+  const vivas = (lineas || []).filter(l => !l.anulado)
+  const total = (tl?: Taller) => vivas.filter(l => !tl || l.taller === tl).reduce((a, l) => a + (l.costo_total || 0), 0)
+  const puede = bodega && !cerrada
+
+  return (
+    <div className="space-y-3">
+      {error && <Aviso tipo="mal">{error}</Aviso>}
+      <div className="flex flex-wrap items-center gap-2 justify-between">
+        <p className="text-xs text-slate-500">Los registra bodega cuando el técnico retira en ventanilla. Cada línea genera la salida en el kardex con la OT, el móvil y el km (S3 se completa después en Inventarios → Movimientos).</p>
+        {puede && <button type="button" className="btn-rojo" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Despachar repuesto</button>}
+      </div>
+      {lineas && !lineas.length && <p className="text-xs text-slate-400 font-semibold">Todavía no se han despachado repuestos a esta OT.</p>}
+      {!!lineas?.length && (
+        <div className="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+              <tr>
+                <th className="p-2 text-left">#</th><th className="p-2 text-left">Artículo</th><th className="p-2 text-right">Cantidad</th>
+                <th className="p-2 text-left">Retira</th><th className="p-2 text-left">Trabajo / taller</th><th className="p-2 text-left">Componente</th>
+                <th className="p-2 text-left">Despacho</th>{costos && <th className="p-2 text-right">Costo</th>}{puede && <th className="p-2" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {lineas.map(l => (
+                <tr key={l.id} className={l.anulado ? 'opacity-50 line-through' : ''}>
+                  <td className="p-2 font-bold text-slate-400">{l.numero_linea}</td>
+                  <td className="p-2 min-w-[200px]"><div className="font-bold text-slate-800">{l.articulo}</div><div className="flex gap-1 items-center mt-0.5">{l.codigo && <span className="text-slate-400">{l.codigo}</span>}<PildoraTipo tipo={l.tipo} /></div></td>
+                  <td className="p-2 text-right whitespace-nowrap"><b>{fN(l.neto)}</b>{l.devuelto > 0 && <div className="text-[10px] text-emerald-600">{fN(l.cantidad)} − {fN(l.devuelto)} devuelto</div>}</td>
+                  <td className="p-2">{l.tecnico_codigo && <Pildora tipo="marino">{l.tecnico_codigo}</Pildora>} <span className="text-slate-500">{l.tecnico_nombre}</span></td>
+                  <td className="p-2">{l.trabajo_linea ? <>Trabajo {l.trabajo_linea}: {l.trabajo_intervencion}</> : <span className="text-slate-500">Sin trabajo concreto</span>}
+                    <div><Pildora tipo={l.taller === 'mecanica' ? 'info' : 'mal'}>{nombreTaller(l.taller)}</Pildora></div></td>
+                  <td className="p-2 text-slate-600">{CAMPOS_COMP.map(k => l[k]).filter(Boolean).join(' · ')}</td>
+                  <td className="p-2 text-slate-500 whitespace-nowrap">{fechaHora(l.creado_en)}<div>{l.despachado_por}{l.s3 && <> · S3 {l.s3}</>}</div>
+                    {l.anulado && <div className="text-industrial-red no-underline">Anulada: {l.anulado_motivo}</div>}</td>
+                  {costos && <td className="p-2 text-right whitespace-nowrap">{l.tipo === 'CONTABLE' ? <><b>{fM(l.costo_total)}</b><div className="text-[10px] text-slate-400">{fM(l.costo_unitario)} c/u</div></> : <span className="text-[10px] text-violet-700 font-bold">sin costo (extracontable)</span>}</td>}
+                  {puede && <td className="p-2 whitespace-nowrap text-right">{!l.anulado && <>
+                    <button type="button" className="btn-gris !px-2.5 !py-1.5" title="Corregir" onClick={() => setForm(l)}><i className="fa-solid fa-pen" /></button>{' '}
+                    <button type="button" className="btn-gris !px-2.5 !py-1.5" title="Devolución a bodega" onClick={() => setDevolver(l)} disabled={l.neto <= 0}><i className="fa-solid fa-rotate-left" /></button>
+                  </>}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {costos && vivas.length > 0 && (
+        <div className="flex flex-wrap gap-2 justify-end text-xs">
+          <span className="tarjeta px-3 py-2">Repuestos mecánica: <b>{fM(total('mecanica'))}</b></span>
+          <span className="tarjeta px-3 py-2">Repuestos soldadura: <b>{fM(total('soldadura'))}</b></span>
+          <span className="tarjeta px-3 py-2 border-industrial-navy">Total repuestos: <b>{fM(total())}</b></span>
+        </div>
+      )}
+      {form !== undefined && <FormRepuesto ot={ot} otNumero={otNumero} linea={form} trabajos={trabajos.filter(t => !t.anulado)} tecnicos={tecnicos} preventivos={preventivos}
+        onCerrar={() => setForm(undefined)} onGuardado={async (t, m, alerta) => { toast(t, m, alerta ? 'alerta' : 'ok'); await recargar() }} />}
+      {devolver && <ModalDevolucion linea={devolver} onCerrar={() => setDevolver(null)} onGuardado={async m => { toast('Devolución registrada', m); await recargar() }} />}
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------- Despachar / corregir una línea
+let cacheArticulos: SaldoArticulo[] | null = null
+
+function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, onCerrar, onGuardado }: {
+  ot: string; otNumero: string; linea: LineaRepuesto | null; trabajos: Trabajo[]; tecnicos: Tecnico[]; preventivos: SistemaPreventivo[]
+  onCerrar: () => void; onGuardado: (titulo: string, msg?: string, alerta?: boolean) => Promise<void>
+}) {
+  const msg = useMensaje()
+  const [articulos, setArticulos] = useState<SaldoArticulo[] | null>(cacheArticulos)
+  const [listas, setListas] = useState<Record<string, string[]>>({})
+  const [enlaces, setEnlaces] = useState<Record<string, string>>({})
+  const [buscar, setBuscar] = useState('')
+  const [art, setArt] = useState<SaldoArticulo | null>(null)
+  const [v, setV] = useState<Record<string, string>>(() => linea ? {
+    cantidad: String(linea.cantidad), tecnico_id: linea.tecnico_id || '', trabajo_id: linea.trabajo_id || '', taller: linea.trabajo_id ? '' : linea.taller,
+    observacion: linea.observacion || '', ...Object.fromEntries(CAMPOS_COMP.map(k => [k, linea[k] || '']))
+  } : { cantidad: '1', tecnico_id: '', trabajo_id: trabajos.length === 1 ? trabajos[0].id : '', taller: '', observacion: '' })
+  const [tocados, setTocados] = useState<Set<string>>(new Set(linea ? CAMPOS_COMP : []))
+  const [ocupado, setOcupado] = useState(false)
+
+  useEffect(() => {
+    if (!articulos) leerSaldos().then(a => { cacheArticulos = a; setArticulos(a) }).catch(e => msg.mal(mensajeError(e)))
+    leerListasKardex().then(setListas).catch(() => undefined)
+    const ids = [...new Set(trabajos.map(t => t.intervencion_id))]
+    if (ids.length) supabase.from('intervenciones').select('id, sistema_preventivo_id').in('id', ids)
+      .then(r => setEnlaces(Object.fromEntries(((r.data || []) as { id: string; sistema_preventivo_id: string | null }[]).filter(x => x.sistema_preventivo_id).map(x => [x.id, x.sistema_preventivo_id as string]))))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { if (linea && articulos && !art) setArt(articulos.find(a => a.id === linea.articulo_id) || null) }, [articulos, linea, art])
+
+  const trabajo = trabajos.find(t => t.id === v.trabajo_id)
+  const sistema = useMemo(() => detectarSistema(art, trabajo, enlaces, preventivos), [art, trabajo, enlaces, preventivos])
+  // Autollenado de los campos de componente (sin pisar lo que el bodeguero ya eligió)
+  const [auto, setAuto] = useState<string[]>([])
+  useEffect(() => {
+    if (linea && !art) return
+    const s = sistema ? sugerencia(sistema.codigo, art) : {}
+    setV(x => {
+      const n = { ...x }
+      for (const k of auto) if (!tocados.has(k)) n[k] = ''          // quita lo sugerido antes
+      for (const [k, val] of Object.entries(s)) if (!tocados.has(k) && !n[k]) n[k] = val as string
+      return n
+    })
+    setAuto(Object.keys(s).filter(k => !tocados.has(k)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sistema?.codigo, art?.id])
+
+  const resultados = useMemo(() => {
+    if (!articulos || !buscar.trim() || art) return []
+    const q = norm(buscar)
+    const exactos = articulos.filter(a => norm(a.codigo) === q)
+    const resto = articulos.filter(a => norm(a.codigo) !== q && (norm(a.codigo).includes(q) || norm(a.nombre).includes(q)))
+    return [...exactos, ...resto].slice(0, 25)
+  }, [articulos, buscar, art])
+
+  // Técnicos: primero los asignados a la OT
+  const asignados = new Set(trabajos.flatMap(t => t.tecnicos.map(x => x.tecnico_id)))
+  const tecOrden = [...tecnicos.filter(t => t.activo && asignados.has(t.id)), ...tecnicos.filter(t => t.activo && !asignados.has(t.id))]
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    setV({ ...v, [k]: e.target.value }); if ((CAMPOS_COMP as readonly string[]).includes(k)) setTocados(new Set([...tocados, k]))
+  }
+  const cant = pNum(v.cantidad)
+  const saldoDespues = art && cant ? art.saldo - cant + (linea ? linea.cantidad : 0) : null
+
+  async function guardar() {
+    msg.limpiar()
+    if (!art) { msg.mal('Elija el artículo.'); return }
+    if (!cant || cant <= 0) { msg.mal('La cantidad debe ser mayor a 0.'); return }
+    if (!v.tecnico_id) { msg.mal('Elija el técnico que retira.'); return }
+    if (!v.trabajo_id && !v.taller) { msg.mal('Elija el trabajo al que va el repuesto, o el taller si no corresponde a un trabajo concreto.'); return }
+    const datos = { cantidad: cant, tecnico_id: v.tecnico_id, trabajo_id: v.trabajo_id || null, taller: v.trabajo_id ? null : v.taller, observacion: v.observacion,
+      ...Object.fromEntries(CAMPOS_COMP.map(k => [k, v[k] || null])) }
+    setOcupado(true)
+    try {
+      const r = linea
+        ? await supabase.rpc('editar_repuesto', { p_id: linea.id, p: datos })
+        : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id } })
+      if (r.error) throw new Error(mensajeError(r.error))
+      const saldo = Number((r.data as { saldo: number }).saldo)
+      cacheArticulos = null
+      await onGuardado(linea ? 'Línea corregida' : 'Repuesto despachado', `${art.nombre} · saldo ${fN(saldo)}${saldo < 0 ? ' ⚠ NEGATIVO' : ''}`, saldo < 0)
+      onCerrar()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+
+  const lista = (k: string, h: string, opciones: string[]) => (
+    <Campo etiqueta={h}><select className="campo-texto" value={v[k] || ''} onChange={set(k)}>
+      <option value="" />{opciones.map(o => <option key={o}>{o}</option>)}{v[k] && !opciones.includes(v[k]) && <option>{v[k]}</option>}
+    </select></Campo>
+  )
+
+  return (
+    <Modal titulo={linea ? `Corregir línea ${linea.numero_linea} · ${otNumero}` : `Despachar repuesto · ${otNumero}`} icono="fa-boxes-stacked" onCerrar={onCerrar} ancho="max-w-3xl"
+      pie={<>
+        {linea && <BotonAnular texto="Anular línea" onAnular={async m => {
+          const r = await supabase.rpc('anular_repuesto', { p_id: linea.id, p_motivo: m }); if (r.error) { msg.mal(mensajeError(r.error)); return }
+          cacheArticulos = null; await onGuardado('Línea anulada', 'Su salida del kardex también quedó anulada.'); onCerrar()
+        }} />}
+        <span className="flex-1" />
+        <button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
+        <button type="button" className="btn-rojo" disabled={ocupado || (!!linea && !art)} onClick={() => void guardar()}><i className="fa-solid fa-check" />{linea ? 'Guardar corrección' : 'Despachar'}</button>
+      </>}>
+      {/* Artículo */}
+      {art ? (
+        <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div className="flex-1 min-w-0"><b className="text-slate-800">{art.nombre}</b> <span className="text-slate-400">{art.codigo}</span>
+            <div className="flex gap-2 items-center mt-1"><PildoraTipo tipo={art.tipo} /><span>Saldo actual <b className={art.saldo < 0 ? 'text-industrial-red' : ''}>{fN(art.saldo)}</b></span></div></div>
+          {!linea && <button type="button" className="btn-gris" onClick={() => { setArt(null); setTocados(new Set()); setV(x => ({ ...x, ...Object.fromEntries(CAMPOS_COMP.map(k => [k, ''])) })) }}>Cambiar</button>}
+        </div>
+      ) : (
+        <Campo etiqueta="Artículo (código o nombre)">
+          <input className="campo-texto" autoFocus placeholder={articulos ? 'Escriba el código o parte del nombre…' : 'Cargando artículos…'} value={buscar} onChange={e => setBuscar(e.target.value)} />
+          {resultados.length > 0 && (
+            <div className="border border-slate-200 rounded-xl mt-1 max-h-64 overflow-auto custom-scrollbar divide-y divide-slate-100">
+              {resultados.map(a => (
+                <button key={a.id} type="button" className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center gap-2" onClick={() => setArt(a)}>
+                  <span className="flex-1 min-w-0"><b>{a.nombre}</b> <span className="text-slate-400">{a.codigo}</span></span>
+                  <PildoraTipo tipo={a.tipo} /><span className={'w-16 text-right font-bold ' + (a.saldo <= 0 ? 'text-industrial-red' : '')}>{fN(a.saldo)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {articulos && buscar.trim() && !resultados.length && <p className="text-[11px] text-industrial-red mt-1">No hay artículos con ese código o nombre. Créelo en Inventarios → Saldo actual.</p>}
+        </Campo>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <Campo etiqueta="Cantidad" ayuda={saldoDespues !== null ? <span className={saldoDespues < 0 ? 'text-industrial-red font-bold' : ''}>Saldo después: {fN(saldoDespues)}{saldoDespues < 0 && ' ⚠ quedará en negativo'}</span> : undefined}>
+          <input className="campo-texto" inputMode="decimal" value={v.cantidad} onChange={set('cantidad')} />
+        </Campo>
+        <div className="md:col-span-2">
+          <Campo etiqueta="Técnico que retira">
+            <select className="campo-texto" value={v.tecnico_id} onChange={set('tecnico_id')}>
+              <option value="">— Elija —</option>
+              {tecOrden.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}{asignados.has(t.id) ? ' (asignado a la OT)' : ''}</option>)}
+            </select>
+          </Campo>
+        </div>
+        <div className="col-span-2">
+          <Campo etiqueta="Trabajo al que va">
+            <select className="campo-texto" value={v.trabajo_id} onChange={set('trabajo_id')}>
+              <option value="">— No corresponde a un trabajo concreto —</option>
+              {trabajos.map(t => <option key={t.id} value={t.id}>{t.numero_linea}. [{nombreTaller(t.taller)}] {t.sistema_nombre} · {t.intervencion_nombre}</option>)}
+            </select>
+          </Campo>
+        </div>
+        <Campo etiqueta="Taller">
+          {v.trabajo_id ? <input className="campo-texto" disabled value={nombreTaller(trabajo?.taller || '')} /> : (
+            <select className="campo-texto" value={v.taller} onChange={set('taller')}>
+              <option value="">— Elija —</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option>
+            </select>
+          )}
+        </Campo>
+      </div>
+
+      <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+        <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">Cambio de componente (alimenta Preventivos)
+          {sistema && <span className="normal-case font-semibold text-emerald-700"> · {preventivos.find(p => p.codigo === sistema.codigo)?.nombre || sistema.codigo}, detectado por {sistema.por}</span>}</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <Campo etiqueta="Descripción llanta"><input className="campo-texto" value={v.llanta || ''} onChange={set('llanta')} /></Campo>
+          {lista('motivo_llanta', 'Motivo cambio llanta', listas.motivo_llanta || [])}
+          {lista('kit_embrague', 'Cambio kit de embrague', listas.kit_embrague || [])}
+          {lista('frenos', 'Cambio de frenos', listas.frenos || [])}
+          {lista('aceite', 'Cambio de aceite', listas.aceite || [])}
+          {lista('inyeccion', 'Trabajo de inyección', listas.inyeccion || [])}
+        </div>
+      </div>
+      <Campo etiqueta="Observación (opcional)"><input className="campo-texto" value={v.observacion} onChange={set('observacion')} /></Campo>
+      {msg.vista}
+    </Modal>
+  )
+}
+
+function ModalDevolucion({ linea, onCerrar, onGuardado }: { linea: LineaRepuesto; onCerrar: () => void; onGuardado: (m: string) => Promise<void> }) {
+  const msg = useMensaje()
+  const [cant, setCant] = useState(String(linea.neto))
+  const [motivo, setMotivo] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  async function guardar() {
+    const c = pNum(cant)
+    if (!c || c <= 0) { msg.mal('La cantidad debe ser mayor a 0.'); return }
+    if (c > linea.neto) { msg.mal(`Solo se pueden devolver ${fN(linea.neto)}.`); return }
+    if (motivo.trim().length < 3) { msg.mal('Escriba el motivo de la devolución.'); return }
+    setOcupado(true)
+    try {
+      const r = await supabase.rpc('devolver_repuesto', { p_id: linea.id, p_cantidad: c, p_motivo: motivo.trim() })
+      if (r.error) throw new Error(mensajeError(r.error))
+      cacheArticulos = null
+      await onGuardado(`${fN(c)} × ${linea.articulo} · saldo ${fN((r.data as { saldo: number }).saldo)}`); onCerrar()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo={`Devolución a bodega · línea ${linea.numero_linea}`} icono="fa-rotate-left" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-verde" disabled={ocupado} onClick={() => void guardar()}>Registrar devolución</button></>}>
+      <p><b>{linea.articulo}</b> · despachado {fN(linea.cantidad)}{linea.devuelto > 0 && <>, ya devuelto {fN(linea.devuelto)}</>}</p>
+      <Campo etiqueta="Cantidad que regresa"><input className="campo-texto" inputMode="decimal" value={cant} onChange={e => setCant(e.target.value)} /></Campo>
+      <Campo etiqueta="Motivo"><input className="campo-texto" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej.: sobró, no era la medida" /></Campo>
+      <p className="text-[11px] text-slate-500">Genera una entrada en el kardex enlazada a la misma OT y resta de esta línea.</p>
+      {msg.vista}
+    </Modal>
+  )
+}

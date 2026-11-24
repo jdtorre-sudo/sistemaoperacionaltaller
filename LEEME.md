@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -259,6 +259,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/011_tempario_reubicar.sql` → **Run** (pasa dirección, refrigeración e inyección a sus cápsulas).
    Y otra con `base_de_datos/012_permisos_api.sql` → **Run** (da a los usuarios con sesión acceso a las tablas; necesario en proyectos nuevos de Supabase).
    Y otra con `base_de_datos/013_fase3a_inventario.sql` → **Run** (Inventarios: artículos, saldo inicial, movimientos e importación del kardex).
+   Y otra con `base_de_datos/014_fase3b_bodega.sql` → **Run** (bodega: repuestos en la OT con salida automática en el kardex).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -342,6 +343,23 @@ Necesita el archivo `inventario_datos.json` más reciente del kardex (OneDrive).
 6. Ingrese como **bodega**: ve Inventarios sin la pestaña Importar, y sin costos si no tiene el permiso **Ver costos**.
 
 Las pestañas marcadas **3c** (componentes, conteos, comparación mensual, compras, herramientas, pérdidas, listas y ajustes) se construyen en la entrega 3c; sus datos ya quedan guardados al importar.
+
+---
+
+## 3d. Probar la entrega 3b (Bodega y repuestos en la OT)
+
+Use una OT **de prueba**: mientras bodega siga anotando en el kardex anterior, lo que se despache aquí se duplicaría al importar el archivo final.
+
+1. Como **supervisor**, abra una OT de prueba y registre un trabajo en **Mecánica** (por ejemplo, Embrague y caja → Cambio de kit de embrague, técnico M01).
+2. Ingrese como **bodega** (o maestro) → **Bodega · OT abiertas**: cada OT es una tarjeta con su número, móvil, tipo, días abierta y repuestos. Las que están en estado *Esperando repuestos* se resaltan.
+3. Toque la tarjeta → **Despachar repuesto**:
+   - Busque el artículo por código o nombre (muestra saldo y si es contable o extracontable).
+   - Cantidad, **técnico que retira** (primero salen los asignados a la OT) y **trabajo al que va**. Si no corresponde a un trabajo, deje “No corresponde…” y elija el **taller**.
+   - Si el trabajo es de un sistema preventivo (kit de embrague, frenos, aceite, inyección, llantas), los campos de componente se llenan solos; se pueden cambiar.
+   - Si la salida deja el saldo en negativo, lo avisa (se permite, como en el kardex).
+4. En la lista: ✏️ **Corregir** (cambia la misma salida del kardex) o **Anular línea** con motivo; ↺ **Devolución a bodega** (entrada enlazada a la OT).
+5. **Inventarios → Movimientos**, filtro OT: la salida aparece sola con la OT, el móvil, el km y sin S3. Ahí solo se completa el **S3 / E2 / factura**; la cantidad se corrige desde la OT.
+6. Como **maestro**, en la OT (segmento 6) se ve el costo de cada línea y los totales de **repuestos de mecánica** y **de soldadura**. Los extracontables dicen “sin costo (extracontable)”. El técnico ve los repuestos sin costos.
 
 ---
 
@@ -475,6 +493,8 @@ Las cuentas están a su nombre. Si en el futuro otra persona debe administrar el
   - `prueba_fase2.cjs`: abrir OT, foto, cápsulas, reparto 70/30, inspeccionado OK, imprevisto, segmentos y técnico en celular.
   - `prueba_fase3a.cjs` (con `KARDEX_JSON=ruta`): importar el kardex desde la pantalla, verificación de saldos, ingreso rápido, formulario, anulación y permisos de bodega.
   - `prueba_importar_kardex.mjs <ruta_json> [veces]`: importa el kardex en la base local sin navegador y muestra la verificación.
+  - `prueba_bodega.sql`: despacho a la OT por rol, salida automática en el kardex, corrección, devolución, anulación, costos y OT cerrada.
+  - `prueba_fase3b.cjs` (después de importar el kardex y `preparar_fase3b.sql`): tablero de bodega, despacho con autollenado de componente, corrección, devolución, anulación, S3 y costos en la OT.
   - `prueba_fase1.cjs`: ingreso, menú por rol, catálogo en cápsulas, técnicos, vehículos, clave, permisos extra y perfil del técnico, en Chrome de PC y de celular (deja capturas).
   - Corren contra PostgreSQL local + PostgREST + `servidor_simulado.mjs`, que imita a Supabase.
 - **Fases siguientes** (sección 10 de la especificación):

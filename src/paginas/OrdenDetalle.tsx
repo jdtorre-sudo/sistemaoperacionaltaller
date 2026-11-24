@@ -9,6 +9,7 @@ import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, horasTxt, leerLista, leerTrabajos,
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
+import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
 
 function Segmento({ n, titulo, icono, estado, tono = 'neutro', abierto = true, children }: { n: number | string; titulo: string; icono: string; estado?: string; tono?: TonoInsignia; abierto?: boolean; children: ReactNode }) {
@@ -215,8 +216,8 @@ export default function OrdenDetalle() {
         <Novedades trabajos={trabajos} imprevistos={d.imprevistos} ctx={ctx} puedeOperar={puede} onCambio={cargar} />
       </Segmento>
 
-      <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Fase 3" abierto={false}>
-        <p className="text-xs text-slate-500">En la Fase 3 bodega asigna aquí los repuestos (generan la salida en el kardex con la OT, el móvil y el km).</p>
+      <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
+        <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
       </Segmento>
       <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Fase 4" abierto={false}>
         <p className="text-xs text-slate-500">En la Fase 4: talleres externos, cotizaciones con cuadro comparativo, aprobación por monto, OC, factura y garantía.</p>

@@ -24,7 +24,7 @@ export interface Intervencion {
   sistema_preventivo_id: string | null; orden: number; activo: boolean
   codigo: string | null; grupo: string | null; nota: string | null
 }
-export interface SistemaPreventivo { id: string; codigo: string; nombre: string; activo: boolean }
+export interface SistemaPreventivo { id: string; codigo: string; nombre: string; activo: boolean; incluye?: string | null; excluye?: string | null }
 export interface Cliente { id: string; nombre: string; activo: boolean }
 export interface CentroCosto { id: string; codigo: string; nombre: string; costo_por_km: boolean; es_clientes: boolean; activo: boolean }
 export interface Area { id: string; nombre: string; es_externo: boolean; requiere_cotizacion: boolean; orden: number; activo: boolean }
