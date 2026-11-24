@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -262,6 +262,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/014_fase3b_bodega.sql` → **Run** (bodega: repuestos en la OT con salida automática en el kardex).
    Y otra con `base_de_datos/015_fase3c_kardex.sql` → **Run** (conteos, comparación mensual y cierre, compras, herramientas, pérdidas, componentes y Hunter).
    Si ya había ejecutado el 013 antes, vuelva a ejecutarlo una vez **antes** del 015 (guarda el kilometraje con 3 decimales, como el kardex) y después importe otra vez el kardex.
+   Y otra con `base_de_datos/016_fase4_cierre.sql` → **Run** (terceros, control de calidad, acta de entrega, cierre y costos de la OT).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -379,6 +380,20 @@ Antes: en **Maestros → Parámetros y clave** defina la clave de aprobación, y
 
 ---
 
+## 3f. Probar la Fase 4 (terceros, calidad, acta y cierre)
+
+Antes: en **Maestros → Proveedores** marque como “taller externo” (o “ambos”) a los talleres a los que se envían trabajos; en **Maestros → Tarifas** ponga la tarifa por hora de los técnicos (para la mano de obra).
+
+1. Abra una OT de prueba con un trabajo terminado.
+2. **Segmento 7 · Trabajos de terceros → Enviar trabajo a tercero:** descripción y trabajo de la OT (o taller). Agregue **2 cotizaciones**: el cuadro las ordena y marca la **más barata**.
+   - **Aprobar:** el supervisor aprueba hasta **2 por semana** y hasta **$300**; pasado eso, solo el maestro (parámetros `limite_terceros_semana` y `limite_aprobacion_jefe` en Maestros → Parámetros).
+   - **Seguimiento:** OC, fecha de salida (→ *En taller externo*), retorno (→ *Retornado*), factura y valor (→ *Facturado*) y garantía. Si la factura supera lo aprobado más que la tolerancia (10 %), avisa.
+3. **Control de calidad → Hacer control** (un usuario distinto de los técnicos de la OT): checklist de Maestros → Listas. Para aprobar todo debe estar OK. **Rechazar** devuelve el trabajo a *En proceso*.
+4. **Acta de entrega → Registrar acta:** km de salida (no menor al de ingreso), combustible, chofer que recibe, checklist comparado con el ingreso y **firmas** de quien recibe y de quien entrega. Botón **PDF del acta**.
+5. **Cierre de la OT y costos:** la lista de condiciones se pone en verde; **Cerrar OT**. Se ve el tiempo en cada estado e **Imprimir OT (PDF)**. Con **Ver costos**: repuestos, terceros y mano de obra interna por mecánica y soldadura, y el total.
+
+---
+
 ## 4. Uso diario
 
 - **Todo se configura en Maestros**, sin tocar el programa. Nada se borra: se desactiva (desmarque "Activo" o cambie el estado).
@@ -389,7 +404,7 @@ Antes: en **Maestros → Parámetros y clave** defina la clave de aprobación, y
 - **Cada unidad que entra:** el asesor abre la OT con la solicitud del chofer. En los ambientes, el supervisor registra lo que se hace en cada cápsula (o marca “Inspeccionado OK”). Lo que se encuentra en la revisión entra como **hallazgo**.
 - **Varios técnicos en un trabajo:** el tiempo estándar son horas-hombre totales y se reparte en partes iguales; si no fue así, toque **Cambiar reparto** (ej. 70/30).
 - **El técnico no marca terminado:** lo escribe en su observación y el supervisor cambia el estado del trabajo.
-- **Cerrar la OT:** sin trabajos pendientes o en proceso y sin líneas del chofer sin resolver. (El control de calidad y el acta de entrega se agregan en la Fase 4.)
+- **Cerrar la OT:** sin trabajos pendientes o en proceso, sin líneas del chofer sin resolver, con los terceros retornados, el control de calidad aprobado y el acta de entrega firmada (las OT de fabricación no llevan acta).
 
 ---
 
@@ -513,6 +528,8 @@ Las cuentas están a su nombre. Si en el futuro otra persona debe administrar el
   - `prueba_fase3b.cjs` (después de importar el kardex y `preparar_fase3b.sql`): tablero de bodega, despacho con autollenado de componente, corrección, devolución, anulación, S3 y costos en la OT.
   - `prueba_kardex3c.sql`: conteo a ciegas y aprobación con clave, carga del sistema contable, costos dudosos, ajuste al físico, recálculo de costos de la OT, cierre y reapertura de mes, compras y Hunter.
   - `prueba_fase3c.cjs` (después de importar el kardex y `preparar_fase3c.sql`): resumen, conteos, comparación mensual y cierre, compras, herramientas, componentes, Hunter y reportes.
+  - `prueba_cierre.sql`: terceros (cotizaciones, límite semanal y por monto, seguimiento), control de calidad con reproceso, acta, cierre y costos por rol.
+  - `prueba_fase4.cjs` (después de `preparar_fase4.sql`): terceros, control de calidad, acta con firmas, cierre y costos en el navegador.
   - `prueba_fase1.cjs`: ingreso, menú por rol, catálogo en cápsulas, técnicos, vehículos, clave, permisos extra y perfil del técnico, en Chrome de PC y de celular (deja capturas).
   - Corren contra PostgreSQL local + PostgREST + `servidor_simulado.mjs`, que imita a Supabase.
 - **Fases siguientes** (sección 10 de la especificación):
