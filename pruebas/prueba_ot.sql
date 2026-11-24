@@ -128,7 +128,10 @@ update ot_trabajos set estado='no_realizado', motivo_no_realizado='Sin repuesto 
 select cambiar_estado_ot(:'ot','entregado');
 \set ON_ERROR_STOP 1
 update ot_solicitudes set estado='descartada', motivo='No se encontró la falla' where orden_trabajo_id=:'ot' and numero_linea=3;
+\echo '--- ESPERADO (desde la Fase 4): falta control de calidad y acta; el cierre completo se prueba en prueba_cierre.sql'
+\set ON_ERROR_STOP 0
 select cambiar_estado_ot(:'ot','entregado','Unidad entregada');
+\set ON_ERROR_STOP 1
 select numero, estado, total_horas_internas as horas_terminadas, horas_parado is not null as parado from ordenes_trabajo where id=:'ot';
 \echo '--- ESPERADO: OT cerrada no se modifica'
 \set ON_ERROR_STOP 0

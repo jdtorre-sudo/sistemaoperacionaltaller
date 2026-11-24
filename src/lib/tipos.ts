@@ -32,7 +32,9 @@ export interface Tecnico {
   id: string; codigo: string; nombres: string; usuario_id: string | null; area_taller_id: string | null; activo: boolean
   especialidad: 'mecanica' | 'soldadura' | 'ambas'; cargo: string | null; jornada_horas: number
   telefono?: string | null; contacto_emergencia?: string | null
+  turno_id?: string | null; saldo_vacaciones_inicial?: number | null; saldo_vacaciones_fecha?: string | null; saldo_libres_inicial?: number | null; fecha_ingreso?: string | null
 }
+export interface Turno { id: string; nombre: string; hora_inicio: string; hora_fin: string; descanso_min: number; dias: number[]; orden: number; activo: boolean }
 export interface Repuesto { id: string; codigo: string; descripcion: string; unidad: string; activo: boolean }
 export interface ConfigEjes { id: string; nombre: string }
 

@@ -221,7 +221,11 @@ export const Tecnicos = () => <PantallaCatalogo tabla="tecnicos" titulo="Técnic
     { k: 'jornada_horas', n: 'Jornada (horas/día)', tipo: 'numero', requerido: true },
     { k: 'cedula', n: 'Cédula', enLista: false }, { k: 'telefono', n: 'Celular' },
     { k: 'contacto_emergencia', n: 'Contacto de emergencia', enLista: false, ayuda: 'El técnico también puede actualizarlo desde su perfil.' },
-    { k: 'fecha_ingreso', n: 'Fecha de ingreso', tipo: 'fecha', enLista: false, ayuda: 'Para el saldo de vacaciones (Fase 5).' },
+    { k: 'fecha_ingreso', n: 'Fecha de ingreso', tipo: 'fecha', enLista: false, ayuda: 'Para el saldo de vacaciones.' },
+    { k: 'turno_id', n: 'Turno base (lunes a viernes)', tipo: 'seleccion', enLista: false, opciones: c => c.turnos.filter(t => t.activo).map(t => ({ k: t.id, n: t.nombre })) },
+    { k: 'saldo_vacaciones_inicial', n: 'Saldo de vacaciones al arranque (días)', tipo: 'numero', enLista: false, ayuda: 'Días de vacaciones pendientes a la fecha de abajo. Desde ahí se suman 15 días por año y se resta lo tomado.' },
+    { k: 'saldo_vacaciones_fecha', n: 'Fecha de ese saldo', tipo: 'fecha', enLista: false },
+    { k: 'saldo_libres_inicial', n: 'Días libres a favor al arranque', tipo: 'numero', enLista: false, ayuda: 'Feriados trabajados que todavía no se han devuelto.' },
     { k: 'usuario_id', n: 'Usuario vinculado', tipo: 'seleccion', opciones: opcionesUsuarios, mostrar: (f, c) => c.usuarios.find(u => u.id === f.usuario_id)?.nombre_completo || '—' },
     { k: 'activo', n: 'Activo', tipo: 'si_no' }
   ]}
@@ -307,3 +311,7 @@ export const TiposVehiculo = () => <PantallaCatalogo tabla="tipos_vehiculo" titu
 export const ConfiguracionesEjes = () => <PantallaCatalogo tabla="configuraciones_ejes" titulo="Configuraciones" orden="nombre" permiso="maestro" campoActivo="__"
   campos={[{ k: 'nombre', n: 'Nombre', requerido: true }, { k: 'numero_ejes', n: 'Ejes', tipo: 'numero', requerido: true },
     { k: 'numero_llantas', n: 'Llantas (sin repuesto)', tipo: 'numero', requerido: true }, { k: 'descripcion', n: 'Descripción' }]} />
+
+export const Feriados = () => <PantallaCatalogo tabla="feriados" titulo="Feriados" orden="fecha" permiso="maestro"
+  subtitulo="El taller trabaja los feriados; a quien trabaja un feriado se le suma un día libre para devolvérselo entre semana."
+  campos={[{ k: 'fecha', n: 'Fecha', tipo: 'fecha', requerido: true }, { k: 'nombre', n: 'Feriado', requerido: true }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />

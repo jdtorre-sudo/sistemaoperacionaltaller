@@ -1,22 +1,22 @@
 import { get, set } from 'idb-keyval'
 import { supabase, ok } from './supabase'
-import type { Area, CentroCosto, Cliente, ConfigEjes, Conductor, ItemChecklist, Repuesto, Sistema, SistemaPreventivo, Tecnico, TipoVehiculo, Usuario, Vehiculo } from './tipos'
+import type { Area, CentroCosto, Cliente, ConfigEjes, Conductor, ItemChecklist, Repuesto, Sistema, SistemaPreventivo, Tecnico, TipoVehiculo, Turno, Usuario, Vehiculo } from './tipos'
 
 export interface Catalogos {
   vehiculos: Vehiculo[]; tipos: TipoVehiculo[]; conductores: Conductor[]; items: ItemChecklist[]
   sistemas: Sistema[]; areas: Area[]; tecnicos: Tecnico[]; repuestos: Repuesto[]; usuarios: Usuario[]
-  ejes: ConfigEjes[]; clientes: Cliente[]; centros: CentroCosto[]; preventivos: SistemaPreventivo[]
+  ejes: ConfigEjes[]; clientes: Cliente[]; centros: CentroCosto[]; preventivos: SistemaPreventivo[]; turnos: Turno[]
   config: Record<string, string>; actualizado: string
 }
 
 let memoria: Catalogos | null = null
-const CLAVE = 'catalogos-v2'
+const CLAVE = 'catalogos-v3'
 
 /** Descarga los catálogos y los guarda en el equipo para usarlos sin conexión. */
 export async function cargarCatalogos(forzar = false): Promise<Catalogos> {
   if (memoria && !forzar) return memoria
   try {
-    const [vehiculos, tipos, conductores, items, sistemas, areas, tecnicos, repuestos, usuarios, ejes, config, clientes, centros, preventivos] = await Promise.all([
+    const [vehiculos, tipos, conductores, items, sistemas, areas, tecnicos, repuestos, usuarios, ejes, config, clientes, centros, preventivos, turnos] = await Promise.all([
       supabase.from('vehiculos').select('*').order('codigo'),
       supabase.from('tipos_vehiculo').select('*').order('prefijo_codigo'),
       supabase.from('conductores').select('*').order('apellidos'),
@@ -30,7 +30,8 @@ export async function cargarCatalogos(forzar = false): Promise<Catalogos> {
       supabase.from('configuracion').select('clave,valor'),
       supabase.from('clientes').select('*').order('nombre'),
       supabase.from('centros_costo').select('*').order('codigo'),
-      supabase.from('sistemas_preventivos').select('*').order('orden')
+      supabase.from('sistemas_preventivos').select('*').order('orden'),
+      supabase.from('turnos').select('*').order('orden')
     ])
     memoria = {
       vehiculos: ok(vehiculos) as Vehiculo[], tipos: ok(tipos) as TipoVehiculo[], conductores: ok(conductores) as Conductor[],
@@ -38,6 +39,7 @@ export async function cargarCatalogos(forzar = false): Promise<Catalogos> {
       tecnicos: ok(tecnicos) as Tecnico[], repuestos: ok(repuestos) as Repuesto[], usuarios: ok(usuarios) as Usuario[],
       ejes: ok(ejes) as ConfigEjes[], clientes: ok(clientes) as Cliente[], centros: ok(centros) as CentroCosto[],
       preventivos: ok(preventivos) as SistemaPreventivo[],
+      turnos: (turnos.error ? [] : turnos.data) as Turno[],
       config: Object.fromEntries((ok(config) as { clave: string; valor: string }[]).map(c => [c.clave, c.valor])),
       actualizado: new Date().toISOString()
     }

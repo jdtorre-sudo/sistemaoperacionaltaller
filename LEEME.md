@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -263,6 +263,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/015_fase3c_kardex.sql` → **Run** (conteos, comparación mensual y cierre, compras, herramientas, pérdidas, componentes y Hunter).
    Si ya había ejecutado el 013 antes, vuelva a ejecutarlo una vez **antes** del 015 (guarda el kilometraje con 3 decimales, como el kardex) y después importe otra vez el kardex.
    Y otra con `base_de_datos/016_fase4_cierre.sql` → **Run** (terceros, control de calidad, acta de entrega, cierre y costos de la OT).
+   Y otra con `base_de_datos/017_fase5_personal.sql` → **Run** (turnos, feriados, asistencia, novedades, vacaciones y días libres, saldos y utilización).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -391,6 +392,21 @@ Antes: en **Maestros → Proveedores** marque como “taller externo” (o “am
 3. **Control de calidad → Hacer control** (un usuario distinto de los técnicos de la OT): checklist de Maestros → Listas. Para aprobar todo debe estar OK. **Rechazar** devuelve el trabajo a *En proceso*.
 4. **Acta de entrega → Registrar acta:** km de salida (no menor al de ingreso), combustible, chofer que recibe, checklist comparado con el ingreso y **firmas** de quien recibe y de quien entrega. Botón **PDF del acta**.
 5. **Cierre de la OT y costos:** la lista de condiciones se pone en verde; **Cerrar OT**. Se ve el tiempo en cada estado e **Imprimir OT (PDF)**. Con **Ver costos**: repuestos, terceros y mano de obra interna por mecánica y soldadura, y el total.
+
+## 3g. Probar la Fase 5 (gestión de personal)
+
+Antes (una sola vez):
+- **Maestros → Turnos:** ya vienen *Lunes a viernes* 09:00–18:00, *Nocturno* 20:00–05:00, *Sábado · grupo mañana* 09:00–13:00, *Sábado · grupo mediodía* 12:00–18:00 y *Domingo* 09:00–15:00. Corrija las horas de los sábados si no son esas (toque el turno).
+- **Maestros → Técnicos:** a cada técnico póngale su **turno base** (diurno o nocturno), los **días de vacaciones pendientes** a una fecha de arranque y los **días libres a favor** que se le deban.
+- **Maestros → Feriados:** registre los feriados del año.
+
+1. **Gestión de personal → Asistencia del día:** aparecen todos con su turno y “P” (presente). Marque solo lo distinto (F falta, A atraso con las horas de descuento, Pe permiso, etc.) y **Guardar asistencia**. Las vacaciones y licencias aprobadas ya vienen marcadas. Sábado y domingo empiezan en “—” (no le toca): use el botón del grupo que vino.
+   - Si el día es feriado, a quien trabajó se le suma **1 día libre** a favor.
+2. **Vacaciones y permisos:** el técnico pide desde su celular (**Calendario y licencias → Solicitar**). Usted ve las pendientes, revisa el calendario y **aprueba o rechaza**. También puede **registrar** una ausencia ya aprobada (por ejemplo, una licencia médica).
+3. **Calendario:** el mes con quién falta cada día. Se pone en rojo si faltan más de 2 técnicos del mismo taller (parámetro `max_ausentes_por_taller`).
+4. **Novedades:** capacitación, calamidad, llamado de atención… (tipos en Maestros → Listas). También se ven los imprevistos aprobados de las OT.
+5. **Saldos:** vacaciones (saldo de arranque + 15 días por año − tomadas) y días libres (feriados trabajados − tomados).
+6. **Horas y utilización:** diario, semanal o período 24 a 23: horas estándar de los trabajos ÷ horas presentes de la asistencia.
 
 ---
 
