@@ -6,12 +6,11 @@ const json = (c, e = 200) => new Response(JSON.stringify(c), { status: e, header
 
 export async function onRequestPost({ request, env }) {
   const token = (request.headers.get('Authorization') || '').replace('Bearer ', '')
-  const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${token}` } })
-  if (!u.ok) return json({ mensaje: 'Sesión no válida.' }, 401)
-  const { id } = await u.json()
-  const p = await fetch(`${env.SUPABASE_URL}/rest/v1/usuarios?id=eq.${id}&select=rol,activo`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY } })
-  const [perfil] = await p.json()
-  if (!perfil || perfil.rol !== 'maestro') return json({ mensaje: 'Solo el maestro puede pedir un respaldo.' }, 403)
+  if (!token) return json({ mensaje: 'Sesión no válida.' }, 401)
+  const clave = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY
+  const m = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/es_maestro`, { method: 'POST', body: '{}', headers: { apikey: clave, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } })
+  if (!m.ok) return json({ mensaje: `No se pudo verificar su sesión (código ${m.status}).` }, 401)
+  if ((await m.json()) !== true) return json({ mensaje: 'Solo el maestro puede pedir un respaldo.' }, 403)
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json({ mensaje: 'El respaldo manual no está configurado (faltan GITHUB_TOKEN y GITHUB_REPO en Cloudflare). El respaldo automático de cada domingo sigue funcionando.' }, 500)
 
   const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/respaldo-semanal.yml/dispatches`, {
