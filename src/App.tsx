@@ -20,6 +20,9 @@ import Inventarios from './paginas/Inventarios'
 import Bodega from './paginas/Bodega'
 import Personal from './paginas/Personal'
 import MiCalendario from './paginas/MiCalendario'
+import MiProduccion, { MiHistorial } from './paginas/Produccion'
+import Contactos from './paginas/Contactos'
+import Tableros from './paginas/Tableros'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -120,6 +123,11 @@ export default function App() {
             <Route path="/personal" element={<Personal />} />
             <Route path="/personal/:pestana" element={<Personal />} />
             <Route path="/mi-calendario" element={<MiCalendario />} />
+            <Route path="/mi-produccion" element={<MiProduccion />} />
+            <Route path="/mi-historial" element={<MiHistorial />} />
+            <Route path="/contactos" element={<Contactos />} />
+            <Route path="/tableros" element={<Tableros />} />
+            <Route path="/tableros/:pestana" element={<Tableros />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
@@ -129,7 +137,7 @@ export default function App() {
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres (Mecánica y Soldadura)</p>
-          <p className="text-slate-500">Fases 1 a 5 · OT, ambientes, bodega, inventarios, cierre y personal</p>
+          <p className="text-slate-500">Sistema completo · OT, ambientes, bodega, inventarios, cierre, personal y tableros</p>
         </div>
       </footer>
     </div>

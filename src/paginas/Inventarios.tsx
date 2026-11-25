@@ -46,7 +46,7 @@ interface Ctx {
   /** Cambia la foto en memoria sin volver a leer todo (después de guardar una celda). */
   parcheFoto: (f: (F: Foto) => void) => void
 }
-const CtxInventario = createContext<Ctx>({
+export const CtxInventario = createContext<Ctx>({
   saldos: [], cargando: true, error: null, recargar: async () => undefined, abrirArticulo: () => undefined,
   foto: null, recargarFoto: async () => undefined, parcheFoto: () => undefined
 })

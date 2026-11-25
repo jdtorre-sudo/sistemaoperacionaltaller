@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
-import { ESTADOS_OT, TALLERES, duracion, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
+import { ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
 import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
@@ -109,6 +109,12 @@ export default function OrdenDetalle() {
               {ESTADOS_OT.map(x => <option key={x.k} value={x.k}>{x.n}</option>)}
             </select>
           ) : <span className="px-3 py-1.5 rounded-xl font-bold text-xs bg-slate-800 border border-slate-700">{ot.anulado ? 'ANULADA' : nombreEstado(ot.estado).toUpperCase()}</span>}
+          <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-300" title="Fecha prometida de entrega (para OT atrasadas y cumplimiento)">
+            Compromiso
+            {puede ? <input type="date" aria-label="Fecha de compromiso" className="bg-slate-800 border border-slate-700 rounded-xl px-2 py-1.5 text-xs font-bold text-white" value={ot.fecha_compromiso || ''}
+                onChange={e => accion(() => supabase.rpc('fijar_fecha_compromiso', { p_ot: ot.id, p_fecha: e.target.value || null }), 'Fecha de compromiso guardada')} />
+              : <span className="text-white">{ot.fecha_compromiso ? fecha(ot.fecha_compromiso) : '—'}</span>}
+          </label>
           {puede && <>
             <Link to={`/ambiente/mecanica?ot=${ot.id}`} className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-xl text-xs font-bold border border-slate-600"><i className="fa-solid fa-screwdriver-wrench mr-1" />Mecánica</Link>
             <Link to={`/ambiente/soldadura?ot=${ot.id}`} className="bg-industrial-red hover:bg-industrial-darkred px-3 py-2 rounded-xl text-xs font-bold"><i className="fa-solid fa-fire-flame-curved mr-1" />Soldadura</Link>

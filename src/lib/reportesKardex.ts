@@ -18,7 +18,7 @@ export function hoja(cab: string[], filas: unknown[][]) {
 }
 
 // ------------------------------------------------------------------ PDF (ventana de impresión, como el kardex)
-export function printDoc(titulo: string, html: string, usuario = '') {
+export function printDoc(titulo: string, html: string, usuario = '', origen = 'Kardex de bodega') {
   const w = window.open('', '_blank')
   if (!w) { alert('El navegador bloqueó la ventana. Permita ventanas emergentes para esta página.'); return }
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
@@ -29,7 +29,7 @@ export function printDoc(titulo: string, html: string, usuario = '') {
    td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr{break-inside:avoid}.kp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}.kp div{border:1px solid #d9dde4;border-radius:6px;padding:6px}.kp b{display:block;font-size:15px}.neg{color:#b42318}
    .np{margin:10px 0}@media print{.np{display:none}}</style></head><body>
    <div class="np"><button onclick="print()" style="padding:6px 14px;font-size:13px">🖨 Imprimir / Guardar como PDF</button> <span class="mute">En el diálogo elija “Guardar como PDF”.</span></div>
-   <div class="hd"><div><h1>${esc(titulo)}</h1><div class="mute">Distrilógico · Kardex de bodega · generado el ${new Date().toLocaleString('es-EC')}${usuario ? ' por ' + esc(usuario) : ''}</div></div></div>${html}
+   <div class="hd"><div><h1>${esc(titulo)}</h1><div class="mute">Distrilógico · ${esc(origen)} · generado el ${new Date().toLocaleString('es-EC')}${usuario ? ' por ' + esc(usuario) : ''}</div></div></div>${html}
    <script>setTimeout(()=>print(),400)<\/script></body></html>`)
   w.document.close()
 }

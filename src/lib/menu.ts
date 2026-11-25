@@ -31,13 +31,13 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },
   { k: 'calendario', n: 'Calendario y licencias', icono: 'fa-calendar-days', ruta: '/mi-calendario', ver: r => r === 'tecnico',
     descripcion: 'Su calendario, su saldo de vacaciones y la solicitud de vacaciones o días libres.' },
-  { k: 'historial', n: 'Historial de trabajos', icono: 'fa-clock-rotate-left', ruta: '/proximamente/historial', fase: 6, ver: r => r === 'tecnico',
+  { k: 'historial', n: 'Historial de trabajos', icono: 'fa-clock-rotate-left', ruta: '/mi-historial', ver: r => r === 'tecnico',
     descripcion: 'Sus intervenciones realizadas, con filtro de fechas.' },
-  { k: 'produccion', n: 'Producción estándar', icono: 'fa-chart-line', ruta: '/proximamente/produccion', fase: 6, ver: r => r === 'tecnico',
+  { k: 'produccion', n: 'Producción estándar', icono: 'fa-chart-line', ruta: '/mi-produccion', ver: r => r === 'tecnico',
     descripcion: 'Horas estándar, trabajos e imprevistos aprobados: diaria, semanal y período 24-24, con gráfico.' },
-  { k: 'contactos', n: 'Contactos del taller', icono: 'fa-address-book', ruta: '/proximamente/contactos', fase: 6, ver: () => true,
+  { k: 'contactos', n: 'Contactos del taller', icono: 'fa-address-book', ruta: '/contactos', ver: () => true,
     descripcion: 'Directorio simple con los técnicos de Maestros.' },
-  { k: 'tableros', n: 'Tableros y reportes', icono: 'fa-chart-pie', ruta: '/proximamente/tableros', fase: 6, ver: r => operan(r),
+  { k: 'tableros', n: 'Tableros y reportes', icono: 'fa-chart-pie', ruta: '/tableros', ver: r => operan(r),
     descripcion: 'Producción, taller, mecánica (costo por km, preventivos), soldadura, bodega y clientes. Todo exportable a Excel y PDF.' },
   { k: 'maestros', n: 'Maestros', icono: 'fa-database', ruta: '/maestros', ver: (r, t) => r === 'maestro' || t('editar_catalogos') }
 ]

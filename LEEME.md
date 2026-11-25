@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -264,6 +264,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Si ya había ejecutado el 013 antes, vuelva a ejecutarlo una vez **antes** del 015 (guarda el kilometraje con 3 decimales, como el kardex) y después importe otra vez el kardex.
    Y otra con `base_de_datos/016_fase4_cierre.sql` → **Run** (terceros, control de calidad, acta de entrega, cierre y costos de la OT).
    Y otra con `base_de_datos/017_fase5_personal.sql` → **Run** (turnos, feriados, asistencia, novedades, vacaciones y días libres, saldos y utilización).
+   Y otra con `base_de_datos/018_fase6_tableros.sql` → **Run** (tableros y reportes, producción e historial del técnico, contactos, fecha de compromiso de la OT).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -407,6 +408,23 @@ Antes (una sola vez):
 4. **Novedades:** capacitación, calamidad, llamado de atención… (tipos en Maestros → Listas). También se ven los imprevistos aprobados de las OT.
 5. **Saldos:** vacaciones (saldo de arranque + 15 días por año − tomadas) y días libres (feriados trabajados − tomados).
 6. **Horas y utilización:** diario, semanal o período 24 a 23: horas estándar de los trabajos ÷ horas presentes de la asistencia.
+
+## 3h. Probar la Fase 6 (tableros, portal del técnico y contactos)
+
+Antes (una sola vez):
+- **Maestros → Centros de costo:** marque “Entra al costo por km” en los centros cuyas unidades se miden por km.
+- **Maestros → Catálogo de soldadura → elemento:** ponga el **costo de la pieza nueva** de los elementos que se suelen reparar (para “Fabricar o comprar”).
+- Para ver dólares en los tableros, el usuario necesita el permiso **Ver costos** (el maestro lo tiene siempre).
+
+1. **Técnico (en el celular):** *Producción estándar* (diaria, semanal, período 24 a 23 o mes, con gráfico y los últimos 5 períodos), *Historial de trabajos* y *Contactos del taller* (teléfono, WhatsApp y quién está disponible hoy). Todo con botones Excel y PDF.
+2. **En la OT:** arriba a la derecha, **Compromiso** = fecha prometida de entrega. Si no se pone, se espera la entrega en 3 días (parámetro `dias_objetivo_ot`).
+3. **Tableros y reportes** (supervisor y maestro), cada pestaña con período, Excel y PDF:
+   - **Taller:** OT abiertas y atrasadas, horas de vehículo parado, cumplimiento de fecha, % de hallazgos, no realizados y retrabajos (misma unidad y mismo trabajo antes de 90 días).
+   - **Producción por técnico:** horas estándar, imprevistos, horas presentes y utilización de todos; toque un nombre para ver su producción o su historial.
+   - **Mecánica:** costo por km por unidad (gasto de mecánica ÷ km de Hunter) y preventivos vencidos y próximos (del registro de componentes).
+   - **Soldadura:** gasto por causa, por zona y por edad de la plataforma, plataformas problema y **fabricar o comprar** (si reparar costó más del 55 % de la pieza nueva en 12 meses).
+   - **Bodega:** los indicadores del kardex (el supervisor los ve sin poder cambiar nada).
+   - **Clientes:** por cliente, OT, insumos, trabajos y terceros de sus unidades rentadas, para la conciliación y el cobro.
 
 ---
 

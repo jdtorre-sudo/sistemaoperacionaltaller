@@ -299,12 +299,14 @@ function ModalElemento({ e: inicial, onGuardar, onCerrar, error }: { e: Partial<
   const [e, setE] = useState(inicial)
   return (
     <Modal titulo={e.id ? 'Editar elemento' : 'Nuevo elemento'} icono="fa-puzzle-piece" onCerrar={onCerrar} pie={<PieGuardar onCerrar={onCerrar} form="f-elemento" />}>
-      <form id="f-elemento" className="space-y-4" onSubmit={ev => { ev.preventDefault(); onGuardar({ id: e.id, sistema_id: e.sistema_id, nombre: e.nombre?.trim(), orden: Number(e.orden) || 0, activo: e.activo }) }}>
+      <form id="f-elemento" className="space-y-4" onSubmit={ev => { ev.preventDefault(); onGuardar({ id: e.id, sistema_id: e.sistema_id, nombre: e.nombre?.trim(), orden: Number(e.orden) || 0, activo: e.activo, costo_pieza_nueva: e.costo_pieza_nueva === null || e.costo_pieza_nueva === undefined || String(e.costo_pieza_nueva) === '' ? null : Number(String(e.costo_pieza_nueva).replace(',', '.')) }) }}>
         <Campo etiqueta="Elemento específico *"><input required autoFocus className="campo-texto" placeholder="Ej. Bisagras" value={e.nombre || ''} onChange={x => setE({ ...e, nombre: x.target.value })} /></Campo>
         <div className="grid grid-cols-2 gap-3 items-end">
           <Campo etiqueta="Orden"><input className="campo-texto" inputMode="numeric" value={e.orden ?? ''} onChange={x => setE({ ...e, orden: x.target.value as unknown as number })} /></Campo>
           <Activo v={!!e.activo} onChange={b => setE({ ...e, activo: b })} texto="Activo" />
         </div>
+        <Campo etiqueta="Costo de la pieza nueva ($, opcional)" ayuda="Para “Fabricar o comprar” en Tableros: si reparar una unidad cuesta más que el umbral de este valor, conviene pieza nueva.">
+          <input className="campo-texto" inputMode="decimal" value={e.costo_pieza_nueva ?? ''} onChange={x => setE({ ...e, costo_pieza_nueva: x.target.value as unknown as number })} /></Campo>
         {error && <Aviso tipo="mal">{error}</Aviso>}
       </form>
     </Modal>

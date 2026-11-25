@@ -18,7 +18,7 @@ export interface Vehiculo {
 export interface Conductor { id: string; cedula: string; nombres: string; apellidos: string; telefono: string | null; correo: string | null; activo: boolean }
 export interface ItemChecklist { id: string; nombre: string; grupo: string; tipo_vehiculo_id: string | null; orden: number; activo: boolean }
 export interface Sistema { id: string; nombre: string; orden: number; activo: boolean; taller: Taller; icono: string | null; descripcion: string | null; aplica_complejidad: boolean }
-export interface Elemento { id: string; sistema_id: string; nombre: string; orden: number; activo: boolean }
+export interface Elemento { id: string; sistema_id: string; nombre: string; orden: number; activo: boolean; costo_pieza_nueva?: number | null }
 export interface Intervencion {
   id: string; sistema_id: string; nombre: string; horas_estandar: number
   sistema_preventivo_id: string | null; orden: number; activo: boolean
