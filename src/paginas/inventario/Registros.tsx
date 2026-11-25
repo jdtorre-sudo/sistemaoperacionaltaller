@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { supabase, ok } from '../../lib/supabase'
 import { norm, pNumX, today } from '../../lib/motor'
 import { fD, fN, guardarMovimiento } from '../../lib/inventario'
-import { BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from '../../components/ui'
+import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from '../../components/ui'
 import { ChipsFiltro, TablaKardex, type Col } from '../../components/TablaKardex'
 import { HojaExcel, type ColHoja, type FilaHoja } from '../../components/HojaExcel'
 import { useInventario } from '../Inventarios'
@@ -100,6 +100,7 @@ export function Compras() {
   ]
   return (
     <div className="space-y-4">
+      <Aviso tipo="info">Este es el registro de compras que venía del kardex. Las compras nuevas se hacen en el módulo <b>Compras</b> (menú): con cotizaciones, aprobación, OC de Alpwin y recepción que entra sola al kardex.</Aviso>
       <div className="flex flex-wrap items-center gap-2 justify-between">
         <h3 className="font-extrabold text-industrial-navy">Compras</h3>
         <button type="button" className="btn-gris" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Con formulario</button>

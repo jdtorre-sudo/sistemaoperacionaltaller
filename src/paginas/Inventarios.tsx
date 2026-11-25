@@ -28,7 +28,7 @@ const PESTANAS: Pestana[] = [
   { k: 'componentes', n: 'Registro de componentes', icono: 'fa-gears', c: Componentes, foto: true },
   { k: 'conteos', n: 'Conteos', icono: 'fa-clipboard-check', c: Conteos, foto: true },
   { k: 'cierre', n: 'Comparación mensual', icono: 'fa-scale-balanced', c: Cierre, foto: true },
-  { k: 'compras', n: 'Compras', icono: 'fa-cart-shopping', c: Compras, foto: true },
+  { k: 'compras', n: 'Compras (histórico kardex)', icono: 'fa-cart-shopping', c: Compras, foto: true },
   { k: 'herramientas', n: 'Herramientas', icono: 'fa-wrench', c: Herramientas, foto: true },
   { k: 'perdidas', n: 'Pérdida de insumos', icono: 'fa-triangle-exclamation', c: Perdidas, foto: true },
   { k: 'ajustes', n: 'Listas y ajustes', icono: 'fa-sliders', c: ListasAjustes, foto: true },

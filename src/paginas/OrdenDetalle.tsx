@@ -1,4 +1,5 @@
 // La OT completa por segmentos (sección 4). Cada segmento es un bloque plegable con su propio estado.
+import { ComprasDeOT } from './Compras'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
@@ -225,6 +226,7 @@ export default function OrdenDetalle() {
 
       <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
+        <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
       </Segmento>
       <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Talleres externos" tono="info" abierto={false}>
         <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />

@@ -38,7 +38,7 @@ select guardar_trabajo(jsonb_build_object('orden_trabajo_id',:ot2,'intervencion_
 update ot_trabajos set estado = 'terminado' where orden_trabajo_id = :ot2;
 reset role;
 update ot_trabajos set terminado_en = now() - interval '20 days' where orden_trabajo_id = (select id from ordenes_trabajo where id_local='66666666-0000-0000-0000-000000000002');
-update ordenes_trabajo set estado = 'entregado', fecha_apertura = now() - interval '22 days', fecha_cierre = now() - interval '19 days', fecha_compromiso = (current_date - 20)
+update ordenes_trabajo set estado = 'entregado', fecha_apertura = now() - interval '22 days', fecha_cierre = now() - interval '19 days', fecha_compromiso = ((now() - interval '19 days') at time zone 'America/Guayaquil')::date
  where id_local = '66666666-0000-0000-0000-000000000002';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';

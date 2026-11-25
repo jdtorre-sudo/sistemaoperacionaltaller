@@ -47,7 +47,7 @@ export default function Usuarios() {
         <button className="btn-rojo" onClick={() => { setError(''); setNuevo({ usuario: '', nombre_completo: '', rol: 'tecnico', clave: '', telefono: '' }) }}><i className="fa-solid fa-user-plus" />Nuevo usuario</button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {ROLES.map(r => <div key={r.k} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs"><p className="font-extrabold text-industrial-navy">{r.n}</p><p className="text-slate-500 text-[11px]">{r.d}</p></div>)}
       </div>
       {error && <Aviso tipo="mal">{error}</Aviso>}

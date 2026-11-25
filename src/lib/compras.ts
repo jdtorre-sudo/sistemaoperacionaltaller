@@ -1,0 +1,50 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Módulo de compras: estados, tipos y lecturas.
+import { supabase, ok } from './supabase'
+import { rpc } from './personal'
+
+export type Tono = 'ok' | 'mal' | 'alerta' | 'info' | 'neutro' | 'marino'
+export const ESTADOS_COMPRA: { k: string; n: string; tono: Tono }[] = [
+  { k: 'solicitado', n: 'Solicitado', tono: 'neutro' }, { k: 'cotizando', n: 'Cotizando', tono: 'info' },
+  { k: 'por_aprobar', n: 'Por aprobar', tono: 'alerta' }, { k: 'aprobado', n: 'Aprobado (falta OC)', tono: 'marino' },
+  { k: 'ordenado', n: 'OC emitida', tono: 'marino' }, { k: 'recibido_parcial', n: 'Recibido parcial', tono: 'alerta' },
+  { k: 'recibido', n: 'Recibido', tono: 'ok' }, { k: 'facturado', n: 'Facturado', tono: 'ok' }
+]
+export const estadoCompra = (k: string) => ESTADOS_COMPRA.find(e => e.k === k) || { k, n: k, tono: 'neutro' as Tono }
+export const TIPOS_COMPRA = [
+  { k: 'repuesto', n: 'Repuesto' }, { k: 'insumo', n: 'Insumo' }, { k: 'herramienta', n: 'Herramienta' },
+  { k: 'epp', n: 'EPP (protección personal)' }, { k: 'servicio', n: 'Servicio' }, { k: 'otro', n: 'Otro' }
+]
+export const nombreTipoCompra = (k: string) => TIPOS_COMPRA.find(e => e.k === k)?.n || k
+export const PRIORIDADES = [{ k: 'alta', n: 'Alta' }, { k: 'media', n: 'Media' }, { k: 'baja', n: 'Baja' }]
+export const ORIGENES: Record<string, string> = { ot: 'Desde la OT', bodega: 'Bodega', manual: 'Manual' }
+
+export interface Compra {
+  id: string; numero: string; fecha: string; origen: string; orden_trabajo_id: string | null; ot_numero: string | null; vehiculo_id: string | null; vehiculo: string | null
+  taller: string | null; tipo: string; prioridad: string; justificacion: string | null; estado: string; anulado: boolean; oc_numero: string | null; oc_fecha: string | null
+  fecha_entrega_estimada: string | null; factura_numero: string | null; factura_fecha: string | null; aprobado_nivel: string | null; aprobado_en: string | null
+  comentario_aprobacion: string | null; creado_en: string; solicitante: string | null; aprobado_por_nombre: string | null; proveedor: string | null; cotizacion_id: string | null
+  monto_aprobado: number | null; factura_valor: number | null; total_propuesto: number | null; lineas: number; detalle: string | null; cotizaciones: number
+  ultima_recepcion: string | null; vehiculo_parado: boolean; dias_abierta: number; creado_por?: string
+}
+export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number }
+
+export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
+  let q = supabase.from('v_compras').select('*').eq('anulado', false).order('fecha', { ascending: false }).order('numero', { ascending: false }).limit(1000)
+  if (filtro?.ot) q = q.eq('orden_trabajo_id', filtro.ot)
+  return ok(await q) as Compra[]
+}
+export async function leerCompra(id: string) {
+  const [c, lineas, cots, items, recs, ritems, sol] = await Promise.all([
+    supabase.from('v_compras').select('*').eq('id', id).single().then(r => ok(r) as Compra),
+    supabase.from('v_compras_lineas').select('*').eq('solicitud_id', id).order('numero_linea').then(r => ok(r) as LineaCompra[]),
+    supabase.from('compras_cotizaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).order('total').then(r => (r.data || []) as any[]),
+    supabase.from('compras_cotizacion_items').select('*, compras_cotizaciones!inner(solicitud_id)').eq('compras_cotizaciones.solicitud_id', id).then(r => (r.data || []) as any[]),
+    supabase.from('compras_recepciones').select('*').eq('solicitud_id', id).order('fecha').then(r => ok(r) as any[]),
+    supabase.from('compras_recepcion_items').select('*, compras_recepciones!inner(solicitud_id)').eq('compras_recepciones.solicitud_id', id).then(r => ok(r) as any[]),
+    supabase.from('compras_solicitudes').select('creado_por').eq('id', id).single().then(r => r.data as any)
+  ])
+  return { c: { ...c, creado_por: sol?.creado_por }, lineas, cots, items, recs, ritems }
+}
+export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; tipo: string }[]
+export const accion = (fn: string, args: Record<string, unknown>) => rpc(fn, args)

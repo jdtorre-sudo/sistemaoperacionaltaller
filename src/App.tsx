@@ -23,6 +23,8 @@ import MiCalendario from './paginas/MiCalendario'
 import MiProduccion, { MiHistorial } from './paginas/Produccion'
 import Contactos from './paginas/Contactos'
 import Tableros from './paginas/Tableros'
+import Compras from './paginas/Compras'
+import CompraDetalle from './paginas/CompraDetalle'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -128,6 +130,9 @@ export default function App() {
             <Route path="/contactos" element={<Contactos />} />
             <Route path="/tableros" element={<Tableros />} />
             <Route path="/tableros/:pestana" element={<Tableros />} />
+            <Route path="/compras" element={<Compras />} />
+            <Route path="/compras/sc/:id" element={<CompraDetalle />} />
+            <Route path="/compras/:pestana" element={<Compras />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
@@ -137,7 +142,7 @@ export default function App() {
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres (Mecánica y Soldadura)</p>
-          <p className="text-slate-500">Sistema completo · OT, ambientes, bodega, inventarios, cierre, personal y tableros</p>
+          <p className="text-slate-500">OT, ambientes, bodega, inventarios, compras, cierre, personal y tableros</p>
         </div>
       </footer>
     </div>

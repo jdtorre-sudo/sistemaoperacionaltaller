@@ -11,7 +11,8 @@ const FASES = [
   { n: 3, t: 'Inventarios', d: 'Importar el kardex, verificar saldos, pantalla de bodega, salida automática desde la OT y costos.' },
   { n: 4, t: 'Terceros, control de calidad y cierre', d: 'Cotizaciones, acta de entrega y cierre de OT.' },
   { n: 5, t: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
-  { n: 6, t: 'Tableros, reportes y portal del técnico', d: 'Producción, indicadores y directorio de contactos.' }
+  { n: 6, t: 'Tableros, reportes y portal del técnico', d: 'Producción, indicadores y directorio de contactos.' },
+  { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' }
 ]
 
 const contar = async (tabla: string, filtro?: (q: any) => any) => {
@@ -52,7 +53,7 @@ export default function Inicio() {
           {FASES.map(f => (
             <div key={f.n} className="bg-white p-3.5 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-xs">
               <div><p className="font-bold text-slate-800">Fase {f.n}. {f.t}</p><p className="text-[11px] text-slate-500">{f.d}</p></div>
-              {f.n <= 5 ? <Pildora tipo="ok">LISTA</Pildora> : f.n === 6 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
+              {f.n <= 6 ? <Pildora tipo="ok">LISTA</Pildora> : f.n === 7 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
             </div>
           ))}
         </div>

@@ -1,0 +1,240 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Ficha de una solicitud de compra: líneas, cuadro comparativo, aprobación, OC de Alpwin, recepciones y factura.
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useSesion } from '../lib/sesion'
+import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
+import { fM, fN, pNum } from '../lib/inventario'
+import { ORIGENES, accion, estadoCompra, leerCompra, leerProveedores, nombreTipoCompra, type LineaCompra } from '../lib/compras'
+import { exportarPDF, type Seccion } from '../lib/tableros'
+import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
+import { ModalSolicitud, usePermisosCompra } from './Compras'
+
+type R = any
+type Datos = Awaited<ReturnType<typeof leerCompra>>
+
+export default function CompraDetalle() {
+  const { id } = useParams()
+  const P = usePermisosCompra()
+  const { perfil } = useSesion()
+  const toast = useToast()
+  const [d, setD] = useState<Datos | null>(null)
+  const [error, setError] = useState('')
+  const [modal, setModal] = useState<null | 'editar' | 'cotizacion' | 'recepcion' | 'oc' | 'factura' | { cot: R } | { devolver: true }>(null)
+  const cargar = () => leerCompra(id!).then(setD).catch(e => setError((e as Error).message))
+  useEffect(() => { void cargar() }, [id])
+  if (error) return <Aviso tipo="mal">{error}</Aviso>
+  if (!d) return <Cargando />
+  const { c, lineas, cots, items, recs, ritems } = d
+  const e = estadoCompra(c.estado)
+  const precio = (cot: string, linea: string) => items.find(i => i.cotizacion_id === cot && i.linea_id === linea)?.precio_unitario
+  const minimo = cots.length ? Math.min(...cots.map(x => Number(x.total))) : null
+  const hacer = async (fn: string, args: Record<string, unknown>, ok: string, det?: string) => {
+    try { const r = await accion(fn, args) as R; toast(ok, det || (r?.estado === 'por_aprobar' ? `Supera $${fN(r.limite, 0)}: queda esperando la aprobación del maestro.` : undefined)); if (r?.aviso) toast('Atención', r.aviso, 'alerta'); await cargar(); return true }
+    catch (x) { toast('No se pudo', (x as Error).message, 'alerta'); return false }
+  }
+  const editable = ['solicitado', 'cotizando'].includes(c.estado)
+  const puedeEditar = editable && (P.compras || P.jefe || c.creado_por === perfil?.id)
+  const pdf = () => {
+    const sec: Seccion[] = [{ titulo: 'Líneas', cab: ['#', 'Código', 'Descripción', 'Cantidad', 'Unidad', ...cots.map(x => x.proveedores?.nombre || 'Proveedor')], num: [3, ...cots.map((_, i) => 5 + i)],
+      filas: lineas.map(l => [l.numero_linea, l.articulo_codigo || '', l.descripcion, Number(l.cantidad), l.unidad, ...cots.map(x => { const p = precio(x.id, l.id); return p == null ? '—' : `${fN(p)} → ${fN(Number(p) * Number(l.cantidad))}` })]) },
+      { titulo: 'Totales', cab: ['Proveedor', 'Subtotal', 'IVA %', 'Total', 'Plazo (días)', 'Referencia'], num: [1, 2, 3, 4], filas: cots.map(x => [x.proveedores?.nombre, Number(x.subtotal), Number(x.iva_pct), Number(x.total), x.plazo_entrega_dias ?? '', x.referencia || '']) }]
+    exportarPDF(`Cuadro comparativo ${c.numero}`, `${nombreTipoCompra(c.tipo)} · ${c.justificacion || ''}${c.ot_numero ? ` · ${c.ot_numero} ${c.vehiculo}` : ''}`,
+      [['Estado', e.n], ['Cotizaciones', cots.length], ['Más barata', minimo == null ? '—' : fM(minimo)], ...(c.monto_aprobado != null ? [['Aprobado', fM(c.monto_aprobado)]] as [string, string][] : [])], sec, perfil?.nombre_completo)
+  }
+  return (
+    <section className="space-y-5">
+      {/* CABECERA */}
+      <div className="bg-industrial-navy text-white rounded-2xl p-4 border-b-4 border-industrial-red space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/compras" className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Compras</Link>
+          <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{c.numero}</span>
+          <Pildora tipo={e.tono}>{e.n.toUpperCase()}</Pildora>
+          {c.prioridad === 'alta' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">PRIORIDAD ALTA</span>}
+          {c.vehiculo_parado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">UNIDAD PARADA</span>}
+          <span className="flex-1" />
+          {P.precios && cots.length > 0 && <button type="button" className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={pdf}><i className="fa-solid fa-file-pdf mr-1" />Cuadro comparativo</button>}
+        </div>
+        <h2 className="text-lg font-bold">{nombreTipoCompra(c.tipo)} · {c.detalle}</h2>
+        <p className="text-xs text-slate-300">{ORIGENES[c.origen]} · pedido por {c.solicitante || '—'} el {fechaHora(c.creado_en)}{c.taller ? ` · ${nombreTaller(c.taller)}` : ''}
+          {c.ot_numero && <> · <Link className="underline" to={`/ot/${c.orden_trabajo_id}`}>{c.ot_numero}</Link> {c.vehiculo}</>}{!c.ot_numero && c.vehiculo ? ` · ${c.vehiculo}` : ''}</p>
+        {c.justificacion && <p className="text-xs text-slate-200"><b>Para:</b> {c.justificacion}</p>}
+      </div>
+
+      {/* LÍNEAS */}
+      <Bloque n={1} titulo="Qué se compra" extra={puedeEditar && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('editar')}><i className="fa-solid fa-pen" />Editar</button>}>
+        <Tabla cab={['#', 'Artículo / descripción', 'Cantidad', 'Recibido', 'Pendiente']} num={[2, 3, 4]} filas={lineas.map(l => [l.numero_linea,
+          <span key="d">{l.articulo_codigo && <Pildora tipo="ok">{l.articulo_codigo}</Pildora>} {l.descripcion}{l.observacion && <span className="text-slate-400"> · {l.observacion}</span>}</span>,
+          `${fN(l.cantidad)} ${l.unidad}`, fN(l.recibido), <b key="p" className={Number(l.pendiente) > 0 ? 'text-amber-600' : 'text-emerald-600'}>{fN(l.pendiente)}</b>])} />
+      </Bloque>
+
+      {/* COTIZACIONES */}
+      {P.precios && <Bloque n={2} titulo="Cotizaciones · cuadro comparativo" extra={P.compras && ['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('cotizacion')}><i className="fa-solid fa-plus" />Agregar cotización</button>}>
+        {!cots.length ? <p className="text-xs text-slate-400 italic">Todavía no hay cotizaciones.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-xs" data-cuadro>
+            <thead><tr className="bg-slate-50 text-[10px] uppercase text-slate-500"><th className="p-2 text-left">Línea</th><th className="p-2 text-right">Cant.</th>
+              {cots.map(x => <th key={x.id} className={'p-2 text-right ' + (Number(x.total) === minimo ? 'bg-emerald-50' : '')}>{x.proveedores?.nombre}{x.id === c.cotizacion_id && <span className="block text-industrial-navy">✔ ELEGIDA</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {lineas.map(l => { const ps = cots.map(x => precio(x.id, l.id)).filter(p => p != null).map(Number), mn = ps.length ? Math.min(...ps) : null
+                return <tr key={l.id}><td className="p-2">{l.descripcion}</td><td className="p-2 text-right">{fN(l.cantidad)}</td>
+                  {cots.map(x => { const p = precio(x.id, l.id); return <td key={x.id} className={'p-2 text-right ' + (p != null && Number(p) === mn && ps.length > 1 ? 'font-bold text-emerald-700' : '')}>{p == null ? <span className="text-slate-300">—</span> : <>{fM(p)}<span className="block text-[10px] text-slate-400">{fM(Number(p) * Number(l.cantidad))}</span></>}</td> })}</tr> })}
+              <tr className="bg-slate-50"><td className="p-2 font-bold" colSpan={2}>Subtotal · IVA</td>{cots.map(x => <td key={x.id} className="p-2 text-right">{fM(x.subtotal)} <span className="text-slate-400">+{fN(x.iva_pct, 0)}%</span></td>)}</tr>
+              <tr className="bg-slate-50"><td className="p-2 font-black" colSpan={2}>TOTAL</td>{cots.map(x => <td key={x.id} className={'p-2 text-right font-black ' + (Number(x.total) === minimo ? 'text-emerald-700' : '')}>{fM(x.total)}{Number(x.total) === minimo && cots.length > 1 && <span className="block text-[9px]">MÁS BARATA</span>}</td>)}</tr>
+              <tr><td className="p-2 text-slate-500" colSpan={2}>Plazo · referencia</td>{cots.map(x => <td key={x.id} className="p-2 text-right text-slate-500">{x.plazo_entrega_dias != null ? `${x.plazo_entrega_dias} días` : '—'}{x.referencia ? ` · ${x.referencia}` : ''}</td>)}</tr>
+              {['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && (P.compras || P.maestro) && <tr><td colSpan={2} />{cots.map(x => <td key={x.id} className="p-2 text-right space-x-1 whitespace-nowrap">
+                {x.id !== c.cotizacion_id && <button type="button" className="btn-verde !py-1 !px-2 text-[11px]" onClick={() => void hacer('elegir_cotizacion_compra', { p_cotizacion: x.id, p_comentario: null }, P.maestro ? 'Compra aprobada' : 'Cotización elegida')}>Elegir</button>}
+                {P.compras && x.id !== c.cotizacion_id && <button type="button" className="btn-gris !py-1 !px-2 text-[11px]" onClick={() => setModal({ cot: x })}>Editar</button>}
+              </td>)}</tr>}
+            </tbody>
+          </table></div>
+        )}
+        {P.compras && cots.length > 0 && editable && <p className="text-[11px] text-slate-500">Al elegir: hasta <b>$500</b> queda aprobada por usted; por encima, pasa al maestro para su aprobación.</p>}
+      </Bloque>}
+
+      {/* APROBACIÓN */}
+      <Bloque n={3} titulo="Aprobación">
+        {c.estado === 'por_aprobar' ? <div className="space-y-2">
+          <Aviso tipo="alerta">Supera el límite de compras: <b>{P.precios && c.total_propuesto != null ? fM(c.total_propuesto) : ''}</b> con <b>{c.proveedor}</b>. La debe aprobar el maestro.{c.comentario_aprobacion && <> Nota de compras: {c.comentario_aprobacion}</>}</Aviso>
+          {P.maestro && <div className="flex gap-2"><button type="button" className="btn-verde" onClick={() => void hacer('resolver_aprobacion_compra', { p_id: c.id, p_aprobar: true, p_comentario: null }, 'Compra aprobada')}>Aprobar</button>
+            <button type="button" className="btn-peligro" onClick={() => setModal({ devolver: true })}>Devolver a compras</button></div>}
+        </div> : c.aprobado_en ? <p className="text-xs"><Pildora tipo="ok">APROBADA</Pildora> por <b>{c.aprobado_por_nombre}</b> ({c.aprobado_nivel === 'compras' ? 'compras, dentro del límite' : 'maestro'}) el {fechaHora(c.aprobado_en)}{P.precios && c.monto_aprobado != null && <> · <b>{fM(c.monto_aprobado)}</b> con {c.proveedor}</>}{c.comentario_aprobacion && <> · {c.comentario_aprobacion}</>}</p>
+          : <p className="text-xs text-slate-400 italic">{c.comentario_aprobacion ? <span className="text-industrial-red not-italic font-semibold">{c.comentario_aprobacion}</span> : 'Pendiente: compras cotiza y elige.'}</p>}
+      </Bloque>
+
+      {/* OC ALPWIN */}
+      <Bloque n={4} titulo="Orden de compra (Alpwin)" extra={P.compras && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('oc')}><i className="fa-solid fa-file-signature" />{c.oc_numero ? 'Cambiar OC' : 'Registrar OC'}</button>}>
+        {c.oc_numero ? <p className="text-xs">OC <b className="font-mono">{c.oc_numero}</b> del {fecha(c.oc_fecha)} · entrega estimada <b>{c.fecha_entrega_estimada ? fecha(c.fecha_entrega_estimada) : '—'}</b>
+          {c.fecha_entrega_estimada && c.fecha_entrega_estimada < hoyISO() && ['ordenado', 'recibido_parcial'].includes(c.estado) && <> <Pildora tipo="mal">ATRASADA</Pildora></>}</p>
+          : <p className="text-xs text-slate-400 italic">{c.estado === 'aprobado' ? 'Aprobada: emita la OC en Alpwin y registre aquí su número.' : 'Se registra después de aprobar.'}</p>}
+      </Bloque>
+
+      {/* RECEPCIONES */}
+      <Bloque n={5} titulo="Recepción" extra={(P.compras || P.bodega) && ['ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}>
+        {!recs.length ? <p className="text-xs text-slate-400 italic">{c.estado === 'aprobado' ? 'Falta registrar la OC de Alpwin.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
+          <div key={r.id} className={'border border-slate-200 rounded-xl p-3 text-xs space-y-1 ' + (r.anulado ? 'opacity-50' : '')}>
+            <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
+              <span className="flex-1" />{!r.anulado && (P.compras || P.bodega) && <BotonAnular texto="Anular recepción" onAnular={async m => { await hacer('anular_recepcion_compra', { p_id: r.id, p_motivo: m }, 'Recepción anulada', 'Las entradas del kardex de esa recepción quedaron anuladas.') }} />}</div>
+            {ritems.filter(i => i.recepcion_id === r.id).map(i => { const l = lineas.find(x => x.id === i.linea_id); return <p key={i.id}>{fN(i.cantidad)} {l?.unidad} · {l?.descripcion}{i.movimiento_id && <span className="text-emerald-700"> · entrada en el kardex</span>}</p> })}
+            {r.observacion && <p className="text-slate-500">{r.observacion}</p>}
+          </div>))}
+      </Bloque>
+
+      {/* FACTURA */}
+      <Bloque n={6} titulo="Factura" extra={P.compras && ['ordenado', 'recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('factura')}><i className="fa-solid fa-file-invoice-dollar" />{c.factura_numero ? 'Corregir factura' : 'Registrar factura'}</button>}>
+        {c.factura_numero ? <p className="text-xs">Factura <b>{c.factura_numero}</b> del {fecha(c.factura_fecha)}{P.precios && c.factura_valor != null && <> · <b>{fM(c.factura_valor)}</b>{c.monto_aprobado != null && Number(c.factura_valor) > Number(c.monto_aprobado) && <> <Pildora tipo="alerta">+{fM(Number(c.factura_valor) - Number(c.monto_aprobado))} sobre lo aprobado</Pildora></>}</>}</p>
+          : <p className="text-xs text-slate-400 italic">Sin factura registrada.</p>}
+      </Bloque>
+
+      {['solicitado', 'cotizando', 'por_aprobar', 'aprobado', 'ordenado'].includes(c.estado) && (P.compras || P.jefe || c.creado_por === perfil?.id) && !recs.some(r => !r.anulado) &&
+        <div className="flex justify-end"><BotonAnular texto="Anular solicitud" onAnular={async m => { if (await hacer('anular_solicitud_compra', { p_id: c.id, p_motivo: m }, 'Solicitud anulada')) history.back() }} /></div>}
+
+      {modal === 'editar' && <ModalSolicitud inicial={{ c, lineas }} onCerrar={() => setModal(null)} onGuardado={() => { toast('Solicitud actualizada'); void cargar() }} />}
+      {(modal === 'cotizacion' || (modal && typeof modal === 'object' && 'cot' in modal)) && <ModalCotizacion sol={c.id} lineas={lineas} cot={modal !== 'cotizacion' ? (modal as R).cot : null} items={items} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Cotización guardada'); await cargar() }} />}
+      {modal === 'oc' && <ModalSimple titulo="OC emitida en Alpwin" campos={[['numero', 'N.º de OC de Alpwin', 'text', c.oc_numero || ''], ['fecha', 'Fecha de la OC', 'date', c.oc_fecha || hoyISO()], ['entrega', 'Entrega estimada (vacío = según el plazo de la cotización)', 'date', c.fecha_entrega_estimada || '']]}
+        onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_oc_compra', { p_id: c.id, p_numero: v.numero, p_fecha: v.fecha || null, p_entrega: v.entrega || null }, 'OC registrada')} />}
+      {modal === 'factura' && <ModalSimple titulo="Factura del proveedor" campos={[['numero', 'N.º de factura', 'text', c.factura_numero || ''], ['fecha', 'Fecha', 'date', c.factura_fecha || hoyISO()], ['valor', 'Valor total (con IVA)', 'num', c.factura_valor != null ? String(c.factura_valor) : '']]}
+        onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_factura_compra', { p_id: c.id, p_numero: v.numero, p_fecha: v.fecha || null, p_valor: pNum(v.valor) }, 'Factura registrada')} />}
+      {modal && typeof modal === 'object' && 'devolver' in modal && <ModalSimple titulo="Devolver a compras" campos={[['motivo', 'Por qué la devuelve (otra cotización, no se compra, etc.)', 'text', '']]}
+        onCerrar={() => setModal(null)} onGuardar={v => hacer('resolver_aprobacion_compra', { p_id: c.id, p_aprobar: false, p_comentario: v.motivo }, 'Devuelta a compras')} />}
+      {modal === 'recepcion' && <ModalRecepcion sol={c.id} lineas={lineas} onCerrar={() => setModal(null)} onGuardado={async r => { toast('Recepción registrada', `${r.entradas_kardex} entrada(s) en el kardex.`); await cargar() }} />}
+    </section>
+  )
+}
+
+function Bloque({ n, titulo, extra, children }: { n: number; titulo: string; extra?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="tarjeta p-4 space-y-3" data-bloque={n}>
+      <div className="flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-industrial-navy text-white text-[11px] font-black flex items-center justify-center">{n}</span><h3 className="font-extrabold text-industrial-navy text-sm">{titulo}</h3><span className="flex-1" />{extra}</div>
+      {children}
+    </div>
+  )
+}
+function Tabla({ cab, filas, num = [] }: { cab: string[]; filas: React.ReactNode[][]; num?: number[] }) {
+  return (
+    <div className="overflow-x-auto"><table className="w-full text-xs">
+      <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr>{cab.map((h, i) => <th key={i} className={'p-2 ' + (num.includes(i) ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
+      <tbody className="divide-y divide-slate-100">{filas.map((f, j) => <tr key={j}>{f.map((c, i) => <td key={i} className={'p-2 ' + (num.includes(i) ? 'text-right' : '')}>{c}</td>)}</tr>)}</tbody>
+    </table></div>
+  )
+}
+
+function ModalSimple({ titulo, campos, onCerrar, onGuardar }: { titulo: string; campos: [string, string, 'text' | 'date' | 'num', string][]; onCerrar: () => void; onGuardar: (v: Record<string, string>) => Promise<boolean> }) {
+  const [v, setV] = useState<Record<string, string>>(Object.fromEntries(campos.map(c => [c[0], c[3]])))
+  const [ocupado, setOcupado] = useState(false)
+  return (
+    <Modal titulo={titulo} icono="fa-pen" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
+      <button type="button" className="btn-rojo" disabled={ocupado} onClick={async () => { setOcupado(true); if (await onGuardar(v)) onCerrar(); setOcupado(false) }}>Guardar</button></>}>
+      {campos.map(([k, n, t]) => <Campo key={k} etiqueta={n}><input className="campo-texto" type={t === 'date' ? 'date' : 'text'} inputMode={t === 'num' ? 'decimal' : undefined} value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} /></Campo>)}
+    </Modal>
+  )
+}
+
+function ModalCotizacion({ sol, lineas, cot, items, onCerrar, onGuardado }: { sol: string; lineas: LineaCompra[]; cot: R | null; items: R[]; onCerrar: () => void; onGuardado: () => Promise<void> }) {
+  const msg = useMensaje()
+  const [provs, setProvs] = useState<{ id: string; nombre: string }[]>([])
+  const [v, setV] = useState({ proveedor_id: cot?.proveedor_id || '', referencia: cot?.referencia || '', plazo: cot?.plazo_entrega_dias != null ? String(cot.plazo_entrega_dias) : '', iva: cot ? String(cot.iva_pct) : '15', observacion: cot?.observacion || '' })
+  const [precios, setPrecios] = useState<Record<string, string>>(() => Object.fromEntries(lineas.map(l => [l.id, cot ? String(items.find(i => i.cotizacion_id === cot.id && i.linea_id === l.id)?.precio_unitario ?? '') : ''])))
+  useEffect(() => { leerProveedores().then(setProvs).catch(() => setProvs([])) }, [])
+  const sub = lineas.reduce((a, l) => a + (pNum(precios[l.id]) || 0) * Number(l.cantidad), 0), tot = sub * (1 + (pNum(v.iva) || 0) / 100)
+  async function guardar() {
+    msg.limpiar()
+    try {
+      await accion('guardar_cotizacion_compra', { p: { id: cot?.id || null, solicitud_id: sol, proveedor_id: v.proveedor_id, referencia: v.referencia, plazo_entrega_dias: v.plazo || null, iva_pct: v.iva, observacion: v.observacion,
+        precios: lineas.map(l => ({ linea_id: l.id, precio_unitario: precios[l.id] ? String(pNum(precios[l.id])) : null })) } })
+      await onGuardado(); onCerrar()
+    } catch (e) { msg.mal((e as Error).message) }
+  }
+  return (
+    <Modal titulo={cot ? 'Editar cotización' : 'Agregar cotización'} icono="fa-file-invoice" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Guardar</button></>}>
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="Proveedor"><select className="campo-texto" value={v.proveedor_id} onChange={e => setV({ ...v, proveedor_id: e.target.value })}><option value="">— Elija —</option>{provs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
+        <Campo etiqueta="N.º de cotización / referencia"><input className="campo-texto" value={v.referencia} onChange={e => setV({ ...v, referencia: e.target.value })} /></Campo>
+        <Campo etiqueta="Plazo de entrega (días)"><input className="campo-texto" inputMode="numeric" value={v.plazo} onChange={e => setV({ ...v, plazo: e.target.value })} /></Campo>
+        <Campo etiqueta="IVA %"><input className="campo-texto" inputMode="decimal" value={v.iva} onChange={e => setV({ ...v, iva: e.target.value })} /></Campo>
+      </div>
+      <p className="text-[11px] text-slate-500">Los proveedores se agregan en Maestros → Proveedores.</p>
+      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left py-1">Línea</th><th className="text-right">Cantidad</th><th className="text-right">Precio unitario (sin IVA)</th><th className="text-right">Total</th></tr></thead>
+        <tbody>{lineas.map(l => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.descripcion}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>
+          <td className="text-right"><input aria-label={`Precio ${l.descripcion}`} className="campo-texto w-28 text-right !py-1 inline-block" inputMode="decimal" value={precios[l.id]} onChange={e => setPrecios({ ...precios, [l.id]: e.target.value })} /></td>
+          <td className="text-right">{fM((pNum(precios[l.id]) || 0) * Number(l.cantidad))}</td></tr>)}</tbody>
+        <tfoot><tr className="font-bold"><td colSpan={3} className="text-right py-1">Subtotal {fM(sub)} · Total con IVA</td><td className="text-right">{fM(tot)}</td></tr></tfoot></table>
+      <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
+      {msg.vista}
+    </Modal>
+  )
+}
+
+function ModalRecepcion({ sol, lineas, onCerrar, onGuardado }: { sol: string; lineas: LineaCompra[]; onCerrar: () => void; onGuardado: (r: R) => Promise<void> }) {
+  const msg = useMensaje()
+  const { tiene } = useSesion()
+  const pend = lineas.filter(l => Number(l.pendiente) > 0)
+  const [v, setV] = useState({ fecha: hoyISO(), documento: '', e2: '', observacion: '', costo: false })
+  const [cant, setCant] = useState<Record<string, string>>(() => Object.fromEntries(pend.map(l => [l.id, String(l.pendiente)])))
+  const [ocupado, setOcupado] = useState(false)
+  async function guardar() {
+    msg.limpiar(); setOcupado(true)
+    try {
+      const r = await accion('recibir_compra', { p: { solicitud_id: sol, fecha: v.fecha, documento: v.documento, e2: v.e2, observacion: v.observacion, actualizar_costo: v.costo,
+        items: pend.map(l => ({ linea_id: l.id, cantidad: String(pNum(cant[l.id]) || 0) })) } })
+      await onGuardado(r); onCerrar()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo="Registrar recepción" icono="fa-truck-ramp-box" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}>Recibir</button></>}>
+      <div className="grid grid-cols-3 gap-3">
+        <Campo etiqueta="Fecha"><input type="date" className="campo-texto" max={hoyISO()} value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
+        <Campo etiqueta="Factura / guía"><input className="campo-texto" value={v.documento} onChange={e => setV({ ...v, documento: e.target.value })} /></Campo>
+        <Campo etiqueta="E2 (Alpwin)"><input className="campo-texto" value={v.e2} onChange={e => setV({ ...v, e2: e.target.value })} /></Campo>
+      </div>
+      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left py-1">Línea</th><th className="text-right">Pendiente</th><th className="text-right">Llega ahora</th></tr></thead>
+        <tbody>{pend.map(l => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.descripcion}{l.articulo_id && <span className="text-emerald-700 text-[10px] block">entra al kardex</span>}</td><td className="text-right">{fN(l.pendiente)} {l.unidad}</td>
+          <td className="text-right"><input aria-label={`Cantidad ${l.descripcion}`} className="campo-texto w-24 text-right !py-1 inline-block" inputMode="decimal" value={cant[l.id]} onChange={e => setCant({ ...cant, [l.id]: e.target.value })} /></td></tr>)}</tbody></table>
+      <p className="text-[11px] text-slate-500">Si llega una parte, ponga solo lo que llegó: la compra queda “Recibido parcial” hasta completar.</p>
+      {tiene('ver_costos') && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.costo} onChange={e => setV({ ...v, costo: e.target.checked })} />Actualizar el costo del kardex con el precio de esta compra</label>}
+      <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
+      {msg.vista}
+    </Modal>
+  )
+}

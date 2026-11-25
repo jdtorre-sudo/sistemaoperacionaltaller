@@ -27,6 +27,8 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Tablero de OT abiertas para asignar repuestos: cada línea genera la salida en el kardex con la OT, el móvil y el km.' },
   { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/inventarios', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'El kardex de bodega completo (mismas pestañas) y la importación de inventario_datos.json con verificación de saldos.' },
+  { k: 'compras', n: 'Compras', icono: 'fa-cart-shopping', ruta: '/compras', ver: (r, t) => operan(r) || t('compras') || t('bodega'),
+    descripcion: 'Solicitudes de compra, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
   { k: 'personal', n: 'Gestión de personal', icono: 'fa-users-gear', ruta: '/personal', ver: (r, t) => operan(r) || t('gestion_personal'),
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },
   { k: 'calendario', n: 'Calendario y licencias', icono: 'fa-calendar-days', ruta: '/mi-calendario', ver: r => r === 'tecnico',

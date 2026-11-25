@@ -5,7 +5,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 const DOMINIO = 'taller.local'
-const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico']
+const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras']
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } })
 
 async function esMaestro(env, token) {
