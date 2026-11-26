@@ -60,8 +60,12 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<LineaRepuesto | null | undefined>(undefined)
   const [devolver, setDevolver] = useState<LineaRepuesto | null>(null)
+  const [cambios, setCambios] = useState<any[]>([])
 
-  const cargar = async () => { try { setLineas(await leerRepuestos(ot)); setError(null) } catch (e) { setError(mensajeError(e)) } }
+  const cargar = async () => {
+    try { setLineas(await leerRepuestos(ot)); setError(null) } catch (e) { setError(mensajeError(e)) }
+    supabase.from('v_repuestos_cambios').select('*').eq('orden_trabajo_id', ot).eq('estado', 'pendiente').then(r => setCambios(r.data || []))
+  }
   useEffect(() => { void cargar() // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ot])
   const recargar = async () => { await cargar(); onCambio?.() }
@@ -77,6 +81,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
         <p className="text-xs text-slate-500">Los registra bodega cuando el técnico retira en ventanilla. Cada línea genera la salida en el kardex con la OT, el móvil y el km (S3 se completa después en Inventarios → Movimientos).</p>
         {puede && <button type="button" className="btn-rojo" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Despachar repuesto</button>}
       </div>
+      <CambiosPendientes cambios={cambios} onCambio={recargar} />
       {lineas && !lineas.length && <p className="text-xs text-slate-400 font-semibold">Todavía no se han despachado repuestos a esta OT.</p>}
       {!!lineas?.length && (
         <div className="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
@@ -91,7 +96,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
             <tbody className="divide-y divide-slate-100">
               {lineas.map(l => (
                 <tr key={l.id} className={l.anulado ? 'opacity-50 line-through' : ''}>
-                  <td className="p-2 font-bold text-slate-400">{l.numero_linea}</td>
+                  <td className="p-2 font-bold text-slate-400">{l.numero_linea}{cambios.some(c => c.repuesto_id === l.id) && <div title="Cambio esperando aprobación"><Pildora tipo="alerta">POR APROBAR</Pildora></div>}</td>
                   <td className="p-2 min-w-[200px]"><div className="font-bold text-slate-800">{l.articulo}</div><div className="flex gap-1 items-center mt-0.5">{l.codigo && <span className="text-slate-400">{l.codigo}</span>}<PildoraTipo tipo={l.tipo} /></div></td>
                   <td className="p-2 text-right whitespace-nowrap"><b>{fN(l.neto)}</b>{l.devuelto > 0 && <div className="text-[10px] text-emerald-600">{fN(l.cantidad)} − {fN(l.devuelto)} devuelto</div>}</td>
                   <td className="p-2">{l.tecnico_codigo && <Pildora tipo="marino">{l.tecnico_codigo}</Pildora>} <span className="text-slate-500">{l.tecnico_nombre}</span></td>
@@ -188,6 +193,9 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
   }
   const cant = pNum(v.cantidad)
   const saldoDespues = art && cant ? art.saldo - cant + (linea ? linea.cantidad : 0) : null
+  const { tiene } = useSesion()
+  const aprueba = tiene('aprobar_cambios_bodega')
+  const [motivoCambio, setMotivoCambio] = useState('')
 
   async function guardar() {
     msg.limpiar()
@@ -195,7 +203,9 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
     if (!cant || cant <= 0) { msg.mal('La cantidad debe ser mayor a 0.'); return }
     if (!v.tecnico_id) { msg.mal('Elija el técnico que retira.'); return }
     if (!v.trabajo_id && !v.taller) { msg.mal('Elija el trabajo al que va el repuesto, o el taller si no corresponde a un trabajo concreto.'); return }
-    const datos = { cantidad: cant, tecnico_id: v.tecnico_id, trabajo_id: v.trabajo_id || null, taller: v.trabajo_id ? null : v.taller, observacion: v.observacion,
+    if (saldoDespues !== null && saldoDespues < 0) { msg.mal(`No hay saldo suficiente: hay ${fN(art.saldo + (linea ? linea.cantidad : 0))}. No se despachan artículos sin saldo.`); return }
+    if (linea && !aprueba && motivoCambio.trim().length < 3) { msg.mal('Escriba el motivo de la corrección: la aprueba el maestro.'); return }
+    const datos = { motivo_cambio: linea && !aprueba ? motivoCambio.trim() : undefined, cantidad: cant, tecnico_id: v.tecnico_id, trabajo_id: v.trabajo_id || null, taller: v.trabajo_id ? null : v.taller, observacion: v.observacion,
       ...Object.fromEntries(CAMPOS_COMP.map(k => [k, v[k] || null])) }
     setOcupado(true)
     try {
@@ -203,6 +213,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         ? await supabase.rpc('editar_repuesto', { p_id: linea.id, p: datos })
         : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id } })
       if (r.error) throw new Error(mensajeError(r.error))
+      if ((r.data as { pendiente?: boolean }).pendiente) { await onGuardado('Corrección enviada', 'Queda esperando la aprobación del maestro; el kardex no cambia hasta entonces.'); onCerrar(); return }
       const saldo = Number((r.data as { saldo: number }).saldo)
       cacheArticulos = null
       await onGuardado(linea ? 'Línea corregida' : 'Repuesto despachado', `${art.nombre} · saldo ${fN(saldo)}${saldo < 0 ? ' ⚠ NEGATIVO' : ''}`, saldo < 0)
@@ -221,7 +232,8 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       pie={<>
         {linea && <BotonAnular texto="Anular línea" onAnular={async m => {
           const r = await supabase.rpc('anular_repuesto', { p_id: linea.id, p_motivo: m }); if (r.error) { msg.mal(mensajeError(r.error)); return }
-          cacheArticulos = null; await onGuardado('Línea anulada', 'Su salida del kardex también quedó anulada.'); onCerrar()
+          cacheArticulos = null
+          await onGuardado(aprueba ? 'Línea anulada' : 'Anulación enviada', aprueba ? 'Su salida del kardex también quedó anulada.' : 'Queda esperando la aprobación del maestro.'); onCerrar()
         }} />}
         <span className="flex-1" />
         <button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
@@ -293,6 +305,9 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         </div>
       </div>
       <Campo etiqueta="Observación (opcional)"><input className="campo-texto" value={v.observacion} onChange={set('observacion')} /></Campo>
+      {!linea && <div className="border-2 border-dashed border-slate-200 rounded-xl p-3 text-xs text-slate-400 flex items-center gap-2" data-foto-retirado>
+        <i className="fa-solid fa-camera text-lg" /><span><b>Foto del repuesto retirado</b> · se habilita cuando se active el almacenamiento de fotos. Entonces será obligatoria para entregar el nuevo.</span></div>}
+      {linea && !aprueba && <Campo etiqueta="Motivo de la corrección (la aprueba el maestro)"><input className="campo-texto" value={motivoCambio} onChange={e => setMotivoCambio(e.target.value)} /></Campo>}
       {msg.vista}
     </Modal>
   )
@@ -325,5 +340,31 @@ function ModalDevolucion({ linea, onCerrar, onGuardado }: { linea: LineaRepuesto
       <p className="text-[11px] text-slate-500">Genera una entrada en el kardex enlazada a la misma OT y resta de esta línea.</p>
       {msg.vista}
     </Modal>
+  )
+}
+
+// --------------------------------------------------------------------------- Cambios de bodega por aprobar
+export function CambiosPendientes({ cambios, onCambio }: { cambios: any[]; onCambio: () => Promise<void> | void }) {
+  const { tiene } = useSesion()
+  const toast = useToast()
+  const aprueba = tiene('aprobar_cambios_bodega')
+  if (!cambios.length) return null
+  const resolver = async (c: any, ok: boolean) => {
+    const com = ok ? null : prompt('¿Por qué se rechaza? (lo verá bodega)')
+    if (!ok && !com) return
+    const r = await supabase.rpc('resolver_cambio_repuesto', { p_id: c.id, p_aprobar: ok, p_comentario: com })
+    if (r.error) toast('No se pudo', mensajeError(r.error), 'alerta'); else { toast(ok ? 'Cambio aprobado' : 'Cambio rechazado'); await onCambio() }
+  }
+  return (
+    <div className="border-2 border-amber-300 bg-amber-50/60 rounded-xl p-3 space-y-2 text-xs" data-cambios-pendientes>
+      <p className="font-bold text-amber-800"><i className="fa-solid fa-hourglass-half mr-1" />{cambios.length} cambio(s) de bodega esperando aprobación{aprueba ? '' : ' del maestro'}</p>
+      {cambios.map(c => (
+        <div key={c.id} className="flex flex-wrap items-center gap-2 bg-white rounded-lg p-2 border border-amber-200">
+          {c.ot_numero && <b>{c.ot_numero}</b>}<span>Línea {c.numero_linea} · {c.articulo}</span>
+          <Pildora tipo={c.tipo === 'anular' ? 'mal' : 'alerta'}>{c.tipo === 'anular' ? 'ANULAR' : `CORREGIR · cantidad ${fN(c.cantidad_actual)} → ${fN(c.datos?.cantidad)}`}</Pildora>
+          <span className="flex-1 text-slate-600">{c.motivo} · {c.pedido_por}</span>
+          {aprueba && <><button type="button" className="btn-verde !py-1" onClick={() => void resolver(c, true)}>Aprobar</button><button type="button" className="btn-gris !py-1" onClick={() => void resolver(c, false)}>Rechazar</button></>}
+        </div>))}
+    </div>
   )
 }

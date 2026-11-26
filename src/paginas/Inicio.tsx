@@ -13,7 +13,8 @@ const FASES = [
   { n: 5, t: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
   { n: 6, t: 'Tableros, reportes y portal del técnico', d: 'Producción, indicadores y directorio de contactos.' },
   { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
-  { n: 8, t: 'Actas de unidades y llantas', d: 'Controlista: entrega y recepción con accesorios, llantas y daños; descuentos a choferes; llantas en la OT.' }
+  { n: 8, t: 'Actas de unidades y llantas', d: 'Controlista: entrega y recepción con accesorios, llantas y daños; descuentos a choferes; llantas en la OT.' },
+  { n: 9, t: 'Rescates, proveedores y ajustes', d: 'Rescates en ruta, portal de proveedores y pendiente por facturar, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo.' }
 ]
 
 const contar = async (tabla: string, filtro?: (q: any) => any) => {

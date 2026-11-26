@@ -64,10 +64,7 @@ async function cotizar(p, proveedor, precios) {
   await pc.locator('[data-cuadro] tbody tr').last().locator('td').nth(ix - 1).locator('button:has-text("Elegir")').click()
   await pc.waitForSelector('text=Cotización elegida'); await pc.waitForSelector('text=APROBADA')
   ok(await pc.locator('text=compras, dentro del límite').count() === 1, 'aprobada por compras ($400,20 ≤ $500)')
-  await pc.click('button:has-text("Registrar OC")')
-  await dlg(pc).locator('.etiqueta:has-text("N.º de OC") + input').fill('5521')
-  await dlg(pc).locator('button:has-text("Guardar")').click(); await pc.waitForSelector('text=OC registrada')
-  await pc.waitForSelector('text=OC EMITIDA'); ok(true, 'OC de Alpwin registrada')
+  // Desde la Fase 9 la OC de Alpwin se escribe con la factura: se recibe sin OC.
   // Compra grande: queda por aprobar
   await pc.goto(BASE + '#/compras'); await pc.click('button:has-text("Nueva solicitud")')
   await dlg(pc).locator('.etiqueta:has-text("Tipo") + select').selectOption('herramienta')

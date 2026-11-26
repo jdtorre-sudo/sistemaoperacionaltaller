@@ -9,7 +9,7 @@ import { leerTrabajos, nombreTipoOT, type Trabajo } from '../lib/ot'
 import { norm } from '../lib/inventario'
 import { Aviso, Cargando, Pildora, TituloSeccion } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
-import { SegmentoRepuestos } from '../components/ot/Repuestos'
+import { CambiosPendientes, SegmentoRepuestos } from '../components/ot/Repuestos'
 
 interface TarjetaOT {
   id: string; numero: string; estado: string; motivo_ingreso: string; fecha_apertura: string; lectura: number | null
@@ -32,6 +32,9 @@ function Tablero() {
   const [ots, setOts] = useState<TarjetaOT[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState(''); const [filtro, setFiltro] = useState('')
+  const [cambios, setCambios] = useState<any[]>([])
+  const cargarCambios = async () => { const r = await supabase.from('v_repuestos_cambios').select('*').eq('estado', 'pendiente').order('creado_en'); setCambios(r.data || []) }
+  useEffect(() => { void cargarCambios() }, [])
   useEffect(() => {
     supabase.from('v_bodega_ot').select('*').order('fecha_apertura').then(r => { try { setOts(ok(r) as TarjetaOT[]) } catch (e) { setError(mensajeError(e)) } })
   }, [])
@@ -42,6 +45,7 @@ function Tablero() {
     <section className="space-y-5">
       <TituloSeccion icono="fa-boxes-stacked" titulo="Bodega · OT abiertas" subtitulo="El técnico pide en ventanilla; bodega registra y despacha. Cada línea genera la salida en el kardex con la OT, el móvil y el km." />
       {error && <Aviso tipo="mal">{error}</Aviso>}
+      <CambiosPendientes cambios={cambios} onCambio={cargarCambios} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar OT, móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
         <ChipsFiltro opciones={[['', 'Todas'], ['esp', 'Esperando repuestos'], ['sin', 'Sin repuestos todavía']]} valor={filtro} onChange={setFiltro} />

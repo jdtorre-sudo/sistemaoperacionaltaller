@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Fase 4 de la OT: trabajos de terceros (segmento 7), control de calidad, acta de entrega,
 // cierre de la OT, costos e impresión de la OT y del acta.
+import { ModalInvitar } from '../../paginas/CompraDetalle'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
@@ -30,7 +31,10 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
   const [form, setForm] = useState<R | null | undefined>(undefined)
   const [cotizar, setCotizar] = useState<R | null>(null)
   const [seguir, setSeguir] = useState<R | null>(null)
+  const [invitar, setInvitar] = useState<R | null>(null)
+  const [invs, setInvs] = useState<R[]>([])
   const cargar = async () => {
+    supabase.from('proveedor_invitaciones').select('*, proveedores(nombre), ot_terceros!inner(orden_trabajo_id)').eq('ot_terceros.orden_trabajo_id', ot.id).eq('anulado', false).then(r => setInvs((r.data || []) as R[]))
     const [l, p, n] = await Promise.all([
       supabase.from('v_ot_terceros').select('*').eq('orden_trabajo_id', ot.id).order('numero_linea').then(r => ok(r) as R[]),
       supabase.from('proveedores').select('id, nombre, tipo, especialidad, activo').eq('activo', true).order('nombre').then(r => ok(r) as R[]),
@@ -67,6 +71,7 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
               {l.trabajo_linea && <span className="text-xs text-slate-500">Trabajo {l.trabajo_linea}: {l.trabajo_intervencion}</span>}
               <span className="flex-1" />
               {opera && !l.anulado && l.estado === 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setCotizar(l)}><i className="fa-solid fa-plus" />Cotización</button>}
+              {(opera || tiene('compras')) && !l.anulado && l.estado === 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setInvitar(l)}><i className="fa-solid fa-paper-plane" />Invitar proveedores</button>}
               {opera && !l.anulado && l.estado !== 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setSeguir(l)}><i className="fa-solid fa-truck-arrow-right" />Seguimiento</button>}
               {opera && !l.anulado && <button type="button" className="btn-gris !py-1" title="Editar" onClick={() => setForm(l)}><i className="fa-solid fa-pen" /></button>}
             </div>
@@ -95,12 +100,22 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
               </div>
             )}
             {difFactura != null && semana && difFactura > semana.tol && <Aviso tipo="alerta">La factura supera lo aprobado en {fN(difFactura, 1)}% (tolerancia {semana.tol}%).</Aviso>}
+            {invs.filter(i => i.tercero_id === l.id).length > 0 && <div className="flex flex-wrap gap-1 text-[11px]"><span className="text-slate-500">Portal:</span>{invs.filter(i => i.tercero_id === l.id).map(i =>
+              <Pildora key={i.id} tipo={i.cotizacion_tercero_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.cotizacion_tercero_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}</div>}
+            {invs.filter(i => i.tercero_id === l.id && i.factura_estado === 'por_revisar').map(i => (
+              <div key={i.id} className="border-2 border-amber-300 bg-amber-50 rounded-xl p-2 text-xs flex flex-wrap items-center gap-2">
+                <span className="flex-1"><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b> por <b>{fM(i.factura_valor)}</b>.</span>
+                {tiene('compras') ? <><button type="button" className="btn-verde !py-1" onClick={async () => { const oc = window.prompt('N.º de OC de Alpwin (opcional):') ?? ''; try { await rpc('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: true, p_comentario: null, p_oc: oc || null }); toast('Factura aceptada'); await recargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }}>Aceptar</button>
+                  <button type="button" className="btn-gris !py-1" onClick={async () => { const m = window.prompt('Motivo del rechazo (lo verá el proveedor):'); if (!m) return; try { await rpc('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: false, p_comentario: m, p_oc: null }); await recargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }}>Rechazar</button></>
+                  : <span className="text-slate-500">La revisa compras.</span>}
+              </div>))}
             {l.observacion && <p className="text-xs text-slate-500">{l.observacion}</p>}
           </div>
         )
       })}
       {form !== undefined && <FormTercero ot={ot} linea={form} trabajos={trabajos.filter(t => !t.anulado)} proveedores={proveedores} onCerrar={() => setForm(undefined)} onGuardado={recargar} />}
       {cotizar && <FormCotizacion linea={cotizar} proveedores={proveedores} iva={semana?.iva ?? 15} onCerrar={() => setCotizar(null)} onGuardado={recargar} />}
+      {invitar && <ModalInvitar tercero={invitar.id} ya={invs.filter(x => x.tercero_id === invitar.id).map(x => x.proveedor_id)} onCerrar={() => setInvitar(null)} onGuardado={async n => { toast('Invitaciones enviadas', `${n} proveedor(es) la verán en su portal.`); await recargar() }} />}
       {seguir && <FormSeguimiento linea={seguir} onCerrar={() => setSeguir(null)} onGuardado={recargar} />}
     </div>
   )

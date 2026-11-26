@@ -8,6 +8,8 @@ insert into articulos (id, codigo, nombre, tipo) values
   ('aaaaaaaa-0000-0000-0000-000000000002', null, 'TRAPO INDUSTRIAL', 'EXTRACONTABLE');
 insert into articulos_costos (articulo_id, costo) values ('aaaaaaaa-0000-0000-0000-000000000001', 250.5), ('aaaaaaaa-0000-0000-0000-000000000002', 0);
 insert into saldo_inicial (articulo_id, conteo_fisico) values ('aaaaaaaa-0000-0000-0000-000000000001', 3), ('aaaaaaaa-0000-0000-0000-000000000002', 10);
+-- Desde la Fase 9 las correcciones de bodega se aprueban; aquí bodega tiene el permiso para probar el flujo directo (la aprobación se prueba en prueba_fase9.sql).
+update usuarios set permisos_extra = array['aprobar_cambios_bodega'] where correo = 'bodega@taller.local';
 
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';  -- supervisor abre la OT con un trabajo

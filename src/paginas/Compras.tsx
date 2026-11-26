@@ -9,20 +9,22 @@ import { fM, fN, leerSaldos, type SaldoArticulo } from '../lib/inventario'
 import { PRIORIDADES, TIPOS_COMPRA, accion, estadoCompra, leerCompras, nombreTipoCompra, type Compra } from '../lib/compras'
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
+import { supabase } from '../lib/supabase'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 
 type R = any
-const PESTANAS = [{ k: 'solicitudes', n: 'Solicitudes', icono: 'fa-cart-shopping' }, { k: 'indicadores', n: 'Indicadores', icono: 'fa-chart-pie' }]
-const FILTROS: [string, string][] = [['abiertas', 'Abiertas'], ['por_aprobar', 'Por aprobar'], ['cotizar', 'Por cotizar'], ['oc', 'Falta OC'], ['recibir', 'Por recibir'], ['cerradas', 'Cerradas'], ['todas', 'Todas']]
+const PESTANAS = [{ k: 'solicitudes', n: 'Solicitudes', icono: 'fa-cart-shopping' }, { k: 'proformas', n: 'Proformas de proveedores', icono: 'fa-file-invoice' },
+  { k: 'por_facturar', n: 'Pendiente por facturar', icono: 'fa-file-invoice-dollar' }, { k: 'indicadores', n: 'Indicadores', icono: 'fa-chart-pie' }]
+const FILTROS: [string, string][] = [['abiertas', 'Abiertas'], ['por_aprobar', 'Por aprobar'], ['cotizar', 'Por cotizar'], ['recibir', 'Por recibir'], ['facturar', 'Falta factura'], ['cerradas', 'Cerradas'], ['todas', 'Todas']]
 const filtrar = (c: Compra, f: string) => f === 'todas' ? true : f === 'cerradas' ? ['recibido', 'facturado'].includes(c.estado)
-  : f === 'por_aprobar' ? c.estado === 'por_aprobar' : f === 'cotizar' ? ['solicitado', 'cotizando'].includes(c.estado) : f === 'oc' ? c.estado === 'aprobado'
-  : f === 'recibir' ? ['ordenado', 'recibido_parcial'].includes(c.estado) : !['recibido', 'facturado'].includes(c.estado)
+  : f === 'por_aprobar' ? c.estado === 'por_aprobar' : f === 'cotizar' ? ['solicitado', 'cotizando'].includes(c.estado) : f === 'facturar' ? c.estado === 'recibido'
+  : f === 'recibir' ? ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) : !['recibido', 'facturado'].includes(c.estado)
 
 export function usePermisosCompra() {
   const { perfil, tiene } = useSesion()
   const jefe = !!perfil && ['maestro', 'supervisor'].includes(perfil.rol)
-  return { compras: tiene('compras'), jefe, maestro: perfil?.rol === 'maestro', bodega: tiene('bodega'), pide: tiene('compras') || tiene('operar_ot') || tiene('bodega'), precios: tiene('compras') || jefe || tiene('ver_costos') }
+  return { compras: tiene('compras'), jefe, maestro: perfil?.rol === 'maestro', facturacion: perfil?.rol === 'maestro' || tiene('compras'), bodega: tiene('bodega'), pide: tiene('compras') || tiene('operar_ot') || tiene('bodega'), precios: tiene('compras') || jefe || tiene('ver_costos') }
 }
 
 export default function Compras() {
@@ -31,14 +33,14 @@ export default function Compras() {
   const P = usePermisosCompra()
   if (!P.compras && !P.jefe && !P.bodega) return <Aviso tipo="alerta">Compras es para la persona de compras, los jefes y bodega.</Aviso>
   const actual = PESTANAS.find(p => p.k === (pestana || 'solicitudes'))
-  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe)) return <Navigate to="/compras" replace />
+  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe) || (actual.k !== 'solicitudes' && actual.k !== 'indicadores' && !P.facturacion)) return <Navigate to="/compras" replace />
   return (
     <section className="space-y-5">
       <TituloSeccion icono="fa-cart-shopping" titulo="Compras" subtitulo={`Solicitud → cotizaciones → aprobación (hasta $500 compras; más, el maestro) → OC de Alpwin → recepción (entra sola al kardex) → factura.`} />
-      {(P.compras || P.jefe) && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit">
-        {PESTANAS.map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
+      {(P.compras || P.jefe) && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 w-fit max-w-full overflow-x-auto custom-scrollbar">
+        {PESTANAS.filter(p => P.facturacion || ['solicitudes', 'indicadores'].includes(p.k)).map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
       </div>}
-      {actual.k === 'solicitudes' ? <Lista /> : <Indicadores />}
+      {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : <Indicadores />}
     </section>
   )
 }
@@ -249,3 +251,89 @@ function TablaS({ s, money = [] }: { s: Seccion; money?: number[] }) {
   )
 }
 export { nombreTaller }
+
+// ======================================================================= Proformas enviadas por los proveedores
+function Proformas() {
+  const toast = useToast()
+  const nav = useNavigate()
+  const [lista, setLista] = useState<R[] | null>(null)
+  const [ver, setVer] = useState('recibida')
+  const [terceros, setTerceros] = useState<R[]>([])
+  const [vinc, setVinc] = useState<R | null>(null)
+  const cargar = () => supabase.from('proveedor_proformas').select('*, proveedores(nombre, ruc)').eq('anulado', false).order('creado_en', { ascending: false }).then(r => setLista((r.data || []) as R[]))
+  useEffect(() => { void cargar(); supabase.from('ot_terceros').select('id, descripcion, ordenes_trabajo(numero, vehiculos(codigo))').eq('estado', 'cotizando').eq('anulado', false).then(r => setTerceros((r.data || []) as R[])) }, [])
+  const vis = (lista || []).filter(f => !ver || f.estado === ver)
+  const hacer = async (fn: string, args: Record<string, unknown>, ok: string) => { try { const r = await accion(fn, args) as R; toast(ok, r?.numero ? `Se creó la ${r.numero}` : r?.ot_numero ? `Agregada a la ${r.ot_numero}` : undefined); await cargar(); if (r?.solicitud_id) nav(`/compras/sc/${r.solicitud_id}`) } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
+  return (
+    <div className="space-y-3">
+      <ChipsFiltro opciones={[['recibida', 'Por revisar'], ['vinculada', 'Vinculadas'], ['rechazada', 'Rechazadas'], ['', 'Todas']]} valor={ver} onChange={setVer} />
+      <p className="text-xs text-slate-500">Proformas que los proveedores envían por su cuenta desde el portal (cuando se les pide por teléfono, por ejemplo). Conviértala en una solicitud de compra o agréguela a un trabajo de tercero de una OT.</p>
+      {!lista ? <Cargando /> : !vis.length ? <p className="text-xs text-slate-400">No hay proformas.</p> : vis.map(f => (
+        <div key={f.id} className="tarjeta p-3 space-y-2 text-xs" data-proforma={f.referencia || f.id}>
+          <div className="flex flex-wrap items-center gap-2"><b className="text-industrial-navy">{f.proveedores?.nombre}</b>{f.referencia && <span className="font-mono">{f.referencia}</span>}<span className="text-slate-500">{fecha(f.fecha)}</span>
+            {f.unidad_texto && <Pildora tipo="neutro">{f.unidad_texto}</Pildora>}<span className="flex-1 font-semibold">{f.descripcion}</span><b>{fM(f.total)}</b>
+            <Pildora tipo={f.estado === 'recibida' ? 'alerta' : f.estado === 'vinculada' ? 'ok' : 'neutro'}>{f.estado === 'recibida' ? 'POR REVISAR' : f.estado.toUpperCase()}</Pildora></div>
+          <table className="w-full"><tbody>{(f.items || []).map((x: R, i: number) => <tr key={i} className="border-t border-slate-100"><td className="py-1">{x.descripcion}</td><td className="text-right">{fN(x.cantidad)} {x.unidad || ''}</td><td className="text-right w-24">{fM(x.precio_unitario)}</td><td className="text-right w-24">{fM(Number(x.cantidad) * Number(x.precio_unitario))}</td></tr>)}</tbody></table>
+          {f.comentario && <p className="text-slate-500">{f.comentario}</p>}
+          {f.estado === 'recibida' && <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-rojo !py-1" onClick={() => setVinc(f)}><i className="fa-solid fa-link" />Vincular</button>
+            <button type="button" className="btn-gris !py-1" onClick={() => { const m = prompt('Motivo del rechazo (lo verá el proveedor):'); if (m) void hacer('rechazar_proforma', { p_id: f.id, p_comentario: m }, 'Proforma rechazada') }}>Rechazar</button></div>}
+        </div>))}
+      {vinc && <ModalVincular f={vinc} terceros={terceros} onCerrar={() => setVinc(null)} onVincular={async (tipo, ter, tipoCompra) => { await hacer('vincular_proforma', { p_id: vinc.id, p_tipo: tipo, p_tercero: ter, p_tipo_compra: tipoCompra }, 'Proforma vinculada'); setVinc(null) }} />}
+    </div>
+  )
+}
+function ModalVincular({ f, terceros, onCerrar, onVincular }: { f: R; terceros: R[]; onCerrar: () => void; onVincular: (tipo: string, tercero: string | null, tipoCompra: string) => Promise<void> }) {
+  const [tipo, setTipo] = useState('nueva_solicitud'), [ter, setTer] = useState(''), [tc, setTc] = useState('servicio')
+  return (
+    <Modal titulo={`Vincular la proforma de ${f.proveedores?.nombre}`} icono="fa-link" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={tipo === 'tercero' && !ter} onClick={() => void onVincular(tipo, tipo === 'tercero' ? ter : null, tc)}>Vincular</button></>}>
+      <Campo etiqueta="¿A qué va?"><select className="campo-texto" value={tipo} onChange={e => setTipo(e.target.value)}>
+        <option value="nueva_solicitud">Crear una solicitud de compra con esta proforma como cotización</option><option value="tercero">Agregarla como cotización de un trabajo de tercero de una OT</option></select></Campo>
+      {tipo === 'nueva_solicitud' ? <Campo etiqueta="Tipo de solicitud"><select className="campo-texto" value={tc} onChange={e => setTc(e.target.value)}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select></Campo>
+        : <Campo etiqueta="Trabajo de tercero (en cotización)"><select className="campo-texto" value={ter} onChange={e => setTer(e.target.value)}><option value="">— Elija —</option>
+          {terceros.map(t => <option key={t.id} value={t.id}>{t.ordenes_trabajo?.numero} · {t.ordenes_trabajo?.vehiculos?.codigo} · {t.descripcion}</option>)}</select></Campo>}
+    </Modal>
+  )
+}
+
+// ======================================================================= Pendiente por facturar (maestro y compras)
+function PorFacturar() {
+  const per = usePeriodo('mes')
+  const { perfil } = useSesion()
+  const [d, setD] = useState<R | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { setD(null); leer('pendiente_por_facturar', { p_desde: per.desde, p_hasta: per.hasta }).then(setD).catch(e => setError((e as Error).message)) }, [per.desde, per.hasta])
+  if (error) return <Aviso tipo="alerta">{error}</Aviso>
+  const AV: Record<string, string> = { terminado: 'Terminado / recibido', en_proceso: 'En proceso', pendiente: 'Por empezar' }
+  const secs = (): Seccion[] => d ? [
+    { titulo: 'Pendiente por proveedor', cab: ['Proveedor', 'Trabajos', 'Terminado', 'En proceso', 'Total pendiente'], num: [1, 2, 3, 4], filas: d.por_proveedor.map((x: R) => [x.proveedor, x.items, Number(x.terminado), Number(x.en_proceso), Number(x.monto)]) },
+    { titulo: 'Detalle pendiente', cab: ['Origen', 'Documento', 'Unidad', 'Proveedor', 'Aprobado', 'Días', 'Avance', 'Monto aprobado'], num: [5, 7],
+      filas: d.detalle.map((x: R) => [x.origen === 'compra' ? nombreTipoCompra(x.clase) : 'Tercero de OT', x.documento, x.unidad || '', x.proveedor, fecha(x.aprobado), x.dias, AV[x.avance] || x.avance, Number(x.monto)]) },
+    { titulo: 'Facturado en el período', cab: ['Documento', 'Proveedor', 'Factura', 'Fecha', 'Valor'], num: [4], filas: d.facturado.map((x: R) => [x.documento, x.proveedor, x.factura_numero, fecha(x.factura_fecha), Number(x.factura_valor)]) }] : []
+  const kpis = (): Kpi[] => [['Pendiente por facturar al cierre', Number(d.pendiente)], ['Terminado (listo para facturar)', Number(d.pendiente_terminado)], ['En proceso', Number(d.pendiente_en_proceso)], ['Facturado en el período', Number(d.facturado_periodo)]]
+  const max = Math.max(0, ...(d?.por_proveedor || []).map((x: R) => Number(x.monto)))
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">{per.vista}
+        <BotonesExportar deshabilitado={!d} excel={() => exportarExcel(`pendiente_por_facturar_${per.desde}`, 'PENDIENTE POR FACTURAR', per.label, kpis(), secs())} pdf={() => exportarPDF('Pendiente por facturar de proveedores', per.label, kpis(), secs(), perfil?.nombre_completo)} /></div>
+      {!d ? <Cargando /> : <>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" data-por-facturar>
+          <Tarjeta k="Pendiente por facturar" v={fM(d.pendiente)} s="adjudicado sin factura al cierre del período" tono="mal" />
+          <Tarjeta k="Listo para facturar" v={fM(d.pendiente_terminado)} s="terminado o recibido" tono="alerta" />
+          <Tarjeta k="En proceso" v={fM(d.pendiente_en_proceso)} s="todavía trabajando" />
+          <Tarjeta k="Facturado en el período" v={fM(d.facturado_periodo)} s={`${d.facturas_por_revisar} factura(s) del portal por revisar · ${d.proformas_recibidas} proforma(s) nuevas`} tono="ok" />
+        </div>
+        <div className="grid lg:grid-cols-2 gap-4">
+          <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Por proveedor</h3>
+            {d.por_proveedor.map((x: R) => <BarraH key={x.proveedor} k={x.proveedor} v={Number(x.monto)} max={max} texto={`${fM(x.monto)} · ${x.items} trabajo(s)`} />)}
+            {!d.por_proveedor.length && <p className="text-xs text-slate-400">Nada pendiente.</p>}</div>
+          <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Facturado en el período</h3><TablaS s={secs()[2]} money={[4]} /></div>
+        </div>
+        <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Detalle de lo pendiente</h3>
+          <TablaS s={secs()[1]} money={[7]} />
+          <p className="text-[11px] text-slate-500">Incluye compras y servicios aprobados (también reparaciones y compras para stock) y trabajos de terceros de las OT aprobados, sin factura registrada. Las facturas que suben los proveedores en el portal se aceptan en la ficha de cada compra.</p></div>
+      </>}
+    </div>
+  )
+}

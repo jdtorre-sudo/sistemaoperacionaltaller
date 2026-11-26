@@ -105,6 +105,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
   { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },
+  { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
@@ -114,6 +115,7 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'ver_costos', n: 'Ver costos', d: 'Ver costos de repuestos, mano de obra, tarifas y terceros.' },
   { k: 'editar_catalogos', n: 'Editar catálogos', d: 'Editar vehículos, choferes, clientes, proveedores, listas y el catálogo de trabajos.' },
   { k: 'actas', n: 'Actas de unidades', d: 'Hacer actas de entrega y recepción de unidades (como el controlista).' },
+  { k: 'aprobar_cambios_bodega', n: 'Aprobar cambios de bodega', d: 'Aprobar las correcciones y anulaciones de repuestos ya despachados a una OT o a un rescate (el maestro siempre puede).' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k

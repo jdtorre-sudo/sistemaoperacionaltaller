@@ -191,9 +191,9 @@ function TabMecanica({ corte }: { corte: number }) {
   const totG = porKm.reduce((a, u) => a + Number(u.total || 0), 0), totK = porKm.reduce((a, u) => a + Number(u.km || 0), 0)
   const vis = (prev || []).filter(r => !sis || r.sis === sis)
   const sec = (): Seccion[] => [
-    { titulo: 'Costo por km', cab: ['Unidad', 'Placa', 'Tipo', 'Centro de costo', 'Costo por km', 'OT', 'Horas mecánica', 'Km recorridos', 'Repuestos', 'Terceros', 'Mano de obra', 'Gasto mecánica', '$ por km'], num: [5, 6, 7, 8, 9, 10, 11, 12],
+    { titulo: 'Costo por km', cab: ['Unidad', 'Placa', 'Tipo', 'Centro de costo', 'Costo por km', 'OT', 'Horas mecánica', 'Km recorridos', 'Repuestos', 'Terceros', 'Mano de obra', 'Rescates', 'Gasto mecánica', '$ por km'], num: [5, 6, 7, 8, 9, 10, 11, 12, 13],
       filas: unid.map(u => [u.codigo, u.placa || '', u.tipo || '', u.centro_costo || '', u.por_km ? 'Sí' : 'No', u.ots, Number(u.horas), u.km == null ? '' : Number(u.km),
-        u.repuestos == null ? '' : Number(u.repuestos), u.terceros == null ? '' : Number(u.terceros), u.mano_obra == null ? '' : Number(u.mano_obra), u.total == null ? '' : Number(u.total), u.costo_km == null ? '' : Number(u.costo_km)]) },
+        u.repuestos == null ? '' : Number(u.repuestos), u.terceros == null ? '' : Number(u.terceros), u.mano_obra == null ? '' : Number(u.mano_obra), u.rescates == null ? '' : Number(u.rescates), u.total == null ? '' : Number(u.total), u.costo_km == null ? '' : Number(u.costo_km)]) },
     { titulo: 'Preventivos vencidos y próximos', cab: ['Estado', 'Sistema', 'Unidad', 'Tipo', 'Último cambio', 'Km último', 'Recorrido desde', 'Intervalo', 'Faltan (km)', 'Días', 'Fecha proyectada'], num: [5, 6, 7, 8, 9],
       filas: vis.map(r => [r.estado, SISN(r.sis), r.codigo, r.tipo, r.fechaUlt ? fecha(r.fechaUlt) : '', r.kmUlt ?? '', r.recorrido ?? '', r.intv || '', r.faltan == null ? '' : Math.round(r.faltan), r.dias ?? '', r.fechaProy ? fecha(r.fechaProy) : '']) }
   ]
@@ -213,7 +213,7 @@ function TabMecanica({ corte }: { corte: number }) {
           <Tarjeta k="Preventivos próximos" v={prev ? prev.filter(r => r.estado === 'PRÓXIMO').length : '…'} s={`en los próximos días`} tono="alerta" />
         </div>
         <Panel titulo="Costo por km por unidad">
-          <Tabla s={sec()[0]} render={f => f.map((c, j) => j >= 8 && j <= 11 ? (c === '' ? '—' : fM(c as number)) : j === 12 ? (c === '' ? '—' : '$' + fN(c as number, 4)) : j === 7 ? (c === '' ? 'sin km' : fN(c as number, 0)) : typeof c === 'number' ? fN(c, j === 5 ? 0 : 2) : String(c))} />
+          <Tabla s={sec()[0]} render={f => f.map((c, j) => j >= 8 && j <= 12 ? (c === '' ? '—' : fM(c as number)) : j === 13 ? (c === '' ? '—' : '$' + fN(c as number, 4)) : j === 7 ? (c === '' ? 'sin km' : fN(c as number, 0)) : typeof c === 'number' ? fN(c, j === 5 ? 0 : 2) : String(c))} />
           <p className="text-[11px] text-slate-500">Unidades cuyo centro de costo está marcado “costo por km” (Maestros → Centros de costo), más las que tuvieron OT. Gasto de mecánica de las OT abiertas en el período: repuestos, terceros y mano de obra. Km: suma del reporte de Hunter en el período.</p>
         </Panel>
       </>}

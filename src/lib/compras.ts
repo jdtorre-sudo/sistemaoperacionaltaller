@@ -6,14 +6,14 @@ import { rpc } from './personal'
 export type Tono = 'ok' | 'mal' | 'alerta' | 'info' | 'neutro' | 'marino'
 export const ESTADOS_COMPRA: { k: string; n: string; tono: Tono }[] = [
   { k: 'solicitado', n: 'Solicitado', tono: 'neutro' }, { k: 'cotizando', n: 'Cotizando', tono: 'info' },
-  { k: 'por_aprobar', n: 'Por aprobar', tono: 'alerta' }, { k: 'aprobado', n: 'Aprobado (falta OC)', tono: 'marino' },
+  { k: 'por_aprobar', n: 'Por aprobar', tono: 'alerta' }, { k: 'aprobado', n: 'Aprobado', tono: 'marino' },
   { k: 'ordenado', n: 'OC emitida', tono: 'marino' }, { k: 'recibido_parcial', n: 'Recibido parcial', tono: 'alerta' },
   { k: 'recibido', n: 'Recibido', tono: 'ok' }, { k: 'facturado', n: 'Facturado', tono: 'ok' }
 ]
 export const estadoCompra = (k: string) => ESTADOS_COMPRA.find(e => e.k === k) || { k, n: k, tono: 'neutro' as Tono }
 export const TIPOS_COMPRA = [
   { k: 'repuesto', n: 'Repuesto' }, { k: 'insumo', n: 'Insumo' }, { k: 'herramienta', n: 'Herramienta' },
-  { k: 'epp', n: 'EPP (protección personal)' }, { k: 'servicio', n: 'Servicio' }, { k: 'otro', n: 'Otro' }
+  { k: 'epp', n: 'EPP (protección personal)' }, { k: 'servicio', n: 'Servicio' }, { k: 'reparacion', n: 'Servicio de reparación (repuesto para stock)' }, { k: 'otro', n: 'Otro' }
 ]
 export const nombreTipoCompra = (k: string) => TIPOS_COMPRA.find(e => e.k === k)?.n || k
 export const PRIORIDADES = [{ k: 'alta', n: 'Alta' }, { k: 'media', n: 'Media' }, { k: 'baja', n: 'Baja' }]
@@ -35,16 +35,17 @@ export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   return ok(await q) as Compra[]
 }
 export async function leerCompra(id: string) {
-  const [c, lineas, cots, items, recs, ritems, sol] = await Promise.all([
+  const [c, lineas, cots, items, recs, ritems, sol, invs] = await Promise.all([
     supabase.from('v_compras').select('*').eq('id', id).single().then(r => ok(r) as Compra),
     supabase.from('v_compras_lineas').select('*').eq('solicitud_id', id).order('numero_linea').then(r => ok(r) as LineaCompra[]),
     supabase.from('compras_cotizaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).order('total').then(r => (r.data || []) as any[]),
     supabase.from('compras_cotizacion_items').select('*, compras_cotizaciones!inner(solicitud_id)').eq('compras_cotizaciones.solicitud_id', id).then(r => (r.data || []) as any[]),
     supabase.from('compras_recepciones').select('*').eq('solicitud_id', id).order('fecha').then(r => ok(r) as any[]),
     supabase.from('compras_recepcion_items').select('*, compras_recepciones!inner(solicitud_id)').eq('compras_recepciones.solicitud_id', id).then(r => ok(r) as any[]),
-    supabase.from('compras_solicitudes').select('creado_por').eq('id', id).single().then(r => r.data as any)
+    supabase.from('compras_solicitudes').select('creado_por, envio_fecha, envio_guia, factura_clave_acceso, factura_ruc').eq('id', id).single().then(r => r.data as any),
+    supabase.from('proveedor_invitaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).then(r => (r.data || []) as any[])
   ])
-  return { c: { ...c, creado_por: sol?.creado_por }, lineas, cots, items, recs, ritems }
+  return { c: { ...c, ...sol }, lineas, cots, items, recs, ritems, invs }
 }
 export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; tipo: string }[]
 export const accion = (fn: string, args: Record<string, unknown>) => rpc(fn, args)

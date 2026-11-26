@@ -8,7 +8,7 @@ Documentos que acompañan a este:
 |---|---|
 | `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
 | `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
-| `docs/DICCIONARIO_DATOS.md` | Las 81 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `docs/DICCIONARIO_DATOS.md` | Las 88 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
 | `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
 
 ---
@@ -24,6 +24,8 @@ Es una aplicación web (PWA) para el taller de mecánica y soldadura de la flota
 | **Bodega / Inventarios** | Es el kardex completo. El despacho a la OT genera la salida sola. Incluye conteos, cierre mensual, componentes con pronóstico de preventivos (km de Hunter), compras históricas, herramientas y pérdidas. |
 | **Compras** | Flujo: solicitud → cotizaciones → aprobación → número de OC de Alpwin → recepción (entra sola al kardex) → factura. La persona de compras aprueba hasta $500; por encima aprueba solo el maestro. |
 | **Actas de unidades** | El controlista registra la entrega y la recepción de cada unidad al chofer: accesorios, llantas por posición, daños y firmas. La recepción se compara con la última entrega: los accesorios perdidos generan descuentos y los daños y llantas pasan como hallazgos a la OT. |
+| **Rescates en ruta** | Orden de rescate (RC): técnicos asignados, bitácora que escribe el técnico, repuestos despachados y liquidados (lo no usado vuelve al kardex), cierre con horas reales y OT si va al taller. |
+| **Portal de proveedores** | El proveedor (rol `proveedor`) cotiza lo que se le invita, envía proformas propias, informa el avance y sube su factura (XML). Tablero de pendiente por facturar para maestro y compras. |
 | **Gestión de personal** | Turnos, feriados, asistencia diaria y novedades. Vacaciones, días libres y permisos, con sus saldos. Calendario del taller y utilización. |
 | **Tableros y reportes** | Indicadores de taller, producción por técnico, mecánica (costo por km y preventivos), soldadura (gasto por causa, zona y edad; fabricar o comprar), bodega y clientes (conciliación de unidades rentadas). |
 | **Portal del técnico** | Perfil, trabajos asignados, historial, producción estándar, calendario y licencias, y contactos. |
@@ -35,9 +37,10 @@ Es una aplicación web (PWA) para el taller de mecánica y soldadura de la flota
 - `bodega`: kardex y despachos.
 - `compras`: el módulo de compras.
 - `controlista`: actas de entrega y recepción de unidades; no ve OT, bodega ni costos.
+- `proveedor`: solo el portal de proveedores. `rol_actual()` devuelve null para él (no pasa ninguna regla de lectura) y la función `antes_de_cada_consulta()` (pre-request de PostgREST, `pgrst.db_pre_request`) le bloquea toda la API salvo `/rpc/portal_*` y su propia ficha en `/usuarios`.
 - `tecnico`: solo lo suyo y no ve costos.
 
-**Permisos extra**, que se suman a una persona: `bodega`, `aprobar_ajustes`, `gestion_personal`, `ver_costos`, `editar_catalogos`, `compras`, `actas`.
+**Permisos extra**, que se suman a una persona: `bodega`, `aprobar_ajustes`, `gestion_personal`, `ver_costos`, `editar_catalogos`, `compras`, `actas`, `aprobar_cambios_bodega`.
 
 ---
 
@@ -135,6 +138,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 017 | Gestión de personal. |
 | 018 | Tableros, portal del técnico, contactos y fecha de compromiso de la OT. |
 | 019 | Compras y rol `compras`. |
+| 021 | Fase 9: servicio de reparación, factura con XML y OC de Alpwin, aprobación de cambios de bodega, control de saldo, rescates, portal de proveedores y pendiente por facturar. Configura el pre-request de PostgREST para el rol proveedor. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -171,6 +175,8 @@ El detalle de cada columna está en `docs/DICCIONARIO_DATOS.md`.
 | Kardex | `articulos`, `articulos_costos`, `saldo_inicial`, `movimientos_inventario`, `ot_repuestos`, `ot_repuestos_devoluciones`, `inv_tomas`, `inv_toma_lineas`, `inv_conteos_mes`, `inv_cierres`, `cambios_componentes`, `recorrido_hunter`, `planes_preventivos`, `parametros_preventivos`, `compras` (histórico), `herramientas_prestamos`, `perdidas_insumos`, `kardex_importado`, `importaciones_kardex` |
 | Compras | `compras_solicitudes`, `compras_lineas`, `compras_cotizaciones`, `compras_cotizacion_items`, `compras_recepciones`, `compras_recepcion_items` |
 | Actas y llantas | `actas_entrega`, `actas_recepcion`, `checklist_entrega`, `checklist_recepcion`, `danos_vehiculo`, `llantas_registro`, `actas_novedades` |
+| Rescates | `rescates`, `rescate_tecnicos`, `rescate_bitacora`, `rescate_repuestos` |
+| Proveedores | `proveedor_invitaciones`, `proveedor_proformas`; bodega: `ot_repuestos_cambios` |
 | Personal | `asistencia`, `novedades_personal`, `ausencias` |
 | Sistema anterior | `lineas_trabajo`, `repuestos*`, `registros_horas`, `archivos` (firmas de actas antiguas en Storage) |
 
@@ -185,6 +191,9 @@ El detalle de cada columna está en `docs/DICCIONARIO_DATOS.md`.
 | Personal | `guardar_asistencia`, `registrar_ausencia`, `resolver_ausencia`, `calendario_personal`, `utilizacion_personal` |
 | Tableros | `tablero_taller`, `tablero_mecanica`, `tablero_soldadura`, `tablero_clientes`, `produccion_tecnico`, `historial_tecnico`, `contactos_taller` |
 | Actas y llantas | `registrar_acta_completa` (acta + firmas + llantas + novedades + OT en una llamada, reintentable por `id_local`), `resolver_descuentos`, `corregir_valor_descuento`, `guardar_llantas_ot`, `anular_llanta` |
+| Rescates | `guardar_rescate`, `registrar_bitacora_rescate`, `despachar_rescate`, `liquidar_rescate`, `cerrar_rescate` |
+| Proveedores | `invitar_proveedores`, `portal_inicio`, `portal_cotizar`, `portal_avance`, `portal_factura`, `portal_proforma`, `vincular_proforma`, `resolver_factura_proveedor`, `pendiente_por_facturar` |
+| Bodega (cambios) | `resolver_cambio_repuesto` (editar/anular sin el permiso `aprobar_cambios_bodega` crea la solicitud) |
 | Compras | `guardar_solicitud_compra`, `guardar_cotizacion_compra`, `elegir_cotizacion_compra`, `resolver_aprobacion_compra`, `registrar_oc_compra`, `recibir_compra`, `anular_recepcion_compra`, `registrar_factura_compra`, `tablero_compras` |
 
 **Vistas útiles:** `v_ot_lista`, `v_ot_trabajos`, `v_ot_costos`, `v_costos_trabajo`, `v_ot_repuestos`, `v_saldos_articulo`, `v_movimientos_inventario`, `v_compras`, `v_compras_lineas`, `v_saldos_personal`, `v_actas`, `v_actas_novedades`, `v_llantas_actual` y `v_diccionario_datos`.
@@ -215,7 +224,7 @@ node pruebas/servidor_simulado.mjs  # (en otra terminal)
 npx vite --port 5173                # (en otra terminal; .env.local apuntando a http://localhost:54321 y la anon del simulador)
 ```
 
-Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`, `control` (controlista) y `tecnico`. Todos tienen la contraseña `prueba123`.
+Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`, `control` (controlista), `proveedor` y `tecnico`. Todos tienen la contraseña `prueba123`.
 
 | Prueba | Antes de correrla | Qué cubre |
 |---|---|---|
@@ -226,6 +235,7 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_tableros.sql` | `preparar_fase6.sql` | Fase 6 |
 | `prueba_compras.sql` | — | Fase 7 |
 | `prueba_actas.sql` | — | Fase 8 |
+| `prueba_fase9.sql` | — | Fase 9 |
 | `prueba_fase1.cjs` … `prueba_fase7.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
@@ -254,6 +264,7 @@ Ordenados de menor a mayor esfuerzo:
      - consumos de bodega: `v_movimientos_inventario`;
      - compras para cruzar con Alpwin: `v_compras`, que trae `oc_numero` y la factura, y `compras_recepciones.e2`;
      - personal y nómina: `asistencia`, `ausencias` y `v_saldos_personal`;
+     - pendiente por facturar a proveedores: `pendiente_por_facturar(desde, hasta)`;
      - descuentos a choferes por accesorios perdidos: `v_actas_novedades` (`tipo = 'accesorio'`);
      - conciliación de clientes: `tablero_clientes`.
 2. **Lectura directa de la base:** crear en Postgres un rol de solo lectura sobre vistas específicas, para reportes o un data warehouse. No dé acceso de escritura directa a las tablas: saltarse las funciones rompe las reglas del kardex y de los estados.
@@ -270,6 +281,7 @@ Ordenados de menor a mayor esfuerzo:
 | Tema | Detalle |
 |---|---|
 | **Corte del kardex** | Falta importar el `inventario_datos.json` final el día del cambio (Inventarios → Importar kardex). Desde ese día bodega trabaja solo en el sistema. |
+| **Pre-request de PostgREST** | `021` ejecuta `alter role authenticator set pgrst.db_pre_request = 'public.antes_de_cada_consulta'`. Si se migra a otro PostgREST, configure `db-pre-request` igual (ver `pruebas/postgrest.conf`); sin eso, el proveedor podría leer vistas que no filtran por rol. |
 | **Fotos (R2)** | No activadas. La versión corregida de `functions/api/fotos/[[ruta]].js` está en el repositorio de desarrollo, pero no en producción, porque la carga web de GitHub no acepta los corchetes del nombre. Súbala con git cuando se active R2. |
 | **Clave secreta** | Ya se rotó una vez. Rótela de nuevo al terminar la entrega y retire los accesos temporales. |
 | **`xlsx` 0.18.5** | Es la última versión publicada en npm y tiene avisos de seguridad conocidos. Solo se usa para leer archivos que suben usuarios internos y para generar Excel. Conviene migrar a la distribución actual de SheetJS o a otra librería. |

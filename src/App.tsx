@@ -28,6 +28,8 @@ import CompraDetalle from './paginas/CompraDetalle'
 import ActasModulo from './paginas/ActasModulo'
 import ActaNueva from './paginas/ActaNueva'
 import ActaFicha from './paginas/ActaFicha'
+import Rescates from './paginas/Rescates'
+import PortalProveedor from './paginas/PortalProveedor'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -51,7 +53,7 @@ export default function App() {
 
   const items = MENU.filter(m => m.ver(perfil.rol, tiene))
   const actual = items.find(m => m.ruta !== '/' && loc.pathname.startsWith(m.ruta)) || items.find(m => m.ruta === loc.pathname)
-  const inicio = perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : '/'
+  const inicio = perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : perfil.rol === 'proveedor' ? '/proveedor' : '/'
 
   return (
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
@@ -112,7 +114,7 @@ export default function App() {
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
           <Routes>
-            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : <Inicio />} />
+            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
             <Route path="/maestros/:pestana" element={<Maestros />} />
@@ -140,6 +142,9 @@ export default function App() {
             <Route path="/actas/nueva/:tipo" element={<ActaNueva />} />
             <Route path="/actas/ver/:tipo/:id" element={<ActaFicha />} />
             <Route path="/actas/:pestana" element={<ActasModulo />} />
+            <Route path="/rescates" element={<Rescates />} />
+            <Route path="/rescates/:id" element={<Rescates />} />
+            <Route path="/proveedor" element={<PortalProveedor />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>

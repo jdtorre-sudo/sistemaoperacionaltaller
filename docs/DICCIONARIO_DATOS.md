@@ -1,10 +1,10 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 020. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 021. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas). Ver `docs/ENTREGA_TECNICA.md`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
@@ -66,6 +66,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`ot_imprevistos`](#ot_imprevistos) — Imprevistos durante el trabajo. Los aprobados no le restan producción al técnico.
 - [`ot_inspecciones`](#ot_inspecciones) — “Inspeccionado OK” de cada cápsula en la OT: se revisó sin novedades.
 - [`ot_repuestos`](#ot_repuestos) — Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
+- [`ot_repuestos_cambios`](#ot_repuestos_cambios) — Cambios que bodega pide sobre un repuesto ya despachado a una OT (corregir o anular). Los aprueba el maestro o quien tenga aprobar_cambios_bodega.
 - [`ot_repuestos_devoluciones`](#ot_repuestos_devoluciones) — Devoluciones a bodega de una línea de repuesto: cada una genera una entrada en el kardex enlazada a la OT.
 - [`ot_solicitudes`](#ot_solicitudes) — Segmento 2: lo que reporta el chofer. Cada línea termina atendida, no realizada o descartada.
 - [`ot_terceros`](#ot_terceros) — Segmento 7: trabajos enviados a talleres externos. Estados: cotizando → aprobado → en_taller → retornado → facturado.
@@ -74,11 +75,17 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`parametros_preventivos`](#parametros_preventivos) — Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
 - [`perdidas_insumos`](#perdidas_insumos) — Registro de pérdida de insumos por unidad y chofer.
 - [`planes_preventivos`](#planes_preventivos) — Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
+- [`proveedor_invitaciones`](#proveedor_invitaciones) — Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo de tercero de la OT), con su cotización, avance y factura subida por el proveedor.
+- [`proveedor_proformas`](#proveedor_proformas) — Proformas que el proveedor envía por su cuenta desde el portal; compras las vincula a una solicitud o a un trabajo de tercero.
 - [`proveedores`](#proveedores) — Proveedores de repuestos y talleres externos (terceros).
 - [`recorrido_hunter`](#recorrido_hunter) — Km recorridos por día y por móvil, del reporte de odómetro de Hunter. Clave del móvil como en el kardex (DP37, DC1…).
 - [`registros_horas`](#registros_horas) — Horas trabajadas por técnico. Base de la productividad.
 - [`repuestos`](#repuestos) — Catálogo de repuestos importado desde Excel del otro sistema.
 - [`repuestos_linea`](#repuestos_linea) — Repuestos e insumos usados. Sin montos.
+- [`rescate_bitacora`](#rescate_bitacora) — Bitácora del rescate que escribe el técnico: salida, llegada, diagnóstico, trabajo, solución, remolque, regreso.
+- [`rescate_repuestos`](#rescate_repuestos) — Repuestos que bodega despacha al rescate. Al liquidar: lo usado queda como costo de la unidad y lo no usado vuelve al kardex.
+- [`rescate_tecnicos`](#rescate_tecnicos) — Técnicos asignados al rescate y sus horas reales (no suman a la producción estándar).
+- [`rescates`](#rescates) — Orden de rescate de una unidad en ruta (RC-año-número): técnicos asignados, bitácora, repuestos llevados y liquidación.
 - [`respaldos`](#respaldos) — Historial de respaldos semanales y manuales.
 - [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
@@ -581,6 +588,7 @@ Cotización de un proveedor; el total sale de los precios por línea más IVA.
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `origen` | text | sí |  |
 
 ## compras_lineas
 
@@ -655,7 +663,7 @@ Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicit
 | `orden_trabajo_id` | uuid | no |  |
 | `vehiculo_id` | uuid | no |  |
 | `taller` | text | no |  |
-| `tipo` | text | sí |  |
+| `tipo` | text | sí | repuesto / insumo / herramienta / epp / servicio / reparacion (se envía un repuesto a reparar y vuelve al kardex) / otro. |
 | `prioridad` | text | sí |  |
 | `justificacion` | text | no |  |
 | `estado` | text | sí |  |
@@ -681,6 +689,12 @@ Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicit
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `envio_fecha` | date | no | Reparación: fecha en que el repuesto salió hacia el proveedor. |
+| `envio_guia` | text | no | Reparación: guía o documento de salida. |
+| `envio_proveedor_id` | uuid | no |  |
+| `factura_xml` | text | no | XML de la factura electrónica (SRI) cargado en el sistema. |
+| `factura_ruc` | text | no |  |
+| `factura_clave_acceso` | text | no | Clave de acceso de la factura electrónica. |
 
 ## conductores
 
@@ -1297,6 +1311,7 @@ Cotizaciones de cada trabajo de tercero (cuadro comparativo).
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `origen` | text | sí |  |
 
 ## ot_hallazgos
 
@@ -1398,6 +1413,28 @@ Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea gen
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `foto_retirado` | text | no | Ruta de la foto del repuesto retirado (se exige cuando exigir_foto_repuesto_retirado = si). |
+
+## ot_repuestos_cambios
+
+Cambios que bodega pide sobre un repuesto ya despachado a una OT (corregir o anular). Los aprueba el maestro o quien tenga aprobar_cambios_bodega.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `repuesto_id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `datos` | jsonb | no |  |
+| `motivo` | text | sí |  |
+| `estado` | text | sí |  |
+| `comentario` | text | no |  |
+| `resuelto_por` | uuid | no |  |
+| `resuelto_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ot_repuestos_devoluciones
 
@@ -1479,6 +1516,8 @@ Segmento 7: trabajos enviados a talleres externos. Estados: cotizando → aproba
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `factura_xml` | text | no |  |
+| `factura_fecha` | date | no |  |
 
 ## ot_trabajo_tecnicos
 
@@ -1602,6 +1641,70 @@ Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 
+## proveedor_invitaciones
+
+Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo de tercero de la OT), con su cotización, avance y factura subida por el proveedor.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `proveedor_id` | uuid | sí |  |
+| `solicitud_id` | uuid | no |  |
+| `tercero_id` | uuid | no |  |
+| `mensaje` | text | no |  |
+| `fecha_limite` | date | no |  |
+| `cotizacion_compra_id` | uuid | no |  |
+| `cotizacion_tercero_id` | uuid | no |  |
+| `avance` | text | sí |  |
+| `avance_nota` | text | no |  |
+| `avance_en` | timestamptz | no |  |
+| `factura_numero` | text | no |  |
+| `factura_fecha` | date | no |  |
+| `factura_valor` | numeric(12,2) | no |  |
+| `factura_xml` | text | no |  |
+| `factura_ruc` | text | no |  |
+| `factura_clave_acceso` | text | no |  |
+| `factura_estado` | text | sí |  |
+| `factura_comentario` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## proveedor_proformas
+
+Proformas que el proveedor envía por su cuenta desde el portal; compras las vincula a una solicitud o a un trabajo de tercero.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `proveedor_id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `referencia` | text | no |  |
+| `descripcion` | text | sí |  |
+| `unidad_texto` | text | no |  |
+| `items` | jsonb | sí |  |
+| `iva_pct` | numeric(5,2) | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `total` | numeric(12,2) | no |  |
+| `plazo_dias` | integer | no |  |
+| `estado` | text | sí |  |
+| `solicitud_id` | uuid | no |  |
+| `tercero_id` | uuid | no |  |
+| `comentario` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## proveedores
 
 Proveedores de repuestos y talleres externos (terceros).
@@ -1700,6 +1803,98 @@ Repuestos e insumos usados. Sin montos.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## rescate_bitacora
+
+Bitácora del rescate que escribe el técnico: salida, llegada, diagnóstico, trabajo, solución, remolque, regreso.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `rescate_id` | uuid | sí |  |
+| `tecnico_id` | uuid | no |  |
+| `fecha_hora` | timestamptz | sí |  |
+| `tipo` | text | sí |  |
+| `texto` | text | sí |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## rescate_repuestos
+
+Repuestos que bodega despacha al rescate. Al liquidar: lo usado queda como costo de la unidad y lo no usado vuelve al kardex.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `rescate_id` | uuid | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `tecnico_id` | uuid | no |  |
+| `costo_unitario` | numeric(14,4) | sí |  |
+| `movimiento_id` | uuid | no |  |
+| `usado` | numeric(14,3) | no |  |
+| `devuelto` | numeric(14,3) | sí |  |
+| `devolucion_movimiento_id` | uuid | no |  |
+| `liquidado_en` | timestamptz | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## rescate_tecnicos
+
+Técnicos asignados al rescate y sus horas reales (no suman a la producción estándar).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `rescate_id` | uuid | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `horas` | numeric(6,2) | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## rescates
+
+Orden de rescate de una unidad en ruta (RC-año-número): técnicos asignados, bitácora, repuestos llevados y liquidación.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `vehiculo_id` | uuid | sí |  |
+| `conductor_id` | uuid | no |  |
+| `fecha_reporte` | timestamptz | sí |  |
+| `ubicacion` | text | sí |  |
+| `falla_reportada` | text | sí |  |
+| `prioridad` | text | sí |  |
+| `vehiculo_apoyo` | text | no |  |
+| `estado` | text | sí | asignado → en_curso → resuelto_en_ruta / requiere_taller → cerrado. |
+| `resultado` | text | no |  |
+| `cerrado_en` | timestamptz | no |  |
+| `cerrado_por` | uuid | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## respaldos
 
@@ -1891,7 +2086,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / supervisor (asesor de servicios / jefe de patio) / bodega / tecnico / compras / controlista (actas de entrega y recepción). |
+| `rol` | text | sí | maestro / supervisor / bodega / tecnico / compras / controlista / proveedor (portal de proveedores: solo ve lo suyo). |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |
@@ -1899,6 +2094,7 @@ Personas que ingresan al sistema (unas 15).
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `permisos_extra` | text[] | sí | Permisos sumados a la persona además de su rol: bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos. |
+| `proveedor_id` | uuid | no | Solo para el rol proveedor: a qué proveedor de Maestros representa. |
 
 ## vehiculos
 

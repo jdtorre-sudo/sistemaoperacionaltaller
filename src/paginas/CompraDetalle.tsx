@@ -7,6 +7,7 @@ import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
 import { ORIGENES, accion, estadoCompra, leerCompra, leerProveedores, nombreTipoCompra, type LineaCompra } from '../lib/compras'
 import { exportarPDF, type Seccion } from '../lib/tableros'
+import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlFactura'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ModalSolicitud, usePermisosCompra } from './Compras'
 
@@ -20,12 +21,13 @@ export default function CompraDetalle() {
   const toast = useToast()
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
-  const [modal, setModal] = useState<null | 'editar' | 'cotizacion' | 'recepcion' | 'oc' | 'factura' | { cot: R } | { devolver: true }>(null)
+  const [modal, setModal] = useState<null | 'editar' | 'cotizacion' | 'recepcion' | 'envio' | 'factura' | 'invitar' | { cot: R } | { devolver: true }>(null)
+  const [ocProv, setOcProv] = useState('')
   const cargar = () => leerCompra(id!).then(setD).catch(e => setError((e as Error).message))
   useEffect(() => { void cargar() }, [id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d) return <Cargando />
-  const { c, lineas, cots, items, recs, ritems } = d
+  const { c, lineas, cots, items, recs, ritems, invs } = d
   const e = estadoCompra(c.estado)
   const precio = (cot: string, linea: string) => items.find(i => i.cotizacion_id === cot && i.linea_id === linea)?.precio_unitario
   const minimo = cots.length ? Math.min(...cots.map(x => Number(x.total))) : null
@@ -79,7 +81,7 @@ export default function CompraDetalle() {
                 return <tr key={l.id}><td className="p-2">{l.descripcion}</td><td className="p-2 text-right">{fN(l.cantidad)}</td>
                   {cots.map(x => { const p = precio(x.id, l.id); return <td key={x.id} className={'p-2 text-right ' + (p != null && Number(p) === mn && ps.length > 1 ? 'font-bold text-emerald-700' : '')}>{p == null ? <span className="text-slate-300">—</span> : <>{fM(p)}<span className="block text-[10px] text-slate-400">{fM(Number(p) * Number(l.cantidad))}</span></>}</td> })}</tr> })}
               <tr className="bg-slate-50"><td className="p-2 font-bold" colSpan={2}>Subtotal · IVA</td>{cots.map(x => <td key={x.id} className="p-2 text-right">{fM(x.subtotal)} <span className="text-slate-400">+{fN(x.iva_pct, 0)}%</span></td>)}</tr>
-              <tr className="bg-slate-50"><td className="p-2 font-black" colSpan={2}>TOTAL</td>{cots.map(x => <td key={x.id} className={'p-2 text-right font-black ' + (Number(x.total) === minimo ? 'text-emerald-700' : '')}>{fM(x.total)}{Number(x.total) === minimo && cots.length > 1 && <span className="block text-[9px]">MÁS BARATA</span>}</td>)}</tr>
+              <tr className="bg-slate-50"><td className="p-2 font-black" colSpan={2}>TOTAL</td>{cots.map(x => <td key={x.id} className={'p-2 text-right font-black ' + (Number(x.total) === minimo ? 'text-emerald-700' : '')}>{fM(x.total)}{Number(x.total) === minimo && cots.length > 1 && <span className="block text-[9px]">MÁS BARATA</span>}{x.origen === 'proveedor' && <span className="block text-[9px] text-industrial-blue">DESDE EL PORTAL</span>}</td>)}</tr>
               <tr><td className="p-2 text-slate-500" colSpan={2}>Plazo · referencia</td>{cots.map(x => <td key={x.id} className="p-2 text-right text-slate-500">{x.plazo_entrega_dias != null ? `${x.plazo_entrega_dias} días` : '—'}{x.referencia ? ` · ${x.referencia}` : ''}</td>)}</tr>
               {['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && (P.compras || P.maestro) && <tr><td colSpan={2} />{cots.map(x => <td key={x.id} className="p-2 text-right space-x-1 whitespace-nowrap">
                 {x.id !== c.cotizacion_id && <button type="button" className="btn-verde !py-1 !px-2 text-[11px]" onClick={() => void hacer('elegir_cotizacion_compra', { p_cotizacion: x.id, p_comentario: null }, P.maestro ? 'Compra aprobada' : 'Cotización elegida')}>Elegir</button>}
@@ -88,6 +90,12 @@ export default function CompraDetalle() {
             </tbody>
           </table></div>
         )}
+        <div className="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 pt-2" data-invitaciones>
+          <span className="font-bold text-slate-600">Portal de proveedores:</span>
+          {!invs.length && <span className="text-slate-400">nadie invitado a cotizar.</span>}
+          {invs.map(i => <Pildora key={i.id} tipo={i.cotizacion_compra_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.cotizacion_compra_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}
+          {P.compras && ['solicitado', 'cotizando'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('invitar')}><i className="fa-solid fa-paper-plane" />Invitar proveedores</button>}
+        </div>
         {P.compras && cots.length > 0 && editable && <p className="text-[11px] text-slate-500">Al elegir: hasta <b>$500</b> queda aprobada por usted; por encima, pasa al maestro para su aprobación.</p>}
       </Bloque>}
 
@@ -102,15 +110,19 @@ export default function CompraDetalle() {
       </Bloque>
 
       {/* OC ALPWIN */}
-      <Bloque n={4} titulo="Orden de compra (Alpwin)" extra={P.compras && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('oc')}><i className="fa-solid fa-file-signature" />{c.oc_numero ? 'Cambiar OC' : 'Registrar OC'}</button>}>
-        {c.oc_numero ? <p className="text-xs">OC <b className="font-mono">{c.oc_numero}</b> del {fecha(c.oc_fecha)} · entrega estimada <b>{c.fecha_entrega_estimada ? fecha(c.fecha_entrega_estimada) : '—'}</b>
-          {c.fecha_entrega_estimada && c.fecha_entrega_estimada < hoyISO() && ['ordenado', 'recibido_parcial'].includes(c.estado) && <> <Pildora tipo="mal">ATRASADA</Pildora></>}</p>
-          : <p className="text-xs text-slate-400 italic">{c.estado === 'aprobado' ? 'Aprobada: emita la OC en Alpwin y registre aquí su número.' : 'Se registra después de aprobar.'}</p>}
-      </Bloque>
+      {/* ENVÍO (reparación) */}
+      {c.tipo === 'reparacion' && <Bloque n={4} titulo="Envío al proveedor" extra={(P.compras || P.bodega) && c.estado !== 'facturado' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('envio')}><i className="fa-solid fa-truck-arrow-right" />{c.envio_fecha ? 'Corregir envío' : 'Registrar envío'}</button>}>
+        {c.envio_fecha ? <p className="text-xs">Salió el <b>{fecha(c.envio_fecha)}</b>{c.envio_guia ? <> · guía <b>{c.envio_guia}</b></> : ''}. Al volver reparado se registra en Recepción y entra al kardex.</p>
+          : <p className="text-xs text-slate-400 italic">El repuesto dañado todavía no sale hacia el proveedor. No sale del kardex: entra cuando vuelve reparado.</p>}
+      </Bloque>}
+
+      {/* FOTOS (se activan cuando se habilite el almacenamiento) */}
+      <div className="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-xs text-slate-400 flex items-center gap-3" data-fotos-compra>
+        <i className="fa-solid fa-camera text-2xl" /><span><b>Fotos</b> {c.tipo === 'reparacion' ? 'del repuesto que se envía y de cómo vuelve' : 'de lo que se compra'} · se habilitan cuando se active el almacenamiento de fotos.</span></div>
 
       {/* RECEPCIONES */}
-      <Bloque n={5} titulo="Recepción" extra={(P.compras || P.bodega) && ['ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}>
-        {!recs.length ? <p className="text-xs text-slate-400 italic">{c.estado === 'aprobado' ? 'Falta registrar la OC de Alpwin.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
+      <Bloque n={5} titulo="Recepción" extra={(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}>
+        {!recs.length ? <p className="text-xs text-slate-400 italic">{['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) ? 'Se recibe después de aprobar.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
           <div key={r.id} className={'border border-slate-200 rounded-xl p-3 text-xs space-y-1 ' + (r.anulado ? 'opacity-50' : '')}>
             <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
               <span className="flex-1" />{!r.anulado && (P.compras || P.bodega) && <BotonAnular texto="Anular recepción" onAnular={async m => { await hacer('anular_recepcion_compra', { p_id: r.id, p_motivo: m }, 'Recepción anulada', 'Las entradas del kardex de esa recepción quedaron anuladas.') }} />}</div>
@@ -120,9 +132,18 @@ export default function CompraDetalle() {
       </Bloque>
 
       {/* FACTURA */}
-      <Bloque n={6} titulo="Factura" extra={P.compras && ['ordenado', 'recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('factura')}><i className="fa-solid fa-file-invoice-dollar" />{c.factura_numero ? 'Corregir factura' : 'Registrar factura'}</button>}>
+      <Bloque n={6} titulo="Factura y OC de Alpwin" extra={P.compras && ['aprobado', 'ordenado', 'recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('factura')}><i className="fa-solid fa-file-invoice-dollar" />{c.factura_numero ? 'Corregir factura' : 'Registrar factura'}</button>}>
+        {invs.filter(i => i.factura_estado === 'por_revisar').map(i => (
+          <div key={i.id} className="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 text-xs space-y-2" data-factura-proveedor>
+            <p><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b>{i.factura_fecha ? ` del ${fecha(i.factura_fecha)}` : ''} por <b>{fM(i.factura_valor)}</b>{i.factura_xml ? ' (con XML)' : ''}.</p>
+            {P.compras && <div className="flex flex-wrap gap-2 items-center"><input className="campo-texto w-48 !py-1" placeholder="N.º de OC de Alpwin" value={ocProv} onChange={e => setOcProv(e.target.value)} />
+              <button type="button" className="btn-verde !py-1" onClick={() => void hacer('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: true, p_comentario: null, p_oc: ocProv || null }, 'Factura aceptada')}>Aceptar factura</button>
+              <button type="button" className="btn-gris !py-1" onClick={() => { const m = prompt('¿Por qué se rechaza? (lo verá el proveedor)'); if (m) void hacer('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: false, p_comentario: m, p_oc: null }, 'Factura rechazada') }}>Rechazar</button></div>}
+          </div>))}
+        {c.oc_numero && <p className="text-xs">OC de Alpwin <b className="font-mono">{c.oc_numero}</b></p>}
         {c.factura_numero ? <p className="text-xs">Factura <b>{c.factura_numero}</b> del {fecha(c.factura_fecha)}{P.precios && c.factura_valor != null && <> · <b>{fM(c.factura_valor)}</b>{c.monto_aprobado != null && Number(c.factura_valor) > Number(c.monto_aprobado) && <> <Pildora tipo="alerta">+{fM(Number(c.factura_valor) - Number(c.monto_aprobado))} sobre lo aprobado</Pildora></>}</>}</p>
-          : <p className="text-xs text-slate-400 italic">Sin factura registrada.</p>}
+          : <p className="text-xs text-slate-400 italic">Sin factura registrada. Se puede cargar el XML de la factura electrónica y escribir aquí la OC de Alpwin.</p>}
+        {c.factura_clave_acceso && <p className="text-[11px] text-slate-500">Clave de acceso {c.factura_clave_acceso}{c.factura_ruc ? ` · RUC ${c.factura_ruc}` : ''}</p>}
       </Bloque>
 
       {['solicitado', 'cotizando', 'por_aprobar', 'aprobado', 'ordenado'].includes(c.estado) && (P.compras || P.jefe || c.creado_por === perfil?.id) && !recs.some(r => !r.anulado) &&
@@ -130,10 +151,10 @@ export default function CompraDetalle() {
 
       {modal === 'editar' && <ModalSolicitud inicial={{ c, lineas }} onCerrar={() => setModal(null)} onGuardado={() => { toast('Solicitud actualizada'); void cargar() }} />}
       {(modal === 'cotizacion' || (modal && typeof modal === 'object' && 'cot' in modal)) && <ModalCotizacion sol={c.id} lineas={lineas} cot={modal !== 'cotizacion' ? (modal as R).cot : null} items={items} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Cotización guardada'); await cargar() }} />}
-      {modal === 'oc' && <ModalSimple titulo="OC emitida en Alpwin" campos={[['numero', 'N.º de OC de Alpwin', 'text', c.oc_numero || ''], ['fecha', 'Fecha de la OC', 'date', c.oc_fecha || hoyISO()], ['entrega', 'Entrega estimada (vacío = según el plazo de la cotización)', 'date', c.fecha_entrega_estimada || '']]}
-        onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_oc_compra', { p_id: c.id, p_numero: v.numero, p_fecha: v.fecha || null, p_entrega: v.entrega || null }, 'OC registrada')} />}
-      {modal === 'factura' && <ModalSimple titulo="Factura del proveedor" campos={[['numero', 'N.º de factura', 'text', c.factura_numero || ''], ['fecha', 'Fecha', 'date', c.factura_fecha || hoyISO()], ['valor', 'Valor total (con IVA)', 'num', c.factura_valor != null ? String(c.factura_valor) : '']]}
-        onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_factura_compra', { p_id: c.id, p_numero: v.numero, p_fecha: v.fecha || null, p_valor: pNum(v.valor) }, 'Factura registrada')} />}
+      {modal === 'envio' && <ModalSimple titulo="Envío del repuesto al proveedor" campos={[['fecha', 'Fecha de envío', 'date', c.envio_fecha || hoyISO()], ['guia', 'Guía o documento de salida', 'text', c.envio_guia || '']]}
+        onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_envio_compra', { p_id: c.id, p_fecha: v.fecha || null, p_guia: v.guia, p_proveedor: null }, 'Envío registrado')} />}
+      {modal === 'factura' && <ModalFactura c={c} onCerrar={() => setModal(null)} onGuardar={p => hacer('registrar_factura_compra', { p_id: c.id, p }, 'Factura registrada')} />}
+      {modal === 'invitar' && <ModalInvitar sol={c.id} ya={invs.map(i => i.proveedor_id)} onCerrar={() => setModal(null)} onGuardado={async n => { toast('Invitaciones enviadas', `${n} proveedor(es) la verán en su portal.`); await cargar() }} />}
       {modal && typeof modal === 'object' && 'devolver' in modal && <ModalSimple titulo="Devolver a compras" campos={[['motivo', 'Por qué la devuelve (otra cotización, no se compra, etc.)', 'text', '']]}
         onCerrar={() => setModal(null)} onGuardar={v => hacer('resolver_aprobacion_compra', { p_id: c.id, p_aprobar: false, p_comentario: v.motivo }, 'Devuelta a compras')} />}
       {modal === 'recepcion' && <ModalRecepcion sol={c.id} lineas={lineas} onCerrar={() => setModal(null)} onGuardado={async r => { toast('Recepción registrada', `${r.entradas_kardex} entrada(s) en el kardex.`); await cargar() }} />}
@@ -238,3 +259,56 @@ function ModalRecepcion({ sol, lineas, onCerrar, onGuardado }: { sol: string; li
     </Modal>
   )
 }
+
+function ModalFactura({ c, onCerrar, onGuardar }: { c: R; onCerrar: () => void; onGuardar: (p: R) => Promise<boolean> }) {
+  const msg = useMensaje()
+  const [v, setV] = useState({ numero: c.factura_numero || '', fecha: c.factura_fecha || hoyISO(), valor: c.factura_valor != null ? String(c.factura_valor) : '', oc_numero: c.oc_numero || '' })
+  const [xml, setXml] = useState<DatosFactura | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  async function cargarXml(f?: File) {
+    if (!f) return
+    msg.limpiar()
+    try { const d = leerXmlFactura(await leerArchivoTexto(f)); setXml(d); setV({ ...v, numero: d.numero, fecha: d.fecha || v.fecha, valor: String(d.total) }) } catch (e) { msg.mal((e as Error).message) }
+  }
+  return (
+    <Modal titulo="Factura del proveedor y OC de Alpwin" icono="fa-file-invoice-dollar" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
+      <button type="button" className="btn-rojo" disabled={ocupado} onClick={async () => { setOcupado(true); if (await onGuardar({ ...v, valor: String(pNum(v.valor) ?? ''), xml: xml?.xml || null, ruc: xml?.ruc || null, clave_acceso: xml?.claveAcceso || null })) onCerrar(); setOcupado(false) }}>Guardar</button></>}>
+      <Campo etiqueta="XML de la factura electrónica (opcional)" ayuda="Lee solo el número, la fecha, el total, el RUC y la clave de acceso.">
+        <input type="file" accept=".xml,text/xml,application/xml" aria-label="XML de la factura" className="campo-texto" onChange={e => void cargarXml(e.target.files?.[0])} /></Campo>
+      {xml && <p className="text-xs bg-emerald-50 border border-emerald-200 rounded-xl p-2" data-xml-leido>XML leído: <b>{xml.razonSocial}</b> · RUC {xml.ruc} · factura {xml.numero} · {fM(xml.total)}</p>}
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="N.º de factura"><input className="campo-texto" value={v.numero} onChange={e => setV({ ...v, numero: e.target.value })} /></Campo>
+        <Campo etiqueta="Fecha"><input type="date" className="campo-texto" value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
+        <Campo etiqueta="Valor total (con IVA)"><input className="campo-texto" inputMode="decimal" value={v.valor} onChange={e => setV({ ...v, valor: e.target.value })} /></Campo>
+        <Campo etiqueta="N.º de OC de Alpwin"><input className="campo-texto" value={v.oc_numero} onChange={e => setV({ ...v, oc_numero: e.target.value })} /></Campo>
+      </div>
+      {msg.vista}
+    </Modal>
+  )
+}
+
+function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string; tercero?: string; ya: string[]; onCerrar: () => void; onGuardado: (n: number) => Promise<void> }) {
+  const msg = useMensaje()
+  const [provs, setProvs] = useState<{ id: string; nombre: string; tipo: string }[]>([])
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [v, setV] = useState({ mensaje: '', limite: '' })
+  useEffect(() => { leerProveedores().then(setProvs).catch(() => setProvs([])) }, [])
+  async function enviar() {
+    if (!sel.size) { msg.mal('Elija al menos un proveedor.'); return }
+    const r = await accion('invitar_proveedores', { p_solicitud: sol || null, p_tercero: tercero || null, p_proveedores: [...sel], p_mensaje: v.mensaje, p_fecha_limite: v.limite || null }).catch(e => { msg.mal((e as Error).message); return null })
+    if (r != null) { await onGuardado(Number(r)); onCerrar() }
+  }
+  return (
+    <Modal titulo="Invitar proveedores a cotizar" icono="fa-paper-plane" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void enviar()}>Invitar</button></>}>
+      <p className="text-xs text-slate-500">Los proveedores con usuario en el portal la verán y enviarán su proforma, que entra sola al cuadro comparativo.</p>
+      <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{provs.map(p => (
+        <label key={p.id} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (ya.includes(p.id) ? 'opacity-50' : 'border-slate-200')}>
+          <input type="checkbox" disabled={ya.includes(p.id)} checked={sel.has(p.id)} onChange={e => { const s = new Set(sel); if (e.target.checked) s.add(p.id); else s.delete(p.id); setSel(s) }} />
+          {p.nombre}{ya.includes(p.id) && ' (ya invitado)'}</label>))}</div>
+      <Campo etiqueta="Mensaje (opcional)"><input className="campo-texto" value={v.mensaje} onChange={e => setV({ ...v, mensaje: e.target.value })} /></Campo>
+      <Campo etiqueta="Fecha límite (opcional)"><input type="date" className="campo-texto" value={v.limite} onChange={e => setV({ ...v, limite: e.target.value })} /></Campo>
+      {msg.vista}
+    </Modal>
+  )
+}
+export { ModalInvitar }

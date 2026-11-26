@@ -4,7 +4,9 @@ insert into auth.users (id,email,raw_user_meta_data) values
  ('22222222-2222-2222-2222-222222222222','tecnico@taller.local','{"nombre_completo":"Carlos Mora"}'),
  ('33333333-3333-3333-3333-333333333333','bodega@taller.local','{"nombre_completo":"Luis Bodega"}'),
  ('44444444-4444-4444-4444-444444444444','compras@taller.local','{"nombre_completo":"Ana Compras"}'),
- ('55555555-5555-5555-5555-555555555555','control@taller.local','{"nombre_completo":"Pablo Control"}');
+ ('55555555-5555-5555-5555-555555555555','control@taller.local','{"nombre_completo":"Pablo Control"}'),
+ ('66666666-6666-6666-6666-666666666666','proveedor@taller.local','{"nombre_completo":"Taller Externo Pruebas"}');
+update usuarios set proveedor_id = (select id from proveedores order by nombre limit 1) where correo = 'proveedor@taller.local';
 update usuarios set activo = true, rol = case correo when 'admin@taller.local' then 'maestro' when 'jefe@taller.local' then 'supervisor'
-  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' else 'bodega' end;
+  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' else 'bodega' end;
 update tecnicos set usuario_id = '22222222-2222-2222-2222-222222222222' where nombres = 'Carlos Mora';

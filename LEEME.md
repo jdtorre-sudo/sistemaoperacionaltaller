@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -267,6 +267,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/018_fase6_tableros.sql` → **Run** (tableros y reportes, producción e historial del técnico, contactos, fecha de compromiso de la OT).
    Y otra con `base_de_datos/019_fase7_compras.sql` → **Run** (módulo de compras y rol Compras).
    Y otra con `base_de_datos/020_fase8_actas_llantas.sql` → **Run** (actas de unidades con el rol Controlista, llantas y descuentos a choferes).
+   Y otra con `base_de_datos/021_fase9.sql` → **Run** (rescates, portal de proveedores, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -458,6 +459,29 @@ Antes (una sola vez):
 4. **Actas → Descuentos a choferes:** el supervisor o el maestro marca lo que ya se descontó en el rol o lo justifica; Excel y PDF para nómina.
 5. **En la OT → Llantas:** estado de cada posición al ingreso y las novedades del trabajo con su acción (cambio, reparación, rotación, calibración), ligadas al despacho de bodega de la llanta.
 6. Cada acta tiene su **PDF** con accesorios, llantas, daños, novedades y firmas.
+
+## 3k. Probar la Fase 9 (rescates, proveedores y ajustes)
+
+1. **Bodega:**
+   - No se puede despachar más de lo que hay en saldo (ni a la OT ni a un rescate).
+   - Corregir o anular un repuesto ya despachado queda **por aprobar**; lo aprueba el maestro en la OT o en Bodega. Para que otra persona apruebe, súmele el permiso extra **“Aprobar cambios de bodega”**.
+   - Las devoluciones siguen directas.
+   - El espacio de la **foto del repuesto retirado** ya está; se activa con las fotos (parámetro `exigir_foto_repuesto_retirado`).
+2. **Compras:**
+   - Tipo nuevo **“Servicio de reparación”**: se registra el envío al proveedor y, al recibirlo reparado, entra al kardex.
+   - El bloque de OC se quitó: la **OC de Alpwin** se escribe en **Factura**, donde también se carga el **XML** del SRI (llena número, fecha, valor, RUC y clave de acceso). Se puede recibir sin OC.
+3. **Rescates en ruta** (menú *Rescates en ruta*):
+   - El supervisor crea el rescate y asigna técnicos.
+   - El técnico, en **Mis rescates**, escribe la bitácora.
+   - Bodega despacha repuestos y, al volver, **liquida** lo usado y lo devuelto (lo no usado vuelve al kardex).
+   - El supervisor cierra con las horas reales; si requiere taller, se abre la OT con la bitácora.
+   - Lo usado es costo de la unidad (sale en el costo por km).
+4. **Portal de proveedores:**
+   - Cree el usuario con el rol **Proveedor** y elija a qué proveedor representa.
+   - En la compra o en el trabajo de tercero de la OT: **Invitar proveedores**. El proveedor cotiza desde su portal y su proforma entra al cuadro comparativo.
+   - El proveedor también puede enviar proformas por su cuenta (Compras → *Proformas de proveedores* → Vincular), informar el avance y subir su factura (XML) para que compras la acepte.
+   - El proveedor **no ve nada más** del sistema.
+5. **Compras → Pendiente por facturar** (maestro y compras): lo adjudicado sin factura al cierre del mes, por proveedor, terminado o en proceso, y lo facturado en el mes.
 
 ---
 
