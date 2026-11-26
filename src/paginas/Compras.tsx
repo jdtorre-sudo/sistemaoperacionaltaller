@@ -10,12 +10,13 @@ import { PRIORIDADES, TIPOS_COMPRA, accion, estadoCompra, leerCompras, nombreTip
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { supabase } from '../lib/supabase'
+import CajaChica from './CajaChica'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 
 type R = any
 const PESTANAS = [{ k: 'solicitudes', n: 'Solicitudes', icono: 'fa-cart-shopping' }, { k: 'proformas', n: 'Proformas de proveedores', icono: 'fa-file-invoice' },
-  { k: 'por_facturar', n: 'Pendiente por facturar', icono: 'fa-file-invoice-dollar' }, { k: 'indicadores', n: 'Indicadores', icono: 'fa-chart-pie' }]
+  { k: 'por_facturar', n: 'Pendiente por facturar', icono: 'fa-file-invoice-dollar' }, { k: 'caja', n: 'Caja chica', icono: 'fa-cash-register' }, { k: 'indicadores', n: 'Indicadores', icono: 'fa-chart-pie' }]
 const FILTROS: [string, string][] = [['abiertas', 'Abiertas'], ['por_aprobar', 'Por aprobar'], ['cotizar', 'Por cotizar'], ['recibir', 'Por recibir'], ['facturar', 'Falta factura'], ['cerradas', 'Cerradas'], ['todas', 'Todas']]
 const filtrar = (c: Compra, f: string) => f === 'todas' ? true : f === 'cerradas' ? ['recibido', 'facturado'].includes(c.estado)
   : f === 'por_aprobar' ? c.estado === 'por_aprobar' : f === 'cotizar' ? ['solicitado', 'cotizando'].includes(c.estado) : f === 'facturar' ? c.estado === 'recibido'
@@ -40,7 +41,7 @@ export default function Compras() {
       {(P.compras || P.jefe) && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 w-fit max-w-full overflow-x-auto custom-scrollbar">
         {PESTANAS.filter(p => P.facturacion || ['solicitudes', 'indicadores'].includes(p.k)).map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
       </div>}
-      {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : <Indicadores />}
+      {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : actual.k === 'caja' ? <CajaChica /> : <Indicadores />}
     </section>
   )
 }

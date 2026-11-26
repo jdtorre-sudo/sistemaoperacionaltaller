@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -268,6 +268,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/019_fase7_compras.sql` → **Run** (módulo de compras y rol Compras).
    Y otra con `base_de_datos/020_fase8_actas_llantas.sql` → **Run** (actas de unidades con el rol Controlista, llantas y descuentos a choferes).
    Y otra con `base_de_datos/021_fase9.sql` → **Run** (rescates, portal de proveedores, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo).
+   Y otra con `base_de_datos/022_fase10_caja_chica.sql` → **Run** (caja chica dentro de Compras).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -482,6 +483,20 @@ Antes (una sola vez):
    - El proveedor también puede enviar proformas por su cuenta (Compras → *Proformas de proveedores* → Vincular), informar el avance y subir su factura (XML) para que compras la acepte.
    - El proveedor **no ve nada más** del sistema.
 5. **Compras → Pendiente por facturar** (maestro y compras): lo adjudicado sin factura al cierre del mes, por proveedor, terminado o en proceso, y lo facturado en el mes.
+
+## 3l. Probar la Fase 10 (caja chica)
+
+Está en **Compras → Caja chica** (la usan compras y el maestro).
+
+1. **Fondo de $300** y **tope de $40 por gasto**. El maestro los cambia en *Fondo y tope*.
+2. **Registrar gasto:**
+   - Elija la categoría (Repuestos menores, Insumos, **Rescates**, Movilización, Alimentación, Trámites, Otros; se editan en *Maestros → Listas*), el detalle y el comprobante. Si es factura electrónica, cargue el **XML** y se llenan el número, los valores y el proveedor.
+   - Puede indicar la **unidad, la OT o el rescate**: el gasto suma al costo de esa unidad.
+   - Si es **repuesto o insumo**, marque *Entra a bodega* y elija el artículo: **entra al kardex** y después bodega lo despacha a la OT o al rescate como siempre.
+   - Si pasa de **$40**, queda **por aprobar del maestro**.
+3. **Vales:** *Entregar vale* da efectivo a un técnico o chofer. Cuando vuelve, registre sus comprobantes con **+ Comprobante** y luego **Rendir** con el vuelto: tiene que cuadrar con lo entregado.
+4. **Reposición:** *Pedir reposición* junta los gastos justificados. El maestro la **aprueba**; cuando llega el dinero, compras pulsa **Registrar dinero recibido** con el número del comprobante y la caja vuelve a $300. La liquidación sale en **PDF** o **Excel** para contabilidad.
+5. Nada se borra: un gasto o un vale se **anula** con motivo (si el gasto entró a bodega, su entrada al kardex también se anula).
 
 ---
 

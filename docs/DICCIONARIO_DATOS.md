@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 021. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 022. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -18,6 +18,10 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`asistencia`](#asistencia) — Asistencia diaria por técnico. horas_presentes = horas del turno o de entrada/salida, menos el descuento por atraso o permiso.
 - [`ausencias`](#ausencias) — Vacaciones, días libres, permisos y licencias médicas: solicitados por el técnico (pendientes) o registrados por el supervisor (aprobados). Días calendario.
 - [`bitacora_auditoria`](#bitacora_auditoria) — Registro inalterable de quién hizo qué y cuándo.
+- [`caja_gastos`](#caja_gastos) — Gastos pagados con caja chica, con su comprobante. Si es un repuesto o insumo (articulo_id), entra al kardex y después bodega lo despacha.
+- [`caja_reposiciones`](#caja_reposiciones) — Liquidación de caja chica: gastos justificados que aprueba el maestro y contabilidad repone (comprobante).
+- [`caja_vales`](#caja_vales) — Efectivo entregado a un técnico o chofer para comprar algo; rinde cuentas con los comprobantes (gastos) y el vuelto.
+- [`cajas_chicas`](#cajas_chicas) — Caja chica: fondo fijo, tope por gasto (lo que pase queda por aprobar del maestro) y responsable.
 - [`cambios_componentes`](#cambios_componentes) — Cambios de componentes registrados a mano o confirmados desde el kardex (aceite, caja, embrague, frenos, llantas, radiador, inyección, baterías). DESCARTADO = despacho que no era cambio.
 - [`categorias_gasto`](#categorias_gasto) — Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
 - [`centros_costo`](#centros_costo) — Centros de costo a los que se carga el gasto de los vehículos.
@@ -349,6 +353,121 @@ Registro inalterable de quién hizo qué y cuándo.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## caja_gastos
+
+Gastos pagados con caja chica, con su comprobante. Si es un repuesto o insumo (articulo_id), entra al kardex y después bodega lo despacha.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `caja_id` | uuid | sí |  |
+| `numero` | text | no | GC-2026-00001. |
+| `fecha` | date | sí |  |
+| `categoria` | text | sí | Categoría (lista categoria_caja_chica: repuestos menores, insumos, rescates, movilización…). |
+| `descripcion` | text | sí |  |
+| `proveedor` | text | no |  |
+| `ruc` | text | no |  |
+| `comprobante_tipo` | text | sí | factura / nota_venta / recibo / otro. |
+| `comprobante_numero` | text | no |  |
+| `factura_xml` | text | no | XML de la factura electrónica del SRI, si se cargó. |
+| `clave_acceso` | text | no |  |
+| `subtotal` | numeric(10,2) | no |  |
+| `iva` | numeric(10,2) | sí |  |
+| `total` | numeric(10,2) | sí |  |
+| `vale_id` | uuid | no | Si el gasto lo hizo alguien con un vale: es parte de su rendición de cuentas. |
+| `vehiculo_id` | uuid | no | Unidad a la que se carga el costo (también por la OT o el rescate). |
+| `orden_trabajo_id` | uuid | no |  |
+| `rescate_id` | uuid | no |  |
+| `articulo_id` | uuid | no | Repuesto o insumo comprado: entra al kardex (movimiento_id) y después bodega lo despacha. |
+| `cantidad` | numeric(14,3) | no |  |
+| `movimiento_id` | uuid | no | Entrada al kardex (origen caja). |
+| `estado` | text | sí | registrado (dentro del tope) / por_aprobar (pasa el tope) / aprobado / rechazado (no se repone: el responsable lo justifica o devuelve). |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `comentario_aprobacion` | text | no |  |
+| `reposicion_id` | uuid | no | Reposición (liquidación) en la que se incluyó. |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## caja_reposiciones
+
+Liquidación de caja chica: gastos justificados que aprueba el maestro y contabilidad repone (comprobante).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `caja_id` | uuid | sí |  |
+| `numero` | text | no | RP-2026-00001. |
+| `fecha` | date | sí |  |
+| `total` | numeric(10,2) | sí |  |
+| `estado` | text | sí | por_aprobar (maestro) → aprobada → repuesta (llegó el dinero). |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `comprobante` | text | no | Número del egreso o transferencia con que se repuso la caja. |
+| `repuesta_en` | timestamptz | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## caja_vales
+
+Efectivo entregado a un técnico o chofer para comprar algo; rinde cuentas con los comprobantes (gastos) y el vuelto.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `caja_id` | uuid | sí |  |
+| `numero` | text | no | VC-2026-00001. |
+| `fecha` | date | sí |  |
+| `tecnico_id` | uuid | no |  |
+| `conductor_id` | uuid | no |  |
+| `entregado_a` | text | sí |  |
+| `monto` | numeric(10,2) | sí | Efectivo entregado. |
+| `motivo` | text | sí |  |
+| `vehiculo_id` | uuid | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `rescate_id` | uuid | no |  |
+| `estado` | text | sí |  |
+| `vuelto` | numeric(10,2) | no | Efectivo devuelto al rendir; comprobantes + vuelto = monto. |
+| `liquidado_en` | timestamptz | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## cajas_chicas
+
+Caja chica: fondo fijo, tope por gasto (lo que pase queda por aprobar del maestro) y responsable.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nombre` | text | sí |  |
+| `monto_fondo` | numeric(10,2) | sí | Monto fijo de la caja (la reposición la devuelve a este valor). |
+| `tope_gasto` | numeric(10,2) | sí | Valor máximo por gasto sin aprobación; más que esto lo aprueba el maestro. |
+| `custodio_id` | uuid | no | Responsable de la caja. |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## cambios_componentes
 

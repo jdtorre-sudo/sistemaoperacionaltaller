@@ -8,7 +8,7 @@ Documentos que acompañan a este:
 |---|---|
 | `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
 | `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
-| `docs/DICCIONARIO_DATOS.md` | Las 88 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `docs/DICCIONARIO_DATOS.md` | Las 92 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
 | `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
 
 ---
@@ -139,6 +139,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 018 | Tableros, portal del técnico, contactos y fecha de compromiso de la OT. |
 | 019 | Compras y rol `compras`. |
 | 021 | Fase 9: servicio de reparación, factura con XML y OC de Alpwin, aprobación de cambios de bodega, control de saldo, rescates, portal de proveedores y pendiente por facturar. Configura el pre-request de PostgREST para el rol proveedor. |
+| 022 | Fase 10: caja chica (fondo, tope por gasto, gastos con XML, vales con rendición, reposición aprobada por el maestro). Los repuestos e insumos entran al kardex con `origen = 'caja'`. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -236,7 +237,8 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_compras.sql` | — | Fase 7 |
 | `prueba_actas.sql` | — | Fase 8 |
 | `prueba_fase9.sql` | — | Fase 9 |
-| `prueba_fase1.cjs` … `prueba_fase7.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_caja.sql` | — | Fase 10 (caja chica) |
+| `prueba_fase1.cjs` … `prueba_fase10.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

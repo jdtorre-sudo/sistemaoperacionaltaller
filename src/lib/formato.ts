@@ -131,6 +131,7 @@ export const LISTAS: { k: string; n: string; porTaller?: boolean; grupo?: 'karde
   { k: 'motivo_no_realizado', n: 'Motivos de no realizado', d: 'Obligatorio cuando un trabajo o una solicitud del chofer no se realiza.' },
   { k: 'motivo_descarte', n: 'Motivos de descarte', d: 'Al descartar una solicitud del chofer o un hallazgo.' },
   { k: 'tipo_novedad_personal', n: 'Tipos de novedad de personal', d: 'Permiso, capacitación, calamidad, llamado de atención, reconocimiento…' },
+  { k: 'categoria_caja_chica', n: 'Categorías de caja chica', d: 'Se eligen en cada gasto de caja chica (Compras → Caja chica).' },
   { k: 'checklist_calidad', n: 'Checklist de control de calidad', porTaller: true, d: 'Puntos que revisa quien aprueba el control de calidad, por taller.' },
   { k: 'motivo_llanta', n: 'Motivo cambio de llanta', grupo: 'kardex', d: 'Lista del kardex. Alimenta el registro de componentes (llantas).' },
   { k: 'kit_embrague', n: 'Cambio de kit de embrague', grupo: 'kardex', d: 'Lista del kardex (embrague).' },
