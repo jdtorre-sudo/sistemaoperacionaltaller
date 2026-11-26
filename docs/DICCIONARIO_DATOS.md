@@ -1,10 +1,10 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 022. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 023. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor, líder de taller) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
@@ -18,6 +18,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`asistencia`](#asistencia) — Asistencia diaria por técnico. horas_presentes = horas del turno o de entrada/salida, menos el descuento por atraso o permiso.
 - [`ausencias`](#ausencias) — Vacaciones, días libres, permisos y licencias médicas: solicitados por el técnico (pendientes) o registrados por el supervisor (aprobados). Días calendario.
 - [`bitacora_auditoria`](#bitacora_auditoria) — Registro inalterable de quién hizo qué y cuándo.
+- [`bodega_soldadura`](#bodega_soldadura) — Bodega del taller de soldadura: transferencias desde la bodega principal (salen del kardex), consumos (por OT o generales) y devoluciones (vuelven al kardex).
 - [`caja_gastos`](#caja_gastos) — Gastos pagados con caja chica, con su comprobante. Si es un repuesto o insumo (articulo_id), entra al kardex y después bodega lo despacha.
 - [`caja_reposiciones`](#caja_reposiciones) — Liquidación de caja chica: gastos justificados que aprueba el maestro y contabilidad repone (comprobante).
 - [`caja_vales`](#caja_vales) — Efectivo entregado a un técnico o chofer para comprar algo; rinde cuentas con los comprobantes (gastos) y el vuelto.
@@ -48,6 +49,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`herramientas_prestamos`](#herramientas_prestamos) — Préstamos de herramientas a técnicos (PENDIENTE / RECIBIDO).
 - [`historial_estados_ot`](#historial_estados_ot) — Cada cambio de estado de la OT. Sirve para medir el tiempo en cada estado.
 - [`historial_estados_vehiculo`](#historial_estados_vehiculo) — Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fechas. Lo llena el sistema.
+- [`horas_extras`](#horas_extras) — Horas extras del personal del taller. Las registra Gestión de personal y las valida el maestro; solo las validadas entran a la nómina.
 - [`importaciones_kardex`](#importaciones_kardex) — Cada importación de inventario_datos.json, con su reporte de verificación de saldos.
 - [`intervenciones`](#intervenciones) — Intervenciones de cada componente (cápsula), con su tiempo estándar en horas-hombre totales. Sirven para todos los elementos del componente.
 - [`inv_cierres`](#inv_cierres) — Cierre de mes del kardex. CERRADO bloquea movimientos y conteos con fecha de ese mes.
@@ -60,6 +62,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`listas_valores`](#listas_valores) — Listas editables: causas de daño, motivos de imprevisto, de no realizado y de descarte, tipos de novedad de personal y checklists de control de calidad.
 - [`llantas_registro`](#llantas_registro) — Estado de cada llanta por posición: en el acta de entrega, en la de recepción, al ingresar a la OT y las novedades de la OT con su acción.
 - [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
+- [`nomina_lineas`](#nomina_lineas) — Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
+- [`nominas`](#nominas) — Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; cerrada queda fija para RRHH.
 - [`novedades_personal`](#novedades_personal) — Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
 - [`ordenes_trabajo`](#ordenes_trabajo) — Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
 - [`ot_actas_entrega`](#ot_actas_entrega) — Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
@@ -96,6 +100,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
 - [`tarifas_tecnico`](#tarifas_tecnico) — Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
 - [`tecnicos`](#tecnicos) — Personal que ejecuta trabajos, con o sin usuario propio.
+- [`tecnicos_nomina`](#tecnicos_nomina) — Esquema de pago variable de cada técnico (solo el maestro lo ve): base, bonos por piso, incentivo nocturno.
 - [`tipos_vehiculo`](#tipos_vehiculo) — Cabezal, plataforma, recolector, montacargas.
 - [`turnos`](#turnos) — Turnos de trabajo: hora de inicio y fin (si termina antes de empezar, cruza la medianoche), descanso y días de la semana (1 = lunes … 7 = domingo).
 - [`usuarios`](#usuarios) — Personas que ingresan al sistema (unas 15).
@@ -353,6 +358,32 @@ Registro inalterable de quién hizo qué y cuándo.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## bodega_soldadura
+
+Bodega del taller de soldadura: transferencias desde la bodega principal (salen del kardex), consumos (por OT o generales) y devoluciones (vuelven al kardex).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `tipo` | text | sí | transferencia (entra desde bodega principal) / consumo (lo usó soldadura) / devolucion (vuelve a bodega principal). |
+| `articulo_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `costo_unitario` | numeric(14,4) | sí | Costo del kardex al momento del movimiento (solo artículos CONTABLE). |
+| `orden_trabajo_id` | uuid | no | Consumo para una OT: suma al costo de la OT. Vacío = consumo general del taller. |
+| `trabajo_id` | uuid | no |  |
+| `tecnico_id` | uuid | no |  |
+| `movimiento_id` | uuid | no | Salida (transferencia) o entrada (devolución) en el kardex de la bodega principal. |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## caja_gastos
 
@@ -999,6 +1030,32 @@ Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fe
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## horas_extras
+
+Horas extras del personal del taller. Las registra Gestión de personal y las valida el maestro; solo las validadas entran a la nómina.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `horas` | numeric(5,2) | sí |  |
+| `recargo` | integer | sí | 50 o 100 (%). Por defecto el parámetro recargo_horas_extras; solo el maestro lo cambia. |
+| `motivo` | text | sí |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `estado` | text | sí | registrada → validada / rechazada (maestro). |
+| `validado_por` | uuid | no |  |
+| `validado_en` | timestamptz | no |  |
+| `comentario` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## importaciones_kardex
 
 Cada importación de inventario_datos.json, con su reporte de verificación de saldos.
@@ -1269,6 +1326,70 @@ Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada
 | `kardex_registro` | text | no |  |
 | `kardex_modificado` | timestamptz | no |  |
 | `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## nomina_lineas
+
+Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nomina_id` | uuid | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `codigo` | text | no |  |
+| `nombres` | text | no |  |
+| `cargo` | text | no |  |
+| `especialidad` | text | no |  |
+| `fecha_ingreso` | date | no |  |
+| `acta_herramientas` | date | no |  |
+| `horas_presentes` | numeric(8,2) | sí |  |
+| `horas_estandar` | numeric(8,2) | sí |  |
+| `horas_imprevistos` | numeric(8,2) | sí |  |
+| `indicador` | numeric(6,1) | no | (horas estándar + imprevistos aprobados) ÷ horas presentes × 100. Es la misma utilización de los tableros. |
+| `piso_calculado` | text | sí |  |
+| `piso_manual` | text | no | Piso marcado a mano por el maestro (con motivo); si está vacío vale el calculado. |
+| `piso_motivo` | text | no |  |
+| `sueldo_base` | numeric(10,2) | sí |  |
+| `variable` | numeric(10,2) | sí |  |
+| `horas_extras_50` | numeric(8,2) | sí |  |
+| `horas_extras_100` | numeric(8,2) | sí |  |
+| `valor_hora` | numeric(10,4) | sí | Sueldo base ÷ 30 ÷ 8 (como la hoja HE). |
+| `valor_horas_extras` | numeric(10,2) | sí |  |
+| `incentivo_noche` | numeric(10,2) | sí |  |
+| `ajuste` | numeric(10,2) | sí |  |
+| `ajuste_motivo` | text | no |  |
+| `total` | numeric(10,2) | sí |  |
+| `observacion` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## nominas
+
+Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; cerrada queda fija para RRHH.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `desde` | date | sí |  |
+| `hasta` | date | sí |  |
+| `titulo` | text | sí |  |
+| `estado` | text | sí |  |
+| `piso0_pct` | numeric(6,2) | sí |  |
+| `piso1_pct` | numeric(6,2) | sí |  |
+| `piso2_pct` | numeric(6,2) | sí |  |
+| `cerrada_por` | uuid | no |  |
+| `cerrada_en` | timestamptz | no |  |
+| `observacion` | text | no |  |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
 | `anulado_por` | uuid | no |  |
@@ -2161,6 +2282,27 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `saldo_vacaciones_fecha` | date | no |  |
 | `saldo_libres_inicial` | numeric(6,2) | no | Días libres a favor (feriados trabajados) a la fecha de arranque. |
 
+## tecnicos_nomina
+
+Esquema de pago variable de cada técnico (solo el maestro lo ve): base, bonos por piso, incentivo nocturno.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `sueldo_base` | numeric(10,2) | sí |  |
+| `bono_piso0` | numeric(10,2) | sí | Bonificación al llegar al PISO 0 (indicador ≥ 100 %). |
+| `bono_piso1` | numeric(10,2) | sí | Se suma al piso 0 al llegar al PISO 1 (≥ 120 %). |
+| `bono_piso2` | numeric(10,2) | sí | Se suma a los pisos 0 y 1 al llegar al PISO 2 (≥ 150 %). |
+| `incentivo_noche` | numeric(10,2) | sí |  |
+| `aplica_bono` | boolean | sí | No = solo base (no aplica el pago por producción). |
+| `acta_herramientas` | date | no |  |
+| `observacion` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## tipos_vehiculo
 
 Cabezal, plataforma, recolector, montacargas.
@@ -2205,7 +2347,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / supervisor / bodega / tecnico / compras / controlista / proveedor (portal de proveedores: solo ve lo suyo). |
+| `rol` | text | sí | maestro / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller (los ojos del supervisor en su taller). |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |
@@ -2214,6 +2356,7 @@ Personas que ingresan al sistema (unas 15).
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `permisos_extra` | text[] | sí | Permisos sumados a la persona además de su rol: bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos. |
 | `proveedor_id` | uuid | no | Solo para el rol proveedor: a qué proveedor de Maestros representa. |
+| `taller` | text | no | Solo para el líder de taller: mecanica o soldadura. |
 
 ## vehiculos
 

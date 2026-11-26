@@ -31,6 +31,14 @@ export function lectura(n: number | string | null | undefined, unidad = 'km'): s
   return `${numero(n, unidad === 'horas' ? 1 : 0)} ${unidad === 'horas' ? 'h' : 'km'}`
 }
 
+/** Horas decimales en formato reloj: 1.333 → "1:20", 0.25 → "0:15", -0.5 → "-0:30". */
+export function hm(horas?: number | string | null): string {
+  if (horas === null || horas === undefined || horas === '') return ''
+  const n = Number(horas); const neg = n < 0
+  let m = Math.round(Math.abs(n) * 60); const h = Math.floor(m / 60); m -= h * 60
+  return `${neg ? '-' : ''}${h.toLocaleString('es-EC')}:${String(m).padStart(2, '0')}`
+}
+
 export function duracion(horas?: number | string | null): string {
   if (horas === null || horas === undefined) return ''
   const h = Number(horas)
@@ -102,6 +110,7 @@ export const COMBUSTIBLE = ['E', '1/4', '1/2', '3/4', 'F']
 export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'maestro', n: 'Maestro', d: 'Todo: crea, edita y anula en todos los módulos; usuarios, maestros y parámetros.' },
   { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia.' },
+  { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
   { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },

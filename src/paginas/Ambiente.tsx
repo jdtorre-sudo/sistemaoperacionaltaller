@@ -22,8 +22,9 @@ export default function Ambiente() {
   const { taller = 'soldadura' } = useParams() as { taller: Taller }
   const [params, setParams] = useSearchParams()
   const otId = params.get('ot')
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
   const puedeOperar = tiene('operar_ot')
+  const otroTaller = perfil?.rol === 'lider_taller' && perfil.taller !== taller
   const [ots, setOts] = useState<FilaOT[] | null>(null)
   const [cat, setCat] = useState<Catalogo | null>(null)
   const [error, setError] = useState('')
@@ -42,6 +43,7 @@ export default function Ambiente() {
   }, [taller])
 
   if (!puedeOperar) return <Aviso tipo="alerta">Los ambientes de taller son para el supervisor (asesor de servicios / jefe de patio) y el maestro.</Aviso>
+  if (otroTaller) return <Aviso tipo="alerta">Usted es líder del taller de {nombreTaller(perfil!.taller!).toLowerCase()}: solo trabaja en ese ambiente.</Aviso>
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!ots || !cat) return <Cargando />
   // Recuerda la última OT usada para pasar de Soldadura a Mecánica sin volver a elegirla.
@@ -54,6 +56,7 @@ export default function Ambiente() {
 }
 
 function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; onElegir: (id: string) => void }) {
+  const esLider = useSesion().perfil?.rol === 'lider_taller'
   return (
     <section className="space-y-5">
       <div className="bg-blue-900/10 border-l-4 border-industrial-blue p-4 rounded-r-2xl flex items-start gap-3">
@@ -64,7 +67,7 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
       {!ots.length ? (
         <div className="py-16 text-center bg-slate-50 rounded-3xl border border-dashed border-slate-300">
           <i className="fa-solid fa-clipboard-list text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay OT abiertas</h3>
-          <Link to="/ot/nueva" className="btn-rojo mt-3"><i className="fa-solid fa-plus" />Abrir una OT</Link>
+          {!esLider && <Link to="/ot/nueva" className="btn-rojo mt-3"><i className="fa-solid fa-plus" />Abrir una OT</Link>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -96,6 +99,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
   const [menuNov, setMenuNov] = useState(false)
   const [modal, setModal] = useState<null | 'imprevisto' | 'no_realizado' | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo }>(null)
   const [error, setError] = useState('')
+  const [vista, setVista] = useState<'trabajos' | 'novedades'>('trabajos')
   const titulo = `${tituloOT(ot)} · ${ot.numero}`
 
   async function cargar() {
@@ -199,91 +203,101 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
         </div>
       </div>
 
-      {/* GRILLA DE CÁPSULAS */}
-      <div>
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Cápsulas de componentes · {nombreTaller(taller)}</h3>
-          <span className="text-xs font-medium text-slate-600">{intervenidas} de {cat.sistemas.length} cápsulas inspeccionadas/intervenidas</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5 items-start">
-          {cat.sistemas.map(s => {
-            const n = activos.filter(t => t.sistema_id === s.id).length
-            const okInsp = inspecciones.some(i => i.sistema_id === s.id)
-            const f = flujos[s.id]
-            const invs = cat.intervenciones.filter(i => i.sistema_id === s.id)
-            const els = cat.elementos.filter(e => e.sistema_id === s.id)
-            const borde = f ? 'border-industrial-blue ring-2 ring-industrial-blue/30 shadow-xl bg-white'
-              : n ? 'border-amber-300 shadow-lg bg-amber-50/10 hover:border-amber-400' : okInsp ? 'border-emerald-300 shadow-lg bg-emerald-50/10 hover:border-emerald-400' : 'border-slate-200 hover:border-slate-300 shadow-md hover:shadow-lg'
-            return (
-              <div key={s.id} className={`dock-capsule border ${borde} overflow-hidden flex flex-col`} data-capsula={s.nombre}>
-                <div className="p-4 flex items-start justify-between gap-2 border-b border-slate-100/60">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2.5 bg-slate-50 rounded-2xl shadow-sm border border-slate-200/80 w-11 h-11 flex items-center justify-center shrink-0"><i className={`fa-solid ${s.icono || 'fa-cube'} text-industrial-blue text-lg`} /></div>
-                    <div className="min-w-0">
-                      <h4 className="font-extrabold text-slate-800 text-sm tracking-tight uppercase leading-tight">{s.nombre}</h4>
-                      <div className="mt-1">
-                        {n ? <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">{n} trabajo{n > 1 ? 's' : ''}</span>
-                          : okInsp ? <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">Inspeccionado OK</span>
-                          : <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">Pendiente</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {!f ? <>
-                      {okInsp && !n ? <button onClick={() => desmarcar(s)} title="Quitar “Inspeccionado OK”" className="p-2 hover:bg-slate-100 text-slate-400 rounded-xl text-xs"><i className="fa-solid fa-rotate-left" /></button>
-                        : !n && <button onClick={() => inspeccionadoOK(s)} title="Marcar Inspeccionado sin novedades" aria-label={`Inspeccionado OK ${s.nombre}`} className="p-2 hover:bg-emerald-100 text-emerald-600 rounded-xl text-xs font-semibold"><i className="fa-solid fa-check" /></button>}
-                      <button onClick={() => abrir(s)} className="bg-industrial-blue hover:bg-blue-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-md flex items-center gap-1">Inspeccionar<i className="fa-solid fa-chevron-down text-[10px]" /></button>
-                    </> : <button onClick={() => cerrar(s)} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1">Cerrar<i className="fa-solid fa-chevron-up text-[10px]" /></button>}
-                  </div>
-                </div>
-
-                {f && (
-                  <div className="p-4 bg-white/90 space-y-4 animate-fadeIn">
-                    {!invs.length ? (
-                      <div className="text-center py-4 space-y-2">
-                        <p className="text-xs text-slate-500">Sin intervenciones — agregar en Maestros.</p>
-                        {tiene('editar_catalogos') && <button onClick={() => nav(`/maestros/${taller}`)} className="btn-gris"><i className="fa-solid fa-gear" />Ir al catálogo</button>}
-                      </div>
-                    ) : f.paso === 'elemento' ? <>
-                      <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                        <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">¿Qué elemento necesita atención?</span>
-                        <button onClick={() => cerrar(s)} className="text-slate-400 hover:text-slate-600 text-[11px] font-medium">[ ✕ Cancelar ]</button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {els.map(e => (
-                          <button key={e.id} onClick={() => setFlujo(s, { paso: 'intervencion', elemento: e })} className="p-2.5 text-left bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-industrial-blue rounded-xl text-xs font-semibold text-slate-700 transition-all flex items-center justify-between gap-1">
-                            <span>{e.nombre}</span><i className="fa-solid fa-chevron-right text-[10px] text-industrial-blue" />
-                          </button>
-                        ))}
-                      </div>
-                    </> : f.paso === 'intervencion' ? <>
-                      <div className="flex justify-between items-center border-b border-slate-100 pb-2 gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {els.length > 0 && <button onClick={() => setFlujo(s, { paso: 'elemento' })} className="text-industrial-blue hover:underline text-xs font-bold whitespace-nowrap">[ ← Volver ]</button>}
-                          <span className="text-xs font-bold text-slate-700 truncate">{f.elemento?.nombre || 'Sin elemento'}</span>
-                        </div>
-                        <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">Intervención</span>
-                      </div>
-                      <ListaIntervenciones invs={invs} onElegir={i => setFlujo(s, { paso: 'datos', intervencion: i })} />
-                    </> : <>
-                      <div className="flex justify-between items-center border-b border-slate-100 pb-2 gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <button onClick={() => setFlujo(s, { paso: 'intervencion' })} className="text-industrial-blue hover:underline text-xs font-bold whitespace-nowrap">[ ← Volver ]</button>
-                          <span className="text-[11px] font-bold text-slate-700 truncate">{f.elemento?.nombre || '—'} {'>'} {f.intervencion!.nombre}</span>
-                        </div>
-                        <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">Datos</span>
-                      </div>
-                      <FormTrabajo d={f.d} set={d => setFlujo(s, { d })} ctx={ctx} taller={taller} aplicaComplejidad={s.aplica_complejidad} horasUnitarias={Number(f.intervencion!.horas_estandar)} />
-                      <button onClick={() => agregar(s, f)} className="w-full bg-industrial-red hover:bg-industrial-darkred text-white py-2.5 rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-2"><i className="fa-solid fa-plus" />AGREGAR TRABAJO</button>
-                    </>}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+      {/* PESTAÑAS: trabajos a elegir | novedades, indicadores y resumen */}
+      <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto" role="tablist">
+        {([['trabajos', 'fa-table-cells-large', 'Trabajos'], ['novedades', 'fa-chart-simple', 'Novedades e indicadores']] as const).map(([k, ic, n]) => (
+          <button key={k} role="tab" aria-selected={vista === k} onClick={() => setVista(k)} className={'py-2 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (vista === k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}>
+            <i className={`fa-solid ${ic}`} />{n}
+            {k === 'novedades' && <span className={'ml-1 px-1.5 rounded-full text-[10px] ' + (vista === k ? 'bg-white/20' : 'bg-slate-200')}>{activos.length}{imps.length ? ` · ${imps.length} nov.` : ''}</span>}
+          </button>))}
       </div>
 
+      {vista === 'trabajos' ? <>
+      {/* GRILLA DE CÁPSULAS */}
+        <div>
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Cápsulas de componentes · {nombreTaller(taller)}</h3>
+            <span className="text-xs font-medium text-slate-600">{intervenidas} de {cat.sistemas.length} cápsulas inspeccionadas/intervenidas</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5 items-start">
+            {cat.sistemas.map(s => {
+              const n = activos.filter(t => t.sistema_id === s.id).length
+              const okInsp = inspecciones.some(i => i.sistema_id === s.id)
+              const f = flujos[s.id]
+              const invs = cat.intervenciones.filter(i => i.sistema_id === s.id)
+              const els = cat.elementos.filter(e => e.sistema_id === s.id)
+              const borde = f ? 'border-industrial-blue ring-2 ring-industrial-blue/30 shadow-xl bg-white'
+                : n ? 'border-amber-300 shadow-lg bg-amber-50/10 hover:border-amber-400' : okInsp ? 'border-emerald-300 shadow-lg bg-emerald-50/10 hover:border-emerald-400' : 'border-slate-200 hover:border-slate-300 shadow-md hover:shadow-lg'
+              return (
+                <div key={s.id} className={`dock-capsule border ${borde} overflow-hidden flex flex-col`} data-capsula={s.nombre}>
+                  <div className="p-4 flex items-start justify-between gap-2 border-b border-slate-100/60">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="p-2.5 bg-slate-50 rounded-2xl shadow-sm border border-slate-200/80 w-11 h-11 flex items-center justify-center shrink-0"><i className={`fa-solid ${s.icono || 'fa-cube'} text-industrial-blue text-lg`} /></div>
+                      <div className="min-w-0">
+                        <h4 className="font-extrabold text-slate-800 text-sm tracking-tight uppercase leading-tight">{s.nombre}</h4>
+                        <div className="mt-1">
+                          {n ? <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">{n} trabajo{n > 1 ? 's' : ''}</span>
+                            : okInsp ? <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">Inspeccionado OK</span>
+                            : <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">Pendiente</span>}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!f ? <>
+                        {okInsp && !n ? <button onClick={() => desmarcar(s)} title="Quitar “Inspeccionado OK”" className="p-2 hover:bg-slate-100 text-slate-400 rounded-xl text-xs"><i className="fa-solid fa-rotate-left" /></button>
+                          : !n && <button onClick={() => inspeccionadoOK(s)} title="Marcar Inspeccionado sin novedades" aria-label={`Inspeccionado OK ${s.nombre}`} className="p-2 hover:bg-emerald-100 text-emerald-600 rounded-xl text-xs font-semibold"><i className="fa-solid fa-check" /></button>}
+                        <button onClick={() => abrir(s)} className="bg-industrial-blue hover:bg-blue-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-md flex items-center gap-1">Inspeccionar<i className="fa-solid fa-chevron-down text-[10px]" /></button>
+                      </> : <button onClick={() => cerrar(s)} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1">Cerrar<i className="fa-solid fa-chevron-up text-[10px]" /></button>}
+                    </div>
+                  </div>
+  
+                  {f && (
+                    <div className="p-4 bg-white/90 space-y-4 animate-fadeIn">
+                      {!invs.length ? (
+                        <div className="text-center py-4 space-y-2">
+                          <p className="text-xs text-slate-500">Sin intervenciones — agregar en Maestros.</p>
+                          {tiene('editar_catalogos') && <button onClick={() => nav(`/maestros/${taller}`)} className="btn-gris"><i className="fa-solid fa-gear" />Ir al catálogo</button>}
+                        </div>
+                      ) : f.paso === 'elemento' ? <>
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                          <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">¿Qué elemento necesita atención?</span>
+                          <button onClick={() => cerrar(s)} className="text-slate-400 hover:text-slate-600 text-[11px] font-medium">[ ✕ Cancelar ]</button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {els.map(e => (
+                            <button key={e.id} onClick={() => setFlujo(s, { paso: 'intervencion', elemento: e })} className="p-2.5 text-left bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-industrial-blue rounded-xl text-xs font-semibold text-slate-700 transition-all flex items-center justify-between gap-1">
+                              <span>{e.nombre}</span><i className="fa-solid fa-chevron-right text-[10px] text-industrial-blue" />
+                            </button>
+                          ))}
+                        </div>
+                      </> : f.paso === 'intervencion' ? <>
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-2 gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {els.length > 0 && <button onClick={() => setFlujo(s, { paso: 'elemento' })} className="text-industrial-blue hover:underline text-xs font-bold whitespace-nowrap">[ ← Volver ]</button>}
+                            <span className="text-xs font-bold text-slate-700 truncate">{f.elemento?.nombre || 'Sin elemento'}</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">Intervención</span>
+                        </div>
+                        <ListaIntervenciones invs={invs} onElegir={i => setFlujo(s, { paso: 'datos', intervencion: i })} />
+                      </> : <>
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-2 gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <button onClick={() => setFlujo(s, { paso: 'intervencion' })} className="text-industrial-blue hover:underline text-xs font-bold whitespace-nowrap">[ ← Volver ]</button>
+                            <span className="text-[11px] font-bold text-slate-700 truncate">{f.elemento?.nombre || '—'} {'>'} {f.intervencion!.nombre}</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">Datos</span>
+                        </div>
+                        <FormTrabajo d={f.d} set={d => setFlujo(s, { d })} ctx={ctx} taller={taller} aplicaComplejidad={s.aplica_complejidad} horasUnitarias={Number(f.intervencion!.horas_estandar)} />
+                        <button onClick={() => agregar(s, f)} className="w-full bg-industrial-red hover:bg-industrial-darkred text-white py-2.5 rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-2"><i className="fa-solid fa-plus" />AGREGAR TRABAJO</button>
+                      </>}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </> : <>
       {/* INDICADORES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi titulo="Total intervenciones" valor={activos.length} icono="fa-clipboard-check" />
@@ -304,6 +318,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
         </div>
         <TablaTrabajos trabajos={propios} puedeOperar onEditar={t => setModal({ editar: t })} onEstado={cambiarEstado} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })} />
       </div>
+      </>}
 
       {modal === 'imprevisto' && <ModalImprevisto ot={ot.id} trabajos={propios} ctx={ctx} titulo={titulo} onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}
       {modal === 'no_realizado' && <ModalNoRealizado trabajos={propios} ctx={ctx} titulo={titulo} onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}

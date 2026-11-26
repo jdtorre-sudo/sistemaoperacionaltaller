@@ -1,11 +1,11 @@
-export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor'
+export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor' | 'lider_taller'
 /** Permisos que se pueden sumar a una persona además de su rol. */
 export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | 'ver_costos' | 'editar_catalogos' | 'compras' | 'actas' | 'aprobar_cambios_bodega'
 /** Todo lo que se puede consultar con tiene(): los permisos extra + operar_ot y maestro. */
 export type Permiso = PermisoExtra | 'operar_ot' | 'maestro'
 export type Taller = 'mecanica' | 'soldadura'
 
-export interface Usuario { id: string; nombre_completo: string; correo: string; rol: Rol; telefono?: string; activo: boolean; permisos_extra: PermisoExtra[]; proveedor_id?: string | null }
+export interface Usuario { id: string; nombre_completo: string; correo: string; rol: Rol; telefono?: string; activo: boolean; permisos_extra: PermisoExtra[]; proveedor_id?: string | null; taller?: Taller | null }
 export interface TipoVehiculo { id: string; prefijo_codigo: string; nombre: string; unidad_medida: 'km' | 'horas'; diagrama: Diagrama }
 export type Diagrama = 'cabezal' | 'plataforma' | 'recolector' | 'montacargas'
 export interface Vehiculo {

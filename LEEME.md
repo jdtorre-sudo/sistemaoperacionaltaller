@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica) · [Fase 11](#3m-probar-la-fase-11-líder-de-taller-bodega-de-soldadura-y-nómina)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -269,6 +269,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/020_fase8_actas_llantas.sql` → **Run** (actas de unidades con el rol Controlista, llantas y descuentos a choferes).
    Y otra con `base_de_datos/021_fase9.sql` → **Run** (rescates, portal de proveedores, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo).
    Y otra con `base_de_datos/022_fase10_caja_chica.sql` → **Run** (caja chica dentro de Compras).
+   Y otra con `base_de_datos/023_fase11.sql` → **Run** (líder de taller, bodega de soldadura, horas extras y nómina).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -498,6 +499,31 @@ Está en **Compras → Caja chica** (la usan compras y el maestro).
 4. **Reposición:** *Pedir reposición* junta los gastos justificados. El maestro la **aprueba**; cuando llega el dinero, compras pulsa **Registrar dinero recibido** con el número del comprobante y la caja vuelve a $300. La liquidación sale en **PDF** o **Excel** para contabilidad.
 5. Nada se borra: un gasto o un vale se **anula** con motivo (si el gasto entró a bodega, su entrada al kardex también se anula).
 
+
+## 3m. Probar la Fase 11 (líder de taller, bodega de soldadura y nómina)
+
+1. **Mecánica y Soldadura** tienen dos pestañas: **Trabajos** (las cápsulas para elegir) y **Novedades e indicadores** (novedades, indicadores y el resumen de trabajos).
+2. **Horas en formato reloj:** 1,33 h ahora se ve **1:20**. En Excel las horas siguen como número para poder sumarlas.
+3. **Líder de taller** (Usuarios → rol *Líder de taller* y elegir el taller):
+   - Trabaja solo en el ambiente de su taller: registra trabajos, asigna técnicos, registra imprevistos (los aprueba el supervisor), inspecciones y control de calidad.
+   - No abre ni cierra OT, no maneja terceros, rescates, compras ni costos.
+   - Para crear usuarios con este rol hay que volver a subir `functions/api/usuarios.js` a GitHub (entrando primero a la carpeta `functions/api`).
+4. **Bodega de soldadura** (menú *Bodega de soldadura*):
+   - Bodega principal pulsa **Transferir desde bodega principal**: sale del kardex y entra a la bodega de soldadura.
+   - El líder de soldadura (o el supervisor) registra **lo usado**: para una OT (suma al costo de la OT) o como uso general del taller.
+   - Lo que sobra se **devuelve** y vuelve al kardex.
+5. **Horas extras** (Gestión de personal → *Horas extras*):
+   - El sistema **sugiere** a quien salió después de su turno según la asistencia.
+   - El supervisor las registra al **50 %**; solo el maestro puede poner 100 %.
+   - El maestro las **valida**; solo las validadas entran a la nómina.
+6. **Nómina del taller** (menú, solo el maestro):
+   - En *Esquema de pago por técnico* ponga la base y los bonos de piso 0, 1 y 2 de cada técnico.
+   - En *Nómina del período* elija las fechas (24 al 23) y pulse **Calcular nómina**. El piso sale del indicador de tiempo estándar (desde 100 %, 120 % y 150 %; se cambian en Maestros → Parámetros).
+   - Puede marcar un piso a mano o poner un ajuste, siempre con motivo.
+   - Muestra el **costo de la hora hombre** y el **valor referencial** de los trabajos hechos en casa.
+   - **Excel para RRHH** con las hojas *Variables* y *HE*. Al terminar, **Cerrar nómina**.
+7. **Observaciones de técnicos:** si el usuario del técnico no está vinculado a su ficha, ahora aparece el aviso. Se vincula en **Maestros → Técnicos → Usuario vinculado**.
+8. **Imprimir la OT:** cada segmento sale en su propio recuadro numerado, con espacio para firmas.
 ---
 
 ## 4. Uso diario

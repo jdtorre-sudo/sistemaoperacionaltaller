@@ -1,13 +1,13 @@
 // Menú principal (cápsulas del menú lateral). Cada rol ve solo lo suyo.
 // Los módulos de fases futuras se muestran con la marca "Fase N" y abren una
 // pantalla que explica qué traerán.
-import type { Permiso, Rol } from './tipos'
+import type { Permiso, Rol, Taller } from './tipos'
 
 export interface ItemMenu {
   k: string; n: string; icono: string; ruta: string
   fase?: number | string     // si existe, todavía no está construido
   descripcion?: string        // qué traerá (pantalla "próximamente")
-  ver: (rol: Rol, tiene: (p: Permiso) => boolean) => boolean
+  ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null) => boolean
 }
 
 const operan = (r: Rol) => r === 'maestro' || r === 'supervisor'
@@ -20,23 +20,27 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Actas de entrega y recepción de unidades: accesorios, llantas, daños, firmas y descuentos a choferes.' },
   { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => r !== 'controlista' && r !== 'proveedor',
     descripcion: 'La OT por segmentos: vehículo y recepción, solicitud del chofer, hallazgos, trabajos de mecánica y de soldadura, repuestos, terceros y observaciones de técnicos.' },
-  { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved', ruta: '/ambiente/soldadura', ver: (r, t) => operan(r) || t('operar_ot'),
+  { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved', ruta: '/ambiente/soldadura', ver: (r, t, tl) => r === 'lider_taller' ? tl === 'soldadura' : operan(r) || t('operar_ot'),
     descripcion: 'Cápsulas de componentes estructurales sobre una OT abierta: elemento → intervención con horas → cantidad, complejidad, técnicos y observación; “Inspeccionado OK” y novedades.' },
-  { k: 'mecanica', n: 'Mecánica', icono: 'fa-screwdriver-wrench', ruta: '/ambiente/mecanica', ver: (r, t) => operan(r) || t('operar_ot'),
+  { k: 'mecanica', n: 'Mecánica', icono: 'fa-screwdriver-wrench', ruta: '/ambiente/mecanica', ver: (r, t, tl) => r === 'lider_taller' ? tl === 'mecanica' : operan(r) || t('operar_ot'),
     descripcion: 'El mismo formato de cápsulas que Soldadura, con los sistemas mecánicos del catálogo de Maestros.' },
   { k: 'tareas', n: 'Trabajos asignados', icono: 'fa-list-check', ruta: '/mis-trabajos', ver: r => r === 'tecnico',
     descripcion: 'Sus trabajos activos en las OT donde está asignado, y el espacio para escribir su observación de técnico.' },
   { k: 'bodega', n: 'Bodega · OT abiertas', icono: 'fa-boxes-stacked', ruta: '/bodega', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'Tablero de OT abiertas para asignar repuestos: cada línea genera la salida en el kardex con la OT, el móvil y el km.' },
+  { k: 'bodega_soldadura', n: 'Bodega de soldadura', icono: 'fa-fire-burner', ruta: '/bodega-soldadura', ver: (r, t, tl) => operan(r) || t('bodega') || (r === 'lider_taller' && tl === 'soldadura'),
+    descripcion: 'Insumos que bodega principal transfiere a soldadura, lo que soldadura usa (por OT o general) y lo que devuelve.' },
   { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/inventarios', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'El kardex de bodega completo (mismas pestañas) y la importación de inventario_datos.json con verificación de saldos.' },
   { k: 'compras', n: 'Compras', icono: 'fa-cart-shopping', ruta: '/compras', ver: (r, t) => operan(r) || t('compras') || t('bodega'),
     descripcion: 'Solicitudes de compra, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
-  { k: 'rescates', n: 'Rescates en ruta', icono: 'fa-truck-medical', ruta: '/rescates', ver: (r, t) => t('operar_ot') || t('bodega'),
+  { k: 'rescates', n: 'Rescates en ruta', icono: 'fa-truck-medical', ruta: '/rescates', ver: (r, t) => (r !== 'lider_taller' && t('operar_ot')) || t('bodega'),
     descripcion: 'Unidades varadas en ruta: técnicos asignados, bitácora, repuestos llevados y liquidación.' },
   { k: 'misrescates', n: 'Mis rescates', icono: 'fa-truck-medical', ruta: '/rescates', ver: r => r === 'tecnico' },
   { k: 'personal', n: 'Gestión de personal', icono: 'fa-users-gear', ruta: '/personal', ver: (r, t) => operan(r) || t('gestion_personal'),
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },
+  { k: 'nomina', n: 'Nómina del taller', icono: 'fa-money-check-dollar', ruta: '/nomina', ver: r => r === 'maestro',
+    descripcion: 'Pisos por el indicador de tiempo estándar, horas extras validadas, incentivos y costo de la hora hombre. Reporte mensual para RRHH.' },
   { k: 'calendario', n: 'Calendario y licencias', icono: 'fa-calendar-days', ruta: '/mi-calendario', ver: r => r === 'tecnico',
     descripcion: 'Su calendario, su saldo de vacaciones y la solicitud de vacaciones o días libres.' },
   { k: 'historial', n: 'Historial de trabajos', icono: 'fa-clock-rotate-left', ruta: '/mi-historial', ver: r => r === 'tecnico',

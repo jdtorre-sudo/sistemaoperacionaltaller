@@ -27,7 +27,7 @@ const tarjeta = (p, k) => p.locator('.tarjeta').filter({ has: p.locator(`p:text-
   // ------------------------------------------------ Técnico: producción, historial y contactos
   await ingresar(pc, 'tecnico')
   await pc.click('nav a:has-text("Producción estándar")'); await pc.waitForSelector('text=Evolución diaria')
-  ok((await tarjeta(pc, 'Producción acumulada').innerText()).includes('4 h'), 'producción del período: 4 h (embrague de hoy)')
+  ok((await tarjeta(pc, 'Producción acumulada').innerText()).includes('4:00 h'), 'producción del período: 4 h (embrague de hoy)')
   await pc.waitForSelector('text=EN CURSO'); ok(await pc.locator('text=Últimos períodos oficiales').count() === 1, 'últimos 5 períodos oficiales')
   ok(await pc.locator('svg[aria-label="Gráfico de barras"] rect').count() > 0, 'gráfico de barras de horas estándar'); await foto(pc, 'tecnico_produccion')
   await pc.click('button:has-text("Mes")'); await pc.waitForTimeout(600)

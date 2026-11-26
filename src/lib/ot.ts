@@ -1,3 +1,4 @@
+import { hm } from './formato'
 // Datos y reglas compartidas de la OT por segmentos (Fase 2).
 import { supabase, ok } from './supabase'
 import type { Taller } from './tipos'
@@ -47,7 +48,7 @@ export interface FilaOT {
 export const tituloOT = (o: Pick<FilaOT, 'codigo' | 'placa' | 'fabricacion_descripcion' | 'fabricacion_cantidad'>) =>
   o.codigo ? `${o.codigo}${o.placa ? ' · ' + o.placa : ''}` : `Fabricación: ${o.fabricacion_cantidad ? o.fabricacion_cantidad + ' × ' : ''}${o.fabricacion_descripcion || ''}`
 
-export const horasTxt = (h: number | string | null | undefined) => `${Number(h || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h`
+export const horasTxt = (h: number | string | null | undefined) => `${hm(Number(h || 0))} h`
 
 /** Lista de opciones editable de Maestros (listas_valores). */
 export async function leerLista(lista: string, taller?: Taller): Promise<string[]> {
@@ -63,9 +64,9 @@ export async function leerTrabajos(ot: string): Promise<Trabajo[]> {
   return ok(await supabase.from('v_ot_trabajos').select('*').eq('orden_trabajo_id', ot).order('numero_linea')) as Trabajo[]
 }
 
-/** Tiempo estándar corto para las cápsulas: "0,5h", "2h", o en minutos cuando no es un décimo de hora (5 min, 15 min, 45 min). */
+/** Tiempo estándar corto para las cápsulas: "1:20h", o en minutos cuando es menos de una hora (15 min, 45 min). */
 export function tiempoTxt(h: number | string): string {
   const n = Number(h || 0)
-  if (n < 1 && Math.abs(n * 10 - Math.round(n * 10)) > 0.01) return `${Math.round(n * 60)} min`
-  return `${n.toLocaleString('es-EC', { maximumFractionDigits: 2 })}h`
+  if (n < 1) return `${Math.round(n * 60)} min`
+  return `${hm(n)}h`
 }

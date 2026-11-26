@@ -1,4 +1,5 @@
 // Maestros → Turnos: horario de cada turno y días de la semana en que aplica.
+import { hm } from '../lib/formato'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
@@ -29,7 +30,7 @@ export default function Turnos() {
         {lista.map(t => (
           <button key={t.id} type="button" disabled={!esMaestro} onClick={() => setForm(t)} className="tarjeta p-4 text-left space-y-1 hover:shadow-md disabled:hover:shadow-sm">
             <div className="flex items-center gap-2"><b className="text-industrial-navy">{t.nombre}</b>{!t.activo && <Pildora tipo="neutro">INACTIVO</Pildora>}</div>
-            <p className="text-sm font-bold">{t.hora_inicio.slice(0, 5)} – {t.hora_fin.slice(0, 5)} <span className="text-xs text-slate-500 font-normal">· {horasTurno(t)} h{t.descanso_min ? ` (descanso ${t.descanso_min} min)` : ''}</span></p>
+            <p className="text-sm font-bold">{t.hora_inicio.slice(0, 5)} – {t.hora_fin.slice(0, 5)} <span className="text-xs text-slate-500 font-normal">· {hm(horasTurno(t))} h{t.descanso_min ? ` (descanso ${t.descanso_min} min)` : ''}</span></p>
             <p className="text-xs text-slate-500">{t.dias.slice().sort().map(d => DIAS[d - 1]).join(' · ')}</p>
           </button>
         ))}
@@ -61,7 +62,7 @@ function FormTurno({ turno, onCerrar, onGuardado }: { turno: Turno | null; onCer
         <Campo etiqueta="Salida"><input type="time" className="campo-texto" value={v.hora_fin} onChange={e => setV({ ...v, hora_fin: e.target.value })} /></Campo>
         <Campo etiqueta="Descanso (min)"><input className="campo-texto" inputMode="numeric" value={v.descanso_min} onChange={e => setV({ ...v, descanso_min: e.target.value })} /></Campo>
       </div>
-      <p className="text-xs text-slate-500">Horas del turno: <b>{horasTurno({ hora_inicio: v.hora_inicio, hora_fin: v.hora_fin, descanso_min: Number(v.descanso_min) || 0 })} h</b></p>
+      <p className="text-xs text-slate-500">Horas del turno: <b>{hm(horasTurno({ hora_inicio: v.hora_inicio, hora_fin: v.hora_fin, descanso_min: Number(v.descanso_min) || 0 }))} h</b></p>
       <Campo etiqueta="Días">
         <div className="flex flex-wrap gap-1.5">{DIAS.map((d, i) => (
           <button key={d} type="button" onClick={() => setV({ ...v, dias: v.dias.includes(i + 1) ? v.dias.filter(x => x !== i + 1) : [...v.dias, i + 1] })}

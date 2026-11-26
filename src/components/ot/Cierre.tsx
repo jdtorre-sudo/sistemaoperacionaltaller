@@ -5,7 +5,7 @@ import { ModalInvitar } from '../../paginas/CompraDetalle'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
-import { COMBUSTIBLE, fechaHora, nombreEstado, nombreResultado, nombreTaller } from '../../lib/formato'
+import { COMBUSTIBLE, fechaHora, nombreEstado, nombreResultado, nombreTaller, hm } from '../../lib/formato'
 import { horasTxt, tituloOT, type Trabajo } from '../../lib/ot'
 import { fD, fM, fN, pNum } from '../../lib/inventario'
 import { printDoc } from '../../lib/reportesKardex'
@@ -401,11 +401,11 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco }: { ot:
           <p className="etiqueta">Condiciones para cerrar</p>
           {cond.filter(c => c.aplica !== false).map(c => <div key={c.k} className="flex items-center gap-2 text-xs"><i className={`fa-solid ${c.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-industrial-red'}`} />{c.n}</div>)}
           {!cerrada && tiene('operar_ot') && <button type="button" className="btn-rojo mt-2" disabled={!listo || ocupado} onClick={() => void cerrar()}><i className="fa-solid fa-lock" />Cerrar OT</button>}
-          {cerrada && <Aviso tipo="ok">OT cerrada {fechaHora(ot.fecha_cierre)} · vehículo parado {fN(ot.horas_parado, 1)} h.</Aviso>}
+          {cerrada && <Aviso tipo="ok">OT cerrada {fechaHora(ot.fecha_cierre)} · vehículo parado {hm(ot.horas_parado)} h.</Aviso>}
         </div>
         <div className="space-y-2">
           <p className="etiqueta">Tiempo en cada estado</p>
-          <table className="w-full text-xs"><tbody>{tiempos.map(t => <tr key={t.estado} className="border-t border-slate-100"><td className="py-1">{nombreEstado(t.estado)}</td><td className="text-right font-bold">{fN(t.horas, 1)} h</td></tr>)}</tbody></table>
+          <table className="w-full text-xs"><tbody>{tiempos.map(t => <tr key={t.estado} className="border-t border-slate-100"><td className="py-1">{nombreEstado(t.estado)}</td><td className="text-right font-bold">{hm(t.horas)} h</td></tr>)}</tbody></table>
           <button type="button" className="btn-gris" onClick={() => void imprimirOT(ot, trabajos, costos)}><i className="fa-solid fa-print" />Imprimir OT (PDF)</button>
         </div>
       </div>
@@ -428,38 +428,72 @@ function Costos({ k }: { k: R }) {
           <tr className="border-t-2 border-slate-300 font-black"><td className="py-1.5">Total de la OT</td><td className="text-right">{fM(k.total_mecanica)}</td><td className="text-right">{fM(k.total_soldadura)}</td><td className="text-right text-industrial-navy">{fM(k.total)}</td></tr>
         </tbody>
       </table>
-      {Number(k.horas_sin_tarifa) > 0 && <p className="text-[11px] text-amber-700 mt-1">{fN(k.horas_sin_tarifa)} h de técnicos sin tarifa en Maestros → Tarifas: no suman a la mano de obra.</p>}
+      {Number(k.horas_sin_tarifa) > 0 && <p className="text-[11px] text-amber-700 mt-1">{hm(k.horas_sin_tarifa)} h de técnicos sin tarifa en Maestros → Tarifas: no suman a la mano de obra.</p>}
     </div>
   )
 }
 
 async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
-  const [sols, hall, reps, ters, qc, acta] = await Promise.all([
+  const [sols, hall, reps, ters, qc, acta, obs, cons, lista] = await Promise.all([
     supabase.from('ot_solicitudes').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('numero_linea').then(r => r.data || []),
     supabase.from('ot_hallazgos').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('numero_linea').then(r => r.data || []),
     supabase.from('v_ot_repuestos').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('numero_linea').then(r => r.data || []),
     supabase.from('v_ot_terceros').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('numero_linea').then(r => r.data || []),
     supabase.from('ot_control_calidad').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).then(r => r.data || []),
-    supabase.from('ot_actas_entrega').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).maybeSingle().then(r => r.data)
+    supabase.from('ot_actas_entrega').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).maybeSingle().then(r => r.data),
+    supabase.from('v_observaciones_ot').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('fecha_hora').then(r => r.data || []),
+    supabase.from('v_bodega_soldadura').select('*').eq('orden_trabajo_id', ot.id).eq('tipo', 'consumo').eq('anulado', false).then(r => r.data || []),
+    supabase.from('v_ot_lista').select('*').eq('id', ot.id).maybeSingle().then(r => r.data as R)
   ])
-  const t = (cab: string[], filas: unknown[][]) => `<table><thead><tr>${cab.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${filas.map(f => `<tr>${f.map(c => `<td>${c ?? ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}" class="mute">Sin registros</td></tr>`}</tbody></table>`
+  const t = (cab: string[], filas: unknown[][], num: number[] = []) => `<table><thead><tr>${cab.map((h, i) => `<th class="${num.includes(i) ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${filas.map(f => `<tr>${f.map((c, i) => `<td class="${num.includes(i) ? 'n' : ''}">${c ?? ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}" class="vacio">Sin registros</td></tr>`}</tbody></table>`
+  const seg = (n: string | number, titulo: string, cuerpo: string, extra = '') => `<section class="seg"><header><span class="num">${n}</span><h2>${esc(titulo)}</h2><span class="ex">${extra}</span></header><div class="cu">${cuerpo}</div></section>`
+  const dato = (k: string, v: unknown) => `<div class="d"><span>${esc(k)}</span><b>${v == null || v === '' ? '—' : esc(v)}</b></div>`
   const act = trabajos.filter(x => !x.anulado)
-  let h = `<table><tr><th>Vehículo</th><td>${esc(tituloOT(ot))}</td><th>Estado</th><td>${esc(nombreEstado(ot.estado))}</td></tr>
-    <tr><th>Ingreso</th><td>${esc(fechaHora(ot.fecha_apertura))} · ${fN(ot.lectura, 0)} km</td><th>Cierre</th><td>${ot.fecha_cierre ? esc(fechaHora(ot.fecha_cierre)) : '—'}</td></tr></table>`
-  h += '<h2>2 · Solicitud del chofer</h2>' + t(['#', 'Descripción', 'Taller', 'Estado'], (sols as R[]).map(s => [s.numero_linea, esc(s.descripcion), esc(nombreTaller(s.taller_sugerido)), esc(s.estado)]))
-  h += '<h2>3 · Hallazgos</h2>' + t(['#', 'Descripción', 'Taller', 'Estado'], (hall as R[]).map(s => [s.numero_linea, esc(s.descripcion), esc(nombreTaller(s.taller)), esc(s.estado)]))
+  const horasT = (tl: Taller) => act.filter(x => x.taller === tl && x.estado !== 'no_realizado').reduce((a, x) => a + Number(x.horas_estandar), 0)
+  const L = lista || {}
+  let h = `<div class="cab"><div><div class="emp">DISTRILÓGICO S.A.</div><div class="mute">Sistema de taller · Mecánica y soldadura</div></div>
+    <div class="tit">ORDEN DE TRABAJO</div><div class="nro">${esc(ot.numero)}<small>${esc(nombreEstado(ot.estado))}</small></div></div>`
+  h += seg(1, 'Vehículo y recepción', `<div class="grid">${dato('Unidad', tituloOT(ot))}${dato('Placa', L.placa)}${dato('Tipo', L.tipo_vehiculo)}${dato('Motivo de ingreso', ot.motivo_ingreso)}
+    ${dato('Ingreso', fechaHora(ot.fecha_apertura))}${dato(L.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', fN(ot.lectura, 0))}${dato('Combustible', ot.combustible)}${dato('Prioridad', String(ot.prioridad || '').toUpperCase() + (ot.inmovilizado ? ' · INMOVILIZADO' : ''))}
+    ${dato('Centro de costo', L.centro_costo)}${dato('Cliente', L.cliente)}${dato('Compromiso', ot.fecha_compromiso ? fechaHora(ot.fecha_compromiso) : '')}${dato('Cierre', ot.fecha_cierre ? fechaHora(ot.fecha_cierre) : 'Abierta')}</div>
+    ${ot.falla_reportada ? `<p><b>Falla reportada:</b> ${esc(ot.falla_reportada)}</p>` : ''}${ot.observaciones_recepcion ? `<p><b>Observaciones de recepción:</b> ${esc(ot.observaciones_recepcion)}</p>` : ''}`)
+  h += seg(2, 'Solicitud del chofer', t(['#', 'Descripción', 'Taller', 'Estado'], (sols as R[]).map(s => [s.numero_linea, esc(s.descripcion), esc(nombreTaller(s.taller_sugerido)), esc(s.estado)])), `${(sols as R[]).length} línea(s)`)
+  h += seg(3, 'Hallazgos', t(['#', 'Descripción', 'Taller', 'Estado'], (hall as R[]).map(s => [s.numero_linea, esc(s.descripcion), esc(nombreTaller(s.taller)), esc(s.estado)])), `${(hall as R[]).length} hallazgo(s)`)
   for (const tl of ['mecanica', 'soldadura'] as Taller[]) {
-    h += `<h2>${tl === 'mecanica' ? '4 · Trabajos de mecánica' : '5 · Trabajos de soldadura'}</h2>` + t(['#', 'Sistema', 'Intervención', 'Cant.', 'Horas', 'Técnicos', 'Estado'], act.filter(x => x.taller === tl).map(x => [x.numero_linea, esc(x.sistema_nombre), esc(x.intervencion_nombre), fN(x.cantidad), horasTxt(x.horas_estandar), esc(x.tecnicos.map(z => z.codigo).join(', ')), esc(x.estado)]))
+    const obsSup = tl === 'mecanica' ? ot.obs_supervisor_mecanica : ot.obs_supervisor_soldadura
+    h += seg(tl === 'mecanica' ? 4 : 5, tl === 'mecanica' ? 'Trabajos de mecánica' : 'Trabajos de soldadura',
+      t(['#', 'Sistema', 'Elemento', 'Intervención', 'Cant.', 'Horas', 'Técnicos', 'Estado'], act.filter(x => x.taller === tl).map(x => [x.numero_linea, esc(x.sistema_nombre), esc(x.elemento_nombre || ''), esc(x.intervencion_nombre), fN(x.cantidad), horasTxt(x.horas_estandar), esc(x.tecnicos.map(z => z.codigo).join(', ')), esc(x.estado.replace('_', ' '))]), [4, 5])
+      + (obsSup ? `<p><b>Observación del supervisor:</b> ${esc(obsSup)}</p>` : ''), `${act.filter(x => x.taller === tl).length} trabajo(s) · ${horasTxt(horasT(tl))}`)
   }
-  h += '<h2>6 · Repuestos e insumos</h2>' + t(['#', 'Artículo', 'Cantidad', 'Retira', 'Taller', ...(costos ? ['Costo'] : [])], (reps as R[]).map(r => [r.numero_linea, esc(r.articulo), fN(r.neto), esc(r.tecnico_codigo || ''), esc(nombreTaller(r.taller)), ...(costos ? [r.tipo === 'CONTABLE' ? fM(r.costo_total) : 'sin costo'] : [])]))
-  h += '<h2>7 · Trabajos de terceros</h2>' + t(['#', 'Trabajo', 'Proveedor', 'Taller', 'Estado', ...(costos ? ['Valor'] : [])], (ters as R[]).map(r => [r.numero_linea, esc(r.descripcion), esc(r.proveedor || ''), esc(nombreTaller(r.taller)), esc(ESTADOS_T[r.estado]?.[0] || r.estado), ...(costos ? [fM(r.factura_valor ?? r.monto_aprobado)] : [])]))
-  h += '<h2>Control de calidad</h2>' + t(['Taller', 'Resultado', 'Fecha', 'Observación'], (qc as R[]).map(q => [esc(nombreTaller(q.taller)), esc(q.resultado.toUpperCase()), esc(fechaHora(q.creado_en)), esc(q.observacion || q.motivo_rechazo || '')]))
-  if (acta) h += `<h2>Acta de entrega</h2><p>${esc(fechaHora((acta as R).fecha_hora))} · km de salida ${fN((acta as R).km_salida, 0)} · combustible ${esc((acta as R).combustible)} · recibe ${esc((acta as R).recibe_nombre)}</p>`
-  if (costos) h += '<h2>Costos</h2>' + t(['Concepto', 'Mecánica', 'Soldadura', 'Total'], [
-    ['Repuestos', fM(costos.repuestos_mecanica), fM(costos.repuestos_soldadura), fM(Number(costos.repuestos_mecanica) + Number(costos.repuestos_soldadura))],
-    ['Terceros', fM(costos.terceros_mecanica), fM(costos.terceros_soldadura), fM(Number(costos.terceros_mecanica) + Number(costos.terceros_soldadura))],
+  h += seg(6, 'Repuestos e insumos', t(['#', 'Artículo', 'Cantidad', 'Retira', 'Taller', ...(costos ? ['Costo'] : [])], (reps as R[]).map(r => [r.numero_linea, esc(r.articulo), fN(r.neto), esc(r.tecnico_codigo || ''), esc(nombreTaller(r.taller)), ...(costos ? [r.tipo === 'CONTABLE' ? fM(r.costo_total) : 'sin costo'] : [])]), [2, 5])
+    + ((cons as R[]).length ? '<p class="sub">Insumos de la bodega de soldadura</p>' + t(['Fecha', 'Artículo', 'Cantidad', 'Técnico', ...(costos ? ['Costo'] : [])], (cons as R[]).map(c => [esc(fD(c.fecha)), esc(c.articulo), fN(c.cantidad), esc(c.tecnico || ''), ...(costos ? [fM(Number(c.cantidad) * Number(c.costo_unitario || 0))] : [])]), [2, 4]) : ''),
+    `${(reps as R[]).length + (cons as R[]).length} línea(s)`)
+  h += seg(7, 'Trabajos de terceros', t(['#', 'Trabajo', 'Proveedor', 'Taller', 'Estado', ...(costos ? ['Valor'] : [])], (ters as R[]).map(r => [r.numero_linea, esc(r.descripcion), esc(r.proveedor || ''), esc(nombreTaller(r.taller)), esc(ESTADOS_T[r.estado]?.[0] || r.estado), ...(costos ? [fM(r.factura_valor ?? r.monto_aprobado)] : [])]), [5]))
+  h += seg(8, 'Observaciones de técnicos', (obs as R[]).length ? (obs as R[]).map(o => `<div class="obs"><span>${esc(o.tecnico_codigo)} · ${esc(o.tecnico_nombre)} · ${esc(fechaHora(o.fecha_hora))}</span>${esc(o.texto)}</div>`).join('') : '<p class="vacio">Sin observaciones.</p>')
+  h += seg('✓', 'Control de calidad', t(['Taller', 'Resultado', 'Fecha', 'Observación'], (qc as R[]).map(q => [esc(nombreTaller(q.taller)), `<b>${esc(q.resultado.toUpperCase())}</b>`, esc(fechaHora(q.creado_en)), esc(q.observacion || q.motivo_rechazo || '')])))
+  if (acta) h += seg('↦', 'Acta de entrega', `<div class="grid">${dato('Fecha', fechaHora((acta as R).fecha_hora))}${dato('Km de salida', fN((acta as R).km_salida, 0))}${dato('Combustible', (acta as R).combustible)}${dato('Recibe', (acta as R).recibe_nombre)}</div>`)
+  if (costos) h += seg('$', 'Costos de la OT', t(['Concepto', 'Mecánica', 'Soldadura', 'Total'], [
+    ['Repuestos e insumos', fM(costos.repuestos_mecanica), fM(costos.repuestos_soldadura), fM(Number(costos.repuestos_mecanica) + Number(costos.repuestos_soldadura))],
+    ['Trabajos de terceros', fM(costos.terceros_mecanica), fM(costos.terceros_soldadura), fM(Number(costos.terceros_mecanica) + Number(costos.terceros_soldadura))],
     ['Mano de obra interna', fM(costos.mano_obra_mecanica), fM(costos.mano_obra_soldadura), fM(Number(costos.mano_obra_mecanica) + Number(costos.mano_obra_soldadura))],
-    ['<b>Total</b>', `<b>${fM(costos.total_mecanica)}</b>`, `<b>${fM(costos.total_soldadura)}</b>`, `<b>${fM(costos.total)}</b>`]])
-  printDoc(`Orden de trabajo ${ot.numero}`, h)
+    ['<b>Total</b>', `<b>${fM(costos.total_mecanica)}</b>`, `<b>${fM(costos.total_soldadura)}</b>`, `<b>${fM(costos.total)}</b>`]], [1, 2, 3]))
+  h += `<div class="firmas"><div>Supervisor / jefe de taller</div><div>Control de calidad</div><div>Recibe la unidad</div></div>`
+  const w = window.open('', '_blank')
+  if (!w) { alert('El navegador bloqueó la ventana. Permita ventanas emergentes para esta página.'); return }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Orden de trabajo ${esc(ot.numero)}</title><style>
+    @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:10px/1.35 Inter,"Segoe UI",Arial,sans-serif;color:#1d2433;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .cab{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #dc2626;padding-bottom:8px;margin-bottom:10px}.emp{font-weight:800;font-size:15px;color:#0f172a}.mute{color:#5d6678}
+    .tit{font-weight:800;font-size:16px;letter-spacing:.08em;color:#0f172a}.nro{border:2px solid #0f172a;border-radius:8px;padding:4px 12px;font-weight:800;font-size:15px;text-align:center}.nro small{display:block;font-size:9px;font-weight:600;color:#5d6678;text-transform:uppercase}
+    .seg{border:1.5px solid #c9d1dc;border-radius:8px;margin:0 0 9px;overflow:hidden;break-inside:avoid}.seg header{display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;padding:5px 10px}
+    .seg .num{background:#dc2626;color:#fff;font-weight:800;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+    .seg h2{font-size:11.5px;margin:0;text-transform:uppercase;letter-spacing:.05em;flex:1}.seg .ex{font-size:9.5px;color:#cbd5e1}.cu{padding:7px 10px}.cu p{margin:5px 0}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 10px}.d span{display:block;font-size:8px;text-transform:uppercase;color:#5d6678}.d b{font-size:10.5px}
+    table{border-collapse:collapse;width:100%}th,td{border:1px solid #dde2e8;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eef2f5;font-size:8.5px;text-transform:uppercase}td.n,th.n{text-align:right}tr{break-inside:avoid}
+    .vacio{color:#94a3b8;font-style:italic;text-align:center}.sub{font-weight:700;margin:8px 0 3px}.obs{border-left:3px solid #1e3a8a;background:#f8fafc;padding:4px 8px;margin:4px 0}.obs span{display:block;font-size:8.5px;color:#5d6678}
+    .firmas{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;break-inside:avoid}.firmas div{border-top:1px solid #1d2433;text-align:center;padding-top:4px;font-size:9px;color:#5d6678}
+    .pie{margin-top:10px;font-size:8.5px;color:#94a3b8;text-align:right}.np{margin:10px 0}@media print{.np{display:none}}</style></head><body>
+    <div class="np"><button onclick="print()" style="padding:6px 14px;font-size:13px">🖨 Imprimir / Guardar como PDF</button> <span class="mute">En el diálogo elija “Guardar como PDF”.</span></div>
+    ${h}<div class="pie">Generado el ${esc(new Date().toLocaleString('es-EC'))} · Sistema de taller Distrilógico</div><script>setTimeout(()=>print(),400)<\/script></body></html>`)
+  w.document.close()
 }
 

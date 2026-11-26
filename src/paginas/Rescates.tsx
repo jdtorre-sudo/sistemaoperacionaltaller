@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { supabase, ok } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
-import { fechaHora } from '../lib/formato'
+import { fechaHora, hm } from '../lib/formato'
 import { fM, fN, leerSaldos, norm, pNum, type SaldoArticulo } from '../lib/inventario'
 import { rpc } from '../lib/personal'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
@@ -130,7 +130,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
           <span className="flex-1" />{P.supervisor && abierto && <button type="button" className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={() => setModal('editar')}><i className="fa-solid fa-pen mr-1" />Editar</button>}</div>
         <h2 className="text-lg font-bold"><i className="fa-solid fa-truck-front mr-2 text-slate-400" />{r.vehiculo}{r.placa ? ` · ${r.placa}` : ''} · {r.falla_reportada}</h2>
         <p className="text-xs text-slate-300"><i className="fa-solid fa-location-dot mr-1" />{r.ubicacion} · reportado {fechaHora(r.fecha_reporte)}{r.conductor ? ` · chofer ${r.conductor}` : ''}{r.vehiculo_apoyo ? ` · apoyo: ${r.vehiculo_apoyo}` : ''}</p>
-        <p className="text-xs text-slate-300">Técnicos: <b className="text-white">{r.tecnicos}</b>{Number(r.horas) > 0 && ` · ${fN(r.horas, 1)} h reales`}{r.ot_numero && <> · <Link className="underline" to={`/ot/${r.orden_trabajo_id}`}>{r.ot_numero}</Link></>}</p>
+        <p className="text-xs text-slate-300">Técnicos: <b className="text-white">{r.tecnicos}</b>{Number(r.horas) > 0 && ` · ${hm(r.horas)} h reales`}{r.ot_numero && <> · <Link className="underline" to={`/ot/${r.orden_trabajo_id}`}>{r.ot_numero}</Link></>}</p>
         {r.resultado && <p className="text-xs"><b>Resultado:</b> {r.resultado.replace('resuelto_en_ruta', 'Resuelto en ruta').replace('requiere_taller', 'Requiere taller')}</p>}
       </div>
 

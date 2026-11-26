@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
-import { fecha, nombreEstado, nombreTaller } from '../lib/formato'
+import { fecha, nombreEstado, nombreTaller, hm } from '../lib/formato'
 import { fM, fN } from '../lib/inventario'
 import { cargarFoto, prevData, SIS, SISN, type Foto } from '../lib/motor'
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
@@ -74,7 +74,7 @@ function Tabla({ s, render }: { s: Seccion; render?: (fila: unknown[], i: number
     <div className="overflow-x-auto"><table className="w-full text-xs">
       <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr>{s.cab.map((h, i) => <th key={i} className={'p-2 ' + (s.num?.includes(i) ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
       <tbody className="divide-y divide-slate-100">
-        {s.filas.map((f, j) => <tr key={j}>{(render ? render(f, j) : f.map(c => typeof c === 'number' ? fN(c) : String(c ?? ''))).map((c, i) => <td key={i} className={'p-2 ' + (s.num?.includes(i) ? 'text-right' : '')}>{c}</td>)}</tr>)}
+        {s.filas.map((f, j) => <tr key={j}>{(render ? render(f, j) : f.map(c => typeof c === 'number' ? fN(c) : String(c ?? ''))).map((c, i) => <td key={i} className={'p-2 ' + (s.num?.includes(i) ? 'text-right' : '')}>{typeof f[i] === 'number' && /hora|\(h\)/i.test(s.cab[i]) ? hm(f[i] as number) : c}</td>)}</tr>)}
         {!s.filas.length && <tr><td colSpan={s.cab.length} className="p-3 text-center text-slate-400">Sin datos en el período.</td></tr>}
       </tbody>
     </table></div>
@@ -121,7 +121,7 @@ function TabTaller({ corte }: { corte: number }) {
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
           <Tarjeta k="OT abiertas" v={d.abiertas} s={`${d.inmovilizadas} inmovilizadas`} tono="azul" />
           <Tarjeta k="OT atrasadas" v={d.atrasadas.length} s="pasada la fecha de compromiso" tono={d.atrasadas.length ? 'mal' : 'ok'} />
-          <Tarjeta k="Vehículo parado" v={fN(d.parado_abiertas_h, 1) + ' h'} s={`promedio entregadas: ${d.parado_promedio_h == null ? '—' : fN(d.parado_promedio_h, 1) + ' h'}`} tono="alerta" />
+          <Tarjeta k="Vehículo parado" v={hm(d.parado_abiertas_h) + ' h'} s={`promedio entregadas: ${d.parado_promedio_h == null ? '—' : hm(d.parado_promedio_h) + ' h'}`} tono="alerta" />
           <Tarjeta k="Cumplimiento de fecha" v={pct(d.cumplimiento)} s={`${d.a_tiempo} de ${d.entregadas} entregadas a tiempo`} tono="ok" />
           <Tarjeta k="% de hallazgos" v={pct(d.pct_hallazgos)} s={`de ${d.trabajos} trabajos de OT del período`} />
           <Tarjeta k="Retrabajo" v={d.retrabajos.length} s={`mismo trabajo en ${d.dias_retrabajo} días · ${d.no_realizados.length} no realizados`} tono={d.retrabajos.length ? 'mal' : 'ok'} />
@@ -240,7 +240,7 @@ function TabSoldadura({ corte }: { corte: number }) {
       filas: d.fabricar_comprar.map((x: R) => [x.vehiculo, x.elemento || '', x.zona, x.veces, Number(x.gasto), x.pieza_nueva == null ? '' : Number(x.pieza_nueva), x.pct == null ? '' : Number(x.pct), x.conviene]) }] : [])] : []
   const kpis = (): Kpi[] => [['Trabajos de soldadura', d.trabajos], ['Horas estándar', Number(d.horas)], ['Gasto', c ? Number(d.gasto) : '—']]
   const barras = (l: R[]) => { const max = Math.max(0, ...l.map(x => c ? Number(x.gasto) : Number(x.horas)))
-    return l.length ? l.map(x => <BarraH key={x.k} k={x.k} v={c ? Number(x.gasto) : Number(x.horas)} max={max} texto={c ? `${dinero(x.gasto)} · ${x.trabajos} trab.` : `${fN(x.horas, 1)} h · ${x.trabajos} trab.`} />) : <p className="text-xs text-slate-400">Sin datos en el período.</p> }
+    return l.length ? l.map(x => <BarraH key={x.k} k={x.k} v={c ? Number(x.gasto) : Number(x.horas)} max={max} texto={c ? `${dinero(x.gasto)} · ${x.trabajos} trab.` : `${hm(x.horas)} h · ${x.trabajos} trab.`} />) : <p className="text-xs text-slate-400">Sin datos en el período.</p> }
   return (
     <div className="space-y-4">
       <Cabecera per={per} listo={!!d} onExcel={() => ex.excel(per.label, kpis(), secs())} onPdf={() => ex.pdf(per.label, kpis(), secs())} />
@@ -248,7 +248,7 @@ function TabSoldadura({ corte }: { corte: number }) {
         {!c && <Aviso tipo="info">Sin el permiso <b>Ver costos</b> se comparan horas estándar en lugar de dólares, y no se muestra “Fabricar o comprar”.</Aviso>}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <Tarjeta k="Trabajos de soldadura" v={d.trabajos} s="de OT abiertas en el período" tono="azul" />
-          <Tarjeta k="Horas estándar" v={fN(d.horas, 1)} s="de esos trabajos" />
+          <Tarjeta k="Horas estándar" v={hm(d.horas)} s="de esos trabajos" />
           <Tarjeta k="Gasto" v={c ? dinero(d.gasto) : '—'} s="repuestos + terceros + mano de obra" />
           <Tarjeta k="Unidades problema" v={d.problema.length} s="con más trabajos en el período" tono="alerta" />
         </div>
@@ -307,7 +307,7 @@ function TabClientes({ corte }: { corte: number }) {
         <Panel key={x.cliente_id} titulo={x.cliente} extra={<BotonesExportar excel={() => exportarExcel(`conciliacion_${x.cliente}_${per.desde}`, 'CONCILIACIÓN ' + x.cliente.toUpperCase(), per.label, kpis(x), s)} pdf={() => exportarPDF('Conciliación · ' + x.cliente, per.label, kpis(x), s, perfil?.nombre_completo)} />}>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
             <Tarjeta k="OT" v={x.ots.length} s={`${new Set(x.ots.map((o: R) => o.vehiculo)).size} unidades`} tono="azul" />
-            <Tarjeta k="Horas estándar" v={fN(t.h, 2)} />
+            <Tarjeta k="Horas estándar" v={hm(t.h)} />
             <Tarjeta k="Insumos" v={c ? dinero(t.ins) : x.insumos.length + ' líneas'} />
             <Tarjeta k="Mano de obra + terceros" v={c ? dinero(t.mo + t.ter) : x.terceros.length + ' terceros'} />
             <Tarjeta k="Total" v={c ? dinero(t.ins + t.mo + t.ter) : '—'} tono="ok" />

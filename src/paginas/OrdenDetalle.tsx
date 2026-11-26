@@ -41,7 +41,7 @@ export default function OrdenDetalle() {
   const { id = '' } = useParams()
   const { tiene, perfil } = useSesion()
   const toast = useToast()
-  const opera = tiene('operar_ot')
+  const opera = tiene('operar_ot') && perfil?.rol !== 'lider_taller'  // el líder trabaja desde el ambiente de su taller
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
@@ -251,7 +251,8 @@ export default function OrdenDetalle() {
           {!d.observaciones.length && <p className="text-slate-400 italic text-xs">Sin observaciones de técnicos.</p>}
         </div>
         {asignado && !cerrada && <NuevaObservacion codigo={miTecnico!.codigo} onEnviar={t => accion(() => supabase.from('comentarios_ot').insert({ orden_trabajo_id: ot.id, texto: t }), 'Observación guardada', 'Quedó registrada con su código.')} />}
-        {!asignado && miTecnico && !cerrada && <p className="text-[11px] text-slate-400">Usted no está asignado a trabajos de esta OT, por eso no puede escribir aquí.</p>}
+        {!asignado && miTecnico && !cerrada && <Aviso tipo="info">Usted no está asignado a ningún trabajo de esta OT, por eso no puede escribir aquí. Pida al supervisor que lo asigne al trabajo.</Aviso>}
+        {!miTecnico && perfil?.rol === 'tecnico' && !cerrada && <Aviso tipo="alerta">Su usuario no está vinculado a su ficha de técnico, por eso no puede escribir observaciones. El maestro lo vincula en <b>Maestros → Técnicos</b>, campo <b>Usuario vinculado</b>.</Aviso>}
       </Segmento>
 
       {/* FASE 4: CONTROL DE CALIDAD, ACTA Y CIERRE */}

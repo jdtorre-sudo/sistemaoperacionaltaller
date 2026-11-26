@@ -1,6 +1,7 @@
 // Piezas de la OT compartidas entre los ambientes (cápsulas) y la vista de la OT:
 // formulario de datos del trabajo, tabla resumen de trabajos y novedades (imprevistos / no realizados).
 // Estilo y textos tomados de referencias/gestion_produccion_soldadura.html.
+import { useSesion } from '../../lib/sesion'
 import { useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import type { Tecnico, Taller } from '../../lib/tipos'
@@ -235,6 +236,8 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
 export function Novedades({ trabajos, imprevistos, ctx, puedeOperar, onCambio }: {
   trabajos: Trabajo[]; imprevistos: Imprevisto[]; ctx: ContextoOT; puedeOperar: boolean; onCambio: () => void
 }) {
+  const { perfil } = useSesion()
+  const aprueba = puedeOperar && perfil?.rol !== 'lider_taller'
   const toast = useToast()
   const imps = imprevistos.filter(i => !i.anulado)
   const nrs = trabajos.filter(t => !t.anulado && t.estado === 'no_realizado')
@@ -260,7 +263,7 @@ export function Novedades({ trabajos, imprevistos, ctx, puedeOperar, onCambio }:
                   <p className="text-slate-600 text-[11px]">Téc: {tec?.codigo} {tec?.nombres} | Motivo: {i.motivo}{i.detalle ? ` — ${i.detalle}` : ''} ({i.minutos} min)</p></div>
                 <div className="flex items-center gap-1 shrink-0">
                   <span className={'px-2 py-0.5 rounded text-[10px] font-bold ' + (i.estado === 'aprobado' ? 'bg-emerald-100 text-emerald-700' : i.estado === 'rechazado' ? 'bg-red-100 text-industrial-red' : 'bg-amber-200 text-amber-900')}>{i.estado === 'aprobado' ? 'Aprobado' : i.estado === 'rechazado' ? 'Rechazado' : 'Pendiente'}</span>
-                  {puedeOperar && i.estado === 'pendiente' && <>
+                  {aprueba && i.estado === 'pendiente' && <>
                     <button onClick={() => resolver(i, 'aprobado')} className="bg-emerald-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold" aria-label="Aprobar imprevisto">✓</button>
                     <button onClick={() => resolver(i, 'rechazado')} className="bg-red-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold" aria-label="Rechazar imprevisto">✕</button></>}
                 </div>

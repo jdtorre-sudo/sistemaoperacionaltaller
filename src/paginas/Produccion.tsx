@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos } from '../lib/catalogos'
-import { fecha, nombreTaller } from '../lib/formato'
+import { fecha, nombreTaller, hm } from '../lib/formato'
 import { fN } from '../lib/inventario'
 import { calcularPeriodo, exportarExcel, exportarPDF, fCorta, leer, type Periodo } from '../lib/tableros'
 import { Aviso, Cargando, Pildora, TituloSeccion } from '../components/ui'
@@ -67,10 +67,10 @@ export function ProduccionTecnico({ tecnicoId, corte }: { tecnicoId?: string; co
       </div>
       {!d ? <Cargando /> : <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <Tarjeta k="Producción acumulada" v={fN(d.horas, 2) + ' h'} s="horas estándar de trabajos terminados" tono="azul" />
+          <Tarjeta k="Producción acumulada" v={hm(d.horas) + ' h'} s="horas estándar de trabajos terminados" tono="azul" />
           <Tarjeta k="Trabajos realizados" v={fN(d.trabajos, 0)} s="intervenciones terminadas en el período" />
-          <Tarjeta k="Imprevistos aprobados" v={fN(d.imprevistos, 2) + ' h'} s="afectación reconocida por jefatura" tono="alerta" />
-          <Tarjeta k="Utilización" v={d.utilizacion == null ? '—' : fN(d.utilizacion, 1) + '%'} s={`(estándar + imprevistos) ÷ ${fN(d.presentes, 1)} h presentes`} tono="ok" />
+          <Tarjeta k="Imprevistos aprobados" v={hm(d.imprevistos) + ' h'} s="afectación reconocida por jefatura" tono="alerta" />
+          <Tarjeta k="Utilización" v={d.utilizacion == null ? '—' : fN(d.utilizacion, 1) + '%'} s={`(estándar + imprevistos) ÷ ${hm(d.presentes)} h presentes`} tono="ok" />
         </div>
         <div className="tarjeta p-4 space-y-2">
           <h3 className="font-extrabold text-industrial-navy text-sm">Evolución diaria de horas estándar acreditadas</h3>
@@ -84,8 +84,8 @@ export function ProduccionTecnico({ tecnicoId, corte }: { tecnicoId?: string; co
           <div key={p.desde} className="tarjeta p-3 flex flex-wrap items-center gap-3 text-xs">
             <b className="text-industrial-navy w-56">{p.label.replace('Período ', '')}</b>
             {i === 0 && <Pildora tipo="info">EN CURSO</Pildora>}
-            <span>Producción: <b>{fN(h.horas, 2)} h</b></span><span>Trabajos: <b>{fN(h.trabajos, 0)}</b></span>
-            <span>Imprevistos: <b>{fN(h.imprevistos, 2)} h</b></span><span>Utilización: <b>{h.utilizacion == null ? '—' : fN(h.utilizacion, 1) + '%'}</b></span>
+            <span>Producción: <b>{hm(h.horas)} h</b></span><span>Trabajos: <b>{fN(h.trabajos, 0)}</b></span>
+            <span>Imprevistos: <b>{hm(h.imprevistos)} h</b></span><span>Utilización: <b>{h.utilizacion == null ? '—' : fN(h.utilizacion, 1) + '%'}</b></span>
           </div>
         ))}
       </div>
@@ -133,11 +133,11 @@ export function HistorialTecnico({ tecnicoId, corte }: { tecnicoId?: string; cor
                 <td className="p-2">{f.sistema}{f.elemento ? <span className="text-slate-400"> · {f.elemento}</span> : null}</td>
                 <td className="p-2">{f.intervencion}{Number(f.cantidad) !== 1 && <span className="text-slate-500"> × {fN(f.cantidad)}</span>} {f.estado !== 'terminado' && <Pildora tipo="alerta">{f.estado === 'en_proceso' ? 'En proceso' : 'Pendiente'}</Pildora>}</td>
                 <td className="p-2">{f.tecnicos}</td>
-                <td className="p-2 text-right font-bold">{fN(f.mis_horas, 2)} h{Number(f.horas_trabajo) !== Number(f.mis_horas) && <span className="block text-[10px] text-slate-400 font-normal">de {fN(f.horas_trabajo, 2)} h</span>}</td></tr>
+                <td className="p-2 text-right font-bold">{hm(f.mis_horas)} h{Number(f.horas_trabajo) !== Number(f.mis_horas) && <span className="block text-[10px] text-slate-400 font-normal">de {hm(f.horas_trabajo)} h</span>}</td></tr>
             ))}
             {!filas.length && <tr><td colSpan={7} className="p-4 text-center text-slate-400">Sin trabajos en el período.</td></tr>}
           </tbody>
-          {filas.length > 0 && <tfoot><tr className="bg-slate-50 font-bold"><td colSpan={6} className="p-2 text-right">Total terminados</td><td className="p-2 text-right">{fN(tot, 2)} h</td></tr></tfoot>}
+          {filas.length > 0 && <tfoot><tr className="bg-slate-50 font-bold"><td colSpan={6} className="p-2 text-right">Total terminados</td><td className="p-2 text-right">{hm(tot)} h</td></tr></tfoot>}
         </table></div>
       )}
     </div>

@@ -19,7 +19,7 @@ export default function Usuarios() {
   const { perfil } = useSesion()
   const toast = useToast()
   const [lista, setLista] = useState<Usuario[] | null>(null)
-  const [nuevo, setNuevo] = useState<{ usuario: string; nombre_completo: string; rol: string; clave: string; telefono: string; proveedor_id?: string } | null>(null)
+  const [nuevo, setNuevo] = useState<{ usuario: string; nombre_completo: string; rol: string; clave: string; telefono: string; proveedor_id?: string; taller?: string } | null>(null)
   const [provs, setProvs] = useState<{ id: string; nombre: string }[]>([])
   const [clave, setClave] = useState<{ u: Usuario; clave: string } | null>(null)
   const [error, setError] = useState('')
@@ -66,9 +66,12 @@ export default function Usuarios() {
                   <td className="py-3 px-4 font-mono text-[11px]">{u.correo.replace('@' + DOMINIO_INTERNO, '')}</td>
                   <td className="py-3 px-4">
                     <select aria-label={`Rol de ${u.nombre_completo}`} className="bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-bold" value={u.rol}
-                      onChange={e => actualizar(u, { rol: e.target.value as Usuario['rol'] }, `${u.nombre_completo} ahora es ${ROLES.find(r => r.k === e.target.value)?.n}.`)}>
+                      onChange={e => actualizar(u, { rol: e.target.value as Usuario['rol'], ...(e.target.value === 'lider_taller' ? { taller: u.taller || 'soldadura' } : {}) }, `${u.nombre_completo} ahora es ${ROLES.find(r => r.k === e.target.value)?.n}.`)}>
                       {ROLES.map(r => <option key={r.k} value={r.k}>{r.n}</option>)}
                     </select>
+                    {u.rol === 'lider_taller' && <select aria-label={`Taller de ${u.nombre_completo}`} className="mt-1 block bg-white border border-slate-300 rounded-xl px-2 py-1 text-[11px]" value={u.taller || 'soldadura'}
+                      onChange={e => actualizar(u, { taller: e.target.value as Usuario['taller'] }, `${u.nombre_completo} es líder de ${e.target.value === 'mecanica' ? 'mecánica' : 'soldadura'}.`)}>
+                      <option value="soldadura">Taller de soldadura</option><option value="mecanica">Taller de mecánica</option></select>}
                     {u.rol === 'proveedor' && <select aria-label={`Proveedor de ${u.nombre_completo}`} className="mt-1 block bg-white border border-slate-300 rounded-xl px-2 py-1 text-[11px]" value={u.proveedor_id || ''}
                       onChange={e => actualizar(u, { proveedor_id: e.target.value || null }, `${u.nombre_completo} representa a ${provs.find(p => p.id === e.target.value)?.nombre || '—'}.`)}>
                       <option value="">— Proveedor —</option>{provs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
@@ -107,6 +110,8 @@ export default function Usuarios() {
             <Campo etiqueta="Usuario (ej. cmora) o correo"><input required className="campo-texto" autoCapitalize="none" value={nuevo.usuario} onChange={e => setNuevo({ ...nuevo, usuario: e.target.value })} /></Campo>
             <Campo etiqueta="Nombre completo"><input required className="campo-texto" value={nuevo.nombre_completo} onChange={e => setNuevo({ ...nuevo, nombre_completo: e.target.value })} /></Campo>
             <Campo etiqueta="Rol"><select className="campo-texto" value={nuevo.rol} onChange={e => setNuevo({ ...nuevo, rol: e.target.value })}>{ROLES.map(r => <option key={r.k} value={r.k}>{r.n}</option>)}</select></Campo>
+            {nuevo.rol === 'lider_taller' && <Campo etiqueta="Taller que supervisa"><select className="campo-texto" value={nuevo.taller || 'soldadura'} onChange={e => setNuevo({ ...nuevo, taller: e.target.value })}>
+              <option value="soldadura">Taller de soldadura</option><option value="mecanica">Taller de mecánica</option></select></Campo>}
             {nuevo.rol === 'proveedor' && <Campo etiqueta="Proveedor al que representa"><select required className="campo-texto" value={nuevo.proveedor_id || ''} onChange={e => setNuevo({ ...nuevo, proveedor_id: e.target.value })}>
               <option value="">— Elija —</option>{provs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>}
             <Campo etiqueta="Celular"><input className="campo-texto" value={nuevo.telefono} onChange={e => setNuevo({ ...nuevo, telefono: e.target.value })} /></Campo>

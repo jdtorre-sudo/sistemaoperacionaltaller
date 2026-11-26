@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Tableros y reportes: períodos, lectura de indicadores y exportación genérica a Excel y PDF.
 import * as XLSX from 'xlsx'
-import { hoyISO } from './formato'
+import { hm, hoyISO } from './formato'
 import { inicioSemana, periodoProduccion, rpc, sumar } from './personal'
 import { hoja, printDoc } from './reportesKardex'
 
@@ -48,8 +48,8 @@ const celda = (v: unknown) => typeof v === 'number' ? v.toLocaleString('es-EC', 
 
 /** PDF por la ventana de impresión (mismo formato que los reportes del kardex). */
 export function exportarPDF(titulo: string, periodo: string, kpis: Kpi[], secciones: Seccion[], usuario = '') {
-  const kp = kpis.length ? `<div class="kp">${kpis.map(([k, v]) => `<div><span class="mute">${esc(k)}</span><b>${celda(v)}</b></div>`).join('')}</div>` : ''
+  const kp = kpis.length ? `<div class="kp">${kpis.map(([k, v]) => `<div><span class="mute">${esc(k)}</span><b>${typeof v === 'number' && /hora/i.test(k) ? hm(v) : celda(v)}</b></div>`).join('')}</div>` : ''
   const tablas = secciones.map(s => `<h2>${esc(s.titulo)}</h2><table><thead><tr>${s.cab.map((h, i) => `<th class="${s.num?.includes(i) ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${
-    s.filas.map(f => `<tr>${f.map((c, i) => `<td class="${s.num?.includes(i) ? 'n' : ''}">${celda(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${s.cab.length}" class="mute">Sin datos</td></tr>`}</tbody></table>`).join('')
+    s.filas.map(f => `<tr>${f.map((c, i) => `<td class="${s.num?.includes(i) ? 'n' : ''}">${typeof c === 'number' && /hora|\(h\)/i.test(s.cab[i]) ? hm(c) : celda(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${s.cab.length}" class="mute">Sin datos</td></tr>`}</tbody></table>`).join('')
   printDoc(titulo, `<p class="mute"><b>${esc(periodo)}</b></p>${kp}${tablas}`, usuario, 'Tableros y reportes del taller')
 }

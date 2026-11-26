@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Gestión de personal (sección 8): asistencia rápida, calendario, solicitudes, novedades, saldos y utilización.
+import HorasExtras from './HorasExtras'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
-import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
+import { fecha, fechaHora, hoyISO, nombreTaller, hm } from '../lib/formato'
 import { fN, pNum } from '../lib/inventario'
 import { ESTADOS_ASIST, ESTADOS_AUSENCIA, TIPOS_AUSENCIA, diaSemana, inicioSemana, leerAusencias, leerSaldos, nombreAusencia, periodoProduccion, rpc, sumar, type Ausencia, type Saldo } from '../lib/personal'
 import { horasTurno } from './Turnos'
@@ -17,7 +18,8 @@ type R = any
 const PESTANAS = [
   { k: 'asistencia', n: 'Asistencia del día', icono: 'fa-user-check' }, { k: 'calendario', n: 'Calendario', icono: 'fa-calendar-days' },
   { k: 'solicitudes', n: 'Vacaciones y permisos', icono: 'fa-plane-departure' }, { k: 'novedades', n: 'Novedades', icono: 'fa-bullhorn' },
-  { k: 'saldos', n: 'Saldos', icono: 'fa-scale-balanced' }, { k: 'utilizacion', n: 'Horas y utilización', icono: 'fa-chart-line' }
+  { k: 'saldos', n: 'Saldos', icono: 'fa-scale-balanced' }, { k: 'utilizacion', n: 'Horas y utilización', icono: 'fa-chart-line' },
+  { k: 'horas_extras', n: 'Horas extras', icono: 'fa-business-time' }
 ]
 
 export default function Personal() {
@@ -47,6 +49,7 @@ export default function Personal() {
         {actual.k === 'novedades' && <Novedades cat={cat} />}
         {actual.k === 'saldos' && <Saldos />}
         {actual.k === 'utilizacion' && <Utilizacion cat={cat} />}
+        {actual.k === 'horas_extras' && <HorasExtras cat={cat} />}
       </div>}
     </section>
   )
@@ -137,7 +140,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_entrada} onChange={e => poner(t.id, 'hora_entrada', e.target.value)} /></td>
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_salida} onChange={e => poner(t.id, 'hora_salida', e.target.value)} /></td>
                   <td className="p-2"><input className="border border-slate-200 rounded-md px-1 py-1 w-16 text-right" inputMode="decimal" value={r.horas_descuento} onChange={e => poner(t.id, 'horas_descuento', e.target.value)} /></td>
-                  <td className="p-2 text-right font-bold">{fN(horas(r))}</td>
+                  <td className="p-2 text-right font-bold">{hm(horas(r))}</td>
                   <td className="p-2"><input className="border border-slate-200 rounded-md px-1.5 py-1 w-44" value={r.comentario} onChange={e => poner(t.id, 'comentario', e.target.value)} /></td>
                 </tr>) })}
             </tbody>
@@ -275,7 +278,7 @@ function Novedades({ cat }: { cat: Catalogos }) {
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Fecha</th><th className="p-2 text-left">Técnico</th><th className="p-2 text-left">Tipo</th><th className="p-2 text-right">Horas</th><th className="p-2 text-left">Comentario</th><th /></tr></thead>
           <tbody className="divide-y divide-slate-100">{lista.map(n => (
             <tr key={n.clase + n.id}><td className="p-2">{fecha(n.fecha)}</td><td className="p-2">{n.tecnicos?.codigo} {n.tecnicos?.nombres}</td>
-              <td className="p-2">{n.clase === 'imprevisto' ? <Pildora tipo="info">{n.tipo}</Pildora> : n.tipo}</td><td className="p-2 text-right">{fN(n.horas)}</td><td className="p-2">{n.comentario}</td>
+              <td className="p-2">{n.clase === 'imprevisto' ? <Pildora tipo="info">{n.tipo}</Pildora> : n.tipo}</td><td className="p-2 text-right">{hm(n.horas)}</td><td className="p-2">{n.comentario}</td>
               <td className="p-2 text-right">{n.clase === 'novedad' && <BotonAnular onAnular={async m => { ok(await supabase.from('novedades_personal').update({ anulado: true, anulado_motivo: m }).eq('id', n.id)); await cargar() }} />}</td></tr>
           ))}{!lista.length && <tr><td colSpan={6} className="p-4 text-center text-slate-400">Sin novedades en el período.</td></tr>}</tbody>
         </table></div>
@@ -323,10 +326,10 @@ function Utilizacion({ cat }: { cat: Catalogos }) {
         <span className="text-xs text-slate-500">{fecha(desde)} al {fecha(hasta)}</span>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <Tarjeta k="Utilización del taller" v={T.u == null ? '—' : fN(T.u, 1) + '%'} s={`${fN(T.he, 1)} h estándar ÷ ${fN(T.hp, 1)} h presentes`} tono="azul" />
-        <Tarjeta k="Mecánica" v={M.u == null ? '—' : fN(M.u, 1) + '%'} s={`${fN(M.he, 1)} ÷ ${fN(M.hp, 1)} h`} />
-        <Tarjeta k="Soldadura" v={S.u == null ? '—' : fN(S.u, 1) + '%'} s={`${fN(S.he, 1)} ÷ ${fN(S.hp, 1)} h`} />
-        <Tarjeta k="Horas presentes" v={fN(T.hp, 1)} s="según la asistencia" />
+        <Tarjeta k="Utilización del taller" v={T.u == null ? '—' : fN(T.u, 1) + '%'} s={`${hm(T.he)} h estándar ÷ ${hm(T.hp)} h presentes`} tono="azul" />
+        <Tarjeta k="Mecánica" v={M.u == null ? '—' : fN(M.u, 1) + '%'} s={`${fN(M.he, 1)} ÷ ${hm(M.hp)} h`} />
+        <Tarjeta k="Soldadura" v={S.u == null ? '—' : fN(S.u, 1) + '%'} s={`${fN(S.he, 1)} ÷ ${hm(S.hp)} h`} />
+        <Tarjeta k="Horas presentes" v={hm(T.hp)} s="según la asistencia" />
       </div>
       {!filas ? <Cargando /> : (
         <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
@@ -334,7 +337,7 @@ function Utilizacion({ cat }: { cat: Catalogos }) {
           <tbody className="divide-y divide-slate-100">{filas.map(f => (
             <tr key={f.tecnico_id}><td className="p-2"><Pildora tipo="marino">{f.codigo}</Pildora> {f.nombres}</td><td className="p-2">{nombreTaller(f.especialidad)}</td>
               <td className="p-2 text-right">{f.dias_presente}</td><td className={'p-2 text-right ' + (f.faltas ? 'text-industrial-red font-bold' : '')}>{f.faltas}</td><td className="p-2 text-right">{f.atrasos}</td>
-              <td className="p-2 text-right">{fN(f.horas_presentes, 1)}</td><td className="p-2 text-right">{fN(f.horas_estandar, 2)}</td><td className="p-2 text-right">{fN(Number(f.imprevistos_min) / 60, 1)} h</td>
+              <td className="p-2 text-right">{hm(f.horas_presentes)}</td><td className="p-2 text-right">{hm(f.horas_estandar)}</td><td className="p-2 text-right">{hm(Number(f.imprevistos_min) / 60)} h</td>
               <td className="p-2 text-right font-black">{f.utilizacion == null ? '—' : fN(f.utilizacion, 1) + '%'}</td></tr>
           ))}</tbody>
         </table></div>

@@ -70,8 +70,10 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Compuertas').locator('select[aria-label="Causa"]').selectOption('Golpe')
   await foto(pc, 'capsula_datos')
   await capsula(pc, 'Compuertas').locator('button:has-text("AGREGAR TRABAJO")').click()
-  await pc.waitForSelector('td:has-text("Resoldar")'); ok(await pc.locator('td:has-text("1,40 h")').count() > 0, 'trabajo agregado: 0,5 h × 2 × grave 1,4 = 1,40 h')
-  ok(await pc.locator('text=0,70 h').count() >= 2, 'reparto en partes iguales: 0,70 h a cada técnico')
+  await pc.waitForSelector('text=Trabajo agregado'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
+  await pc.waitForSelector('td:has-text("Resoldar")'); ok(await pc.locator('td:has-text("1:24 h")').count() > 0, 'trabajo agregado: 0,5 h × 2 × grave 1,4 = 1:24 h')
+  ok(await pc.locator('text=0:42 h').count() >= 2, 'reparto en partes iguales: 0:42 h a cada técnico')
+  await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Tanque (sin complejidad), hallazgo nuevo, reparto 70/30 con el técnico M01 (usuario "tecnico")
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("Inspeccionar")').click()
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("Válvulas")').click()
@@ -84,14 +86,16 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("Hallazgo")').click()
   await capsula(pc, 'Tanque de lixiviados').locator('input[placeholder^="¿Qué se encontró"]').fill('Válvula del tanque con fuga')
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("AGREGAR TRABAJO")').click()
-  await pc.waitForSelector('td:has-text("Reparación de válvula")'); ok(await pc.locator('text=0,84 h').count() > 0, 'reparto 70/30: 0,84 h para S01')
+  await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
+  await pc.waitForSelector('td:has-text("Reparación de válvula")'); ok(await pc.locator('text=0:50 h').count() > 0, 'reparto 70/30: 0:50 h para S01')
+  await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Inspeccionado OK en Cabina
   await pc.click('[aria-label="Inspeccionado OK Cabina"]'); await pc.waitForSelector('[data-capsula="Cabina"] >> text=Inspeccionado OK')
   ok(true, 'Cabina marcada Inspeccionado OK')
   // Novedad: imprevisto y su aprobación
   await pc.click('button:has-text("NOVEDADES")'); await pc.click('text=IMPREVISTO DURANTE EL TRABAJO')
   await pc.fill('input[placeholder^="Ej. Falta de pernos"]', 'Faltan pernos'); await pc.click('button:has-text("Guardar imprevisto")')
-  await pc.waitForSelector('text=Faltan pernos'); await pc.click('[aria-label="Aprobar imprevisto"]'); await pc.waitForSelector('span:has-text("Aprobado")')
+  await pc.click('[role=tab]:has-text("Novedades e indicadores")'); await pc.waitForSelector('text=Faltan pernos'); await pc.click('[aria-label="Aprobar imprevisto"]'); await pc.waitForSelector('span:has-text("Aprobado")')
   ok(true, 'imprevisto registrado y aprobado por el supervisor')
   await foto(pc, 'ambiente_con_trabajos')
 
@@ -105,7 +109,9 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Refrigeración').locator('button').filter({ hasText: /^MONTAJE DE BOMBA DE AGUA/ }).click()
   await capsula(pc, 'Refrigeración').locator('button:has-text("M02")').click()
   await capsula(pc, 'Refrigeración').locator('button:has-text("AGREGAR TRABAJO")').click()
-  await pc.waitForSelector('td:text-is("MONTAJE DE BOMBA DE AGUA")'); ok(await pc.locator('td:has-text("2,00 h")').count() > 0, 'tempario: montaje de bomba de agua (cápsula Refrigeración) 2 h registrado')
+  await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
+  await pc.waitForSelector('td:text-is("MONTAJE DE BOMBA DE AGUA")'); ok(await pc.locator('td:has-text("2:00 h")').count() > 0, 'tempario: montaje de bomba de agua (cápsula Refrigeración) 2 h registrado')
+  await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Eléctricos: checklist en minutos
   await capsula(pc, 'Sistema eléctrico').locator('button:has-text("Inspeccionar")').click()
   ok(await capsula(pc, 'Sistema eléctrico').locator('text=5 min').count() >= 2, 'eléctricos: tiempos cortos en minutos (5 min)')

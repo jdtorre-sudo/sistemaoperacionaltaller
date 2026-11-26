@@ -15,7 +15,8 @@ const FASES = [
   { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
   { n: 8, t: 'Actas de unidades y llantas', d: 'Controlista: entrega y recepción con accesorios, llantas y daños; descuentos a choferes; llantas en la OT.' },
   { n: 9, t: 'Rescates, proveedores y ajustes', d: 'Rescates en ruta, portal de proveedores y pendiente por facturar, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo.' },
-  { n: 10, t: 'Caja chica', d: 'Dentro de Compras: fondo de $300, tope de $40 por gasto, vales con rendición, repuestos e insumos que entran al kardex y reposición aprobada por el maestro.' }
+  { n: 10, t: 'Caja chica', d: 'Dentro de Compras: fondo de $300, tope de $40 por gasto, vales con rendición, repuestos e insumos que entran al kardex y reposición aprobada por el maestro.' },
+  { n: 11, t: 'Líder de taller, bodega de soldadura y nómina', d: 'Pestañas en Mecánica y Soldadura, horas en formato 1:20, rol Líder de taller, bodega de soldadura, horas extras, nómina con pisos y costo de la hora hombre, e impresión de la OT por segmentos.' }
 ]
 
 const contar = async (tabla: string, filtro?: (q: any) => any) => {

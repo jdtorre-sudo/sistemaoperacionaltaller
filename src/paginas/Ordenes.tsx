@@ -8,7 +8,7 @@ import { Aviso, Cargando, Kpi, Pildora, Segmentado, TituloSeccion } from '../com
 
 /** Lista de órdenes de trabajo: tarjetas de OT abiertas y búsqueda (técnicos, bodega y supervisores). */
 export default function Ordenes() {
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
   const nav = useNavigate()
   const [vista, setVista] = useState('abiertas')
   const [ots, setOts] = useState<FilaOT[] | null>(null)
@@ -29,7 +29,7 @@ export default function Ordenes() {
   return (
     <section className="space-y-6">
       <TituloSeccion icono="fa-clipboard-list" titulo="Órdenes de trabajo" subtitulo="Busque por número de OT, código o placa. Toque una tarjeta para ver la OT completa por segmentos.">
-        {tiene('operar_ot') && <Link to="/ot/nueva" className="btn-rojo"><i className="fa-solid fa-plus" />Nueva OT</Link>}
+        {tiene('operar_ot') && perfil?.rol !== 'lider_taller' && <Link to="/ot/nueva" className="btn-rojo"><i className="fa-solid fa-plus" />Nueva OT</Link>}
       </TituloSeccion>
       {vista === 'abiertas' && ots && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

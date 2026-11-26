@@ -19,7 +19,7 @@ interface Sesion {
 
 /** Permisos que trae cada rol (igual que la función tiene_permiso de la base). */
 const POR_ROL: Record<Rol, Permiso[]> = {
-  maestro: [], supervisor: ['operar_ot', 'gestion_personal', 'actas'], bodega: ['bodega'], tecnico: [], compras: ['compras'], controlista: ['actas'], proveedor: []
+  maestro: [], supervisor: ['operar_ot', 'gestion_personal', 'actas'], bodega: ['bodega'], tecnico: [], compras: ['compras'], controlista: ['actas'], proveedor: [], lider_taller: ['operar_ot']
 }
 export function tienePermiso(u: Usuario | null, p: Permiso): boolean {
   if (!u || !u.activo) return false

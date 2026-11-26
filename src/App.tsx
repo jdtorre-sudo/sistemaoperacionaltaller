@@ -28,6 +28,8 @@ import CompraDetalle from './paginas/CompraDetalle'
 import ActasModulo from './paginas/ActasModulo'
 import ActaNueva from './paginas/ActaNueva'
 import ActaFicha from './paginas/ActaFicha'
+import BodegaSoldadura from './paginas/BodegaSoldadura'
+import Nomina from './paginas/Nomina'
 import Rescates from './paginas/Rescates'
 import PortalProveedor from './paginas/PortalProveedor'
 
@@ -51,7 +53,7 @@ export default function App() {
     </div>
   )
 
-  const items = MENU.filter(m => m.ver(perfil.rol, tiene))
+  const items = MENU.filter(m => m.ver(perfil.rol, tiene, perfil.taller))
   const actual = items.find(m => m.ruta !== '/' && loc.pathname.startsWith(m.ruta)) || items.find(m => m.ruta === loc.pathname)
   const inicio = perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : perfil.rol === 'proveedor' ? '/proveedor' : '/'
 
@@ -143,6 +145,9 @@ export default function App() {
             <Route path="/actas/ver/:tipo/:id" element={<ActaFicha />} />
             <Route path="/actas/:pestana" element={<ActasModulo />} />
             <Route path="/rescates" element={<Rescates />} />
+            <Route path="/bodega-soldadura" element={<BodegaSoldadura />} />
+            <Route path="/nomina" element={<Nomina />} />
+            <Route path="/nomina/:pestana" element={<Nomina />} />
             <Route path="/rescates/:id" element={<Rescates />} />
             <Route path="/proveedor" element={<PortalProveedor />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />

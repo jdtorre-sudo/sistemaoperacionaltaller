@@ -46,7 +46,7 @@ const sumar = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDa
   await pc.locator('tr[data-tec="M02"] button[title="Falta"]').click()
   await pc.locator('tr[data-tec="S01"] button[title="Atraso"]').click()
   await pc.locator('tr[data-tec="S01"] td:nth-child(6) input').fill('1.5')
-  ok((await pc.locator('tr[data-tec="S01"] td:nth-child(7)').innerText()).trim().replace(',', '.') === '7.5', 'atraso con 1,5 h de descuento → 7,5 h')
+  ok((await pc.locator('tr[data-tec="S01"] td:nth-child(7)').innerText()).trim() === '7:30', 'atraso con 1,5 h de descuento → 7,5 h')
   await pc.click('button:has-text("Guardar asistencia")'); await pc.waitForSelector('text=Asistencia guardada')
   await pc.waitForSelector('text=Guardada'); ok(true, 'asistencia guardada para todos los técnicos'); await foto(pc, 'asistencia')
 
@@ -94,7 +94,7 @@ const sumar = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDa
   await pc.click('button:has-text("Horas y utilización")'); await pc.waitForSelector('text=Utilización del taller')
   await pc.click('button:has-text("Diario")'); await pc.waitForTimeout(800)
   const fS01 = pc.locator('tr').filter({ hasText: 'Diego Vera' })
-  ok((await fS01.locator('td').nth(5).innerText()).trim().replace(',', '.') === '7.5', 'utilización diaria: S01 con 7,5 h presentes')
+  ok((await fS01.locator('td').nth(5).innerText()).trim() === '7:30', 'utilización diaria: S01 con 7,5 h presentes')
   ok((await pc.locator('tr').filter({ hasText: 'Pedro Zambrano' }).locator('td').nth(3).innerText()).trim() === '1', 'M02 con 1 falta'); await foto(pc, 'utilizacion')
 
   // Celular

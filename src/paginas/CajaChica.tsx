@@ -151,7 +151,7 @@ function ModalGasto({ caja, saldo, vale, cat, onCerrar, onGuardado }: { caja: R;
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => {
     supabase.from('listas_valores').select('valor').eq('lista', 'categoria_caja_chica').eq('activo', true).order('orden').then(r => setCats((r.data || []).map((x: R) => x.valor)))
-    supabase.from('ordenes_trabajo').select('id, numero, vehiculo_id').eq('anulado', false).neq('estado', 'cerrada').order('creado_en', { ascending: false }).limit(300).then(r => setOts((r.data || []) as R[]))
+    supabase.from('ordenes_trabajo').select('id, numero, vehiculo_id').eq('anulado', false).neq('estado', 'entregado').order('creado_en', { ascending: false }).limit(300).then(r => setOts((r.data || []) as R[]))
     supabase.from('v_rescates').select('id, numero, vehiculo, estado').eq('anulado', false).neq('estado', 'cerrado').limit(100).then(r => setRescs((r.data || []) as R[]))
   }, [])
   useEffect(() => { if (bodega && !arts) leerSaldos().then(setArts).catch(() => setArts([])) }, [bodega, arts])
