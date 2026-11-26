@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.png', 'icono.svg'],
+      includeAssets: ['logo.png', 'logo-blanco.png', 'logo-blanco-marca.png', 'favicon.png'],
       manifest: {
         name: 'Taller Distrilógico',
         short_name: 'Taller',
@@ -17,7 +17,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'any',
         background_color: '#ffffff',
-        theme_color: '#0f172a',
+        theme_color: '#224f69',
         icons: [
           { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },

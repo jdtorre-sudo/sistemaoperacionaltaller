@@ -162,3 +162,11 @@ export function ProveedorToast({ children }: { children: ReactNode }) {
     </CtxToast.Provider>
   )
 }
+
+/** Marca de día (sol) o noche (luna) de un turno. */
+export function MarcaJornada({ j, texto = true }: { j: 'dia' | 'noche' | null; texto?: boolean }) {
+  if (!j) return null
+  return j === 'noche'
+    ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-900 text-indigo-100" title="Nocturno y domingos"><i className="fa-solid fa-moon" />{texto && 'NOCHE'}</span>
+    : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" title="Diurno y sábados"><i className="fa-solid fa-sun" />{texto && 'DÍA'}</span>
+}

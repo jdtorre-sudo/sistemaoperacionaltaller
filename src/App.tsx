@@ -60,7 +60,7 @@ export default function App() {
   return (
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
       {/* ENCABEZADO INDUSTRIAL (franja roja) */}
-      <header className="bg-industrial-navy text-white shadow-lg border-b-4 border-industrial-red sticky top-0 z-40">
+      <header className="bg-marca-azul text-white shadow-lg border-b-4 border-industrial-red sticky top-0 z-40">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-6 py-3 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button className="md:hidden bg-slate-800/90 border border-slate-700 rounded-xl w-10 h-10 flex items-center justify-center" aria-label="Menú" onClick={() => setMenuAbierto(!menuAbierto)}>
@@ -71,8 +71,8 @@ export default function App() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold">DISTRILÓGICO S.A.</span>
-                <span className="hidden sm:inline bg-industrial-red/20 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-industrial-red/30 uppercase">{nombreRol(perfil.rol)}</span>
+                <img src="/logo-blanco-marca.png" alt="Distrilógico" className="h-4 md:h-5 w-auto" />
+                <span className="hidden sm:inline bg-industrial-red/30 text-red-100 text-[10px] font-bold px-2 py-0.5 rounded-full border border-industrial-red/30 uppercase">{nombreRol(perfil.rol)}</span>
               </div>
               <h1 className="text-base md:text-lg font-bold tracking-tight text-white truncate">{actual?.k === 'inicio' || !actual ? 'Sistema de Gestión del Taller' : actual.n}</h1>
             </div>

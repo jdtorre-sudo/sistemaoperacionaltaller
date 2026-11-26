@@ -23,13 +23,13 @@ export function printDoc(titulo: string, html: string, usuario = '', origen = 'K
   if (!w) { alert('El navegador bloqueó la ventana. Permita ventanas emergentes para esta página.'); return }
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
    @page{size:A4 landscape;margin:12mm}body{font:10.5px/1.35 Inter,"Segoe UI",Arial,sans-serif;color:#1d2433;margin:0}
-   h1{font-size:18px;margin:0;color:#0f172a}h2{font-size:13.5px;margin:16px 0 6px;border-bottom:2px solid #dc2626;padding-bottom:3px;color:#0f172a;break-after:avoid}
+   h1{font-size:18px;margin:0;color:#0f172a}h2{font-size:13.5px;margin:16px 0 6px;border-bottom:2px solid #e01e4b;padding-bottom:3px;color:#0f172a;break-after:avoid}
    .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #ccc;padding-bottom:6px;margin-bottom:8px}.mute{color:#5d6678}
    table{border-collapse:collapse;width:100%;margin-bottom:6px}th,td{border:1px solid #d9dde4;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eef2f5;font-size:9.5px;text-transform:uppercase}
    td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr{break-inside:avoid}.kp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}.kp div{border:1px solid #d9dde4;border-radius:6px;padding:6px}.kp b{display:block;font-size:15px}.neg{color:#b42318}
    .np{margin:10px 0}@media print{.np{display:none}}</style></head><body>
    <div class="np"><button onclick="print()" style="padding:6px 14px;font-size:13px">🖨 Imprimir / Guardar como PDF</button> <span class="mute">En el diálogo elija “Guardar como PDF”.</span></div>
-   <div class="hd"><div><h1>${esc(titulo)}</h1><div class="mute">Distrilógico · ${esc(origen)} · generado el ${new Date().toLocaleString('es-EC')}${usuario ? ' por ' + esc(usuario) : ''}</div></div></div>${html}
+   <div class="hd"><div><h1>${esc(titulo)}</h1><div class="mute">Distrilógico · ${esc(origen)} · generado el ${new Date().toLocaleString('es-EC')}${usuario ? ' por ' + esc(usuario) : ''}</div></div><img src="${location.origin}/logo.png" alt="Distrilógico" style="height:38px"></div>${html}
    <script>setTimeout(()=>print(),400)<\/script></body></html>`)
   w.document.close()
 }

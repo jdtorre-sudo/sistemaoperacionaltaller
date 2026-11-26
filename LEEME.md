@@ -528,6 +528,9 @@ Está en **Compras → Caja chica** (la usan compras y el maestro).
    - **Descargar plantilla** baja un Excel con las columnas y una hoja de instrucciones.
    - Llénelo y pulse **Cargar plantilla**. El sistema muestra qué es nuevo, qué se actualiza y qué tiene error, y guarda solo cuando usted confirma.
    - Un registro que ya existe (mismo código o cédula del técnico, cédula del chofer, RUC o nombre del proveedor o cliente) se actualiza, no se duplica.
+10. **Usuarios con plantilla** (Maestros → Usuarios y roles → *Descargar plantilla* / *Cargar plantilla*): crea varios usuarios a la vez con su rol y contraseña inicial; para técnicos, con el código de su ficha quedan vinculados. Los que ya existen no se tocan.
+11. **Identidad de Distrilógico:** logo en el ingreso, el encabezado, los PDF y las impresiones; ícono propio de la aplicación.
+12. **Turnos de día y de noche:** cada turno muestra ☀ DÍA (diurno y sábados) o 🌙 NOCHE (nocturno y domingos) en Maestros → Turnos, en la asistencia y en la ficha del técnico.
 ---
 
 ## 4. Uso diario

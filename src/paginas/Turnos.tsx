@@ -1,11 +1,11 @@
 // Maestros → Turnos: horario de cada turno y días de la semana en que aplica.
-import { hm } from '../lib/formato'
+import { hm, jornadaTurno } from '../lib/formato'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { invalidarCatalogos } from '../lib/catalogos'
 import type { Turno } from '../lib/tipos'
-import { Aviso, Campo, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
+import { Aviso, Campo, MarcaJornada, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 
 export const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 export function horasTurno(t: Pick<Turno, 'hora_inicio' | 'hora_fin' | 'descanso_min'>) {
@@ -23,13 +23,13 @@ export default function Turnos() {
   useEffect(() => { void cargar() }, [])
   return (
     <div className="space-y-4">
-      <TituloSeccion icono="fa-clock" titulo="Turnos" subtitulo="Horario de cada turno. Si termina antes de la hora de inicio, cruza la medianoche (turno nocturno). Las horas del turno son las horas presentes del día en la asistencia.">
+      <TituloSeccion icono="fa-clock" titulo="Turnos" subtitulo="Horario de cada turno. Si termina antes de la hora de inicio, cruza la medianoche (turno nocturno). ☀ Día = diurno y sábados · 🌙 Noche = nocturno y domingos. Las horas del turno son las horas presentes del día en la asistencia.">
         {esMaestro && <button type="button" className="btn-rojo" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Nuevo turno</button>}
       </TituloSeccion>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
         {lista.map(t => (
           <button key={t.id} type="button" disabled={!esMaestro} onClick={() => setForm(t)} className="tarjeta p-4 text-left space-y-1 hover:shadow-md disabled:hover:shadow-sm">
-            <div className="flex items-center gap-2"><b className="text-industrial-navy">{t.nombre}</b>{!t.activo && <Pildora tipo="neutro">INACTIVO</Pildora>}</div>
+            <div className="flex items-center gap-2"><MarcaJornada j={jornadaTurno(t)} /><b className="text-industrial-navy">{t.nombre}</b>{!t.activo && <Pildora tipo="neutro">INACTIVO</Pildora>}</div>
             <p className="text-sm font-bold">{t.hora_inicio.slice(0, 5)} – {t.hora_fin.slice(0, 5)} <span className="text-xs text-slate-500 font-normal">· {hm(horasTurno(t))} h{t.descanso_min ? ` (descanso ${t.descanso_min} min)` : ''}</span></p>
             <p className="text-xs text-slate-500">{t.dias.slice().sort().map(d => DIAS[d - 1]).join(' · ')}</p>
           </button>

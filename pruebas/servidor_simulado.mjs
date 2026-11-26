@@ -4,6 +4,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 
 const SECRETO = process.env.JWT_SECRETO || 'secreto-de-pruebas-local-de-al-menos-32-caracteres'
 const PGRST = process.env.PGRST || 'http://127.0.0.1:3001'
@@ -102,6 +103,20 @@ http.createServer(async (req, res) => {
       if (req.method === 'POST') { fs.mkdirSync(path.dirname(ruta), { recursive: true }); fs.writeFileSync(ruta, cuerpo); return enviar(res, 200, { ruta: ft[1] }) }
       if (!fs.existsSync(ruta)) return enviar(res, 404, { mensaje: 'Foto no encontrada.' })
       res.writeHead(200, { 'Content-Type': 'image/jpeg', ...cors }); return res.end(fs.readFileSync(ruta))
+    }
+    // Imita la función /api/usuarios (crear usuario) para las pruebas de la plantilla de usuarios.
+    if (url.pathname === '/api/usuarios' && req.method === 'POST') {
+      if (!leerJwt((req.headers.authorization || '').slice(7))?.sub) return enviar(res, 401, { mensaje: 'Sesión no válida.' })
+      const d = JSON.parse(cuerpo.toString() || '{}')
+      if (d.accion !== 'crear') return enviar(res, 400, { mensaje: 'Acción no válida.' })
+      const correo = d.usuario.includes('@') ? d.usuario : `${d.usuario}@taller.local`
+      if (USUARIOS[correo]) return enviar(res, 400, { mensaje: 'Ese usuario ya existe.' })
+      const id = crypto.randomUUID(), q = v => v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`
+      execFileSync('psql', ['-h', '/tmp/pgtest', '-p', '55432', '-U', 'postgres', '-d', 'taller', '-q', '-v', 'ON_ERROR_STOP=1', '-c',
+        `insert into auth.users (id,email,raw_user_meta_data) values ('${id}', ${q(correo)}, jsonb_build_object('nombre_completo', ${q(d.nombre_completo)}));
+         update usuarios set rol = ${q(d.rol)}, activo = true, telefono = ${q(d.telefono || null)}, proveedor_id = ${q(d.proveedor_id || null)}, taller = ${q(d.taller || null)} where id = '${id}'`])
+      USUARIOS[correo] = { id, clave: d.clave }
+      return enviar(res, 200, { mensaje: `Usuario "${d.usuario}" creado.` })
     }
     if (url.pathname.startsWith('/api/')) return enviar(res, 501, { mensaje: 'En pruebas locales no hay funciones de Cloudflare.' })
     enviar(res, 404, { error: 'no encontrado' })

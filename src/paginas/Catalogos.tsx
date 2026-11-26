@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
-import { ESPECIALIDADES, ESTADOS_VEHICULO, edad, fecha, hoyISO, lectura, nombreTaller } from '../lib/formato'
+import { ESPECIALIDADES, ESTADOS_VEHICULO, edad, fecha, hoyISO, lectura, nombreTaller, nombreTurno } from '../lib/formato'
 import { Aviso, Campo, Cargando, Modal, Pildora, useToast } from '../components/ui'
 
 type Fila = Record<string, any>
@@ -181,7 +181,7 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
 
 // ======================================================================= Carga masiva con plantilla de Excel
 interface FilaCarga { n: number; id?: string; datos: Fila; clave: string; error?: string }
-const nrm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+const nrm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase()
 const encabezado = (c: DefCampo) => c.n + (c.requerido ? ' *' : '')
 const camposPlantilla = (campos: DefCampo[]) => campos.filter(c => !c.k.startsWith('_') && c.k !== 'usuario_id')
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -380,7 +380,7 @@ export const Tecnicos = () => <PantallaCatalogo tabla="tecnicos" titulo="Técnic
     { k: 'cedula', n: 'Cédula', enLista: false }, { k: 'telefono', n: 'Celular' },
     { k: 'contacto_emergencia', n: 'Contacto de emergencia', enLista: false, ayuda: 'El técnico también puede actualizarlo desde su perfil.' },
     { k: 'fecha_ingreso', n: 'Fecha de ingreso', tipo: 'fecha', enLista: false, ayuda: 'Para el saldo de vacaciones.' },
-    { k: 'turno_id', n: 'Turno base (lunes a viernes)', tipo: 'seleccion', enLista: false, opciones: c => c.turnos.filter(t => t.activo).map(t => ({ k: t.id, n: t.nombre })) },
+    { k: 'turno_id', n: 'Turno base (lunes a viernes)', tipo: 'seleccion', enLista: false, opciones: c => c.turnos.filter(t => t.activo).map(t => ({ k: t.id, n: nombreTurno(t) })) },
     { k: 'saldo_vacaciones_inicial', n: 'Saldo de vacaciones al arranque (días)', tipo: 'numero', enLista: false, ayuda: 'Días de vacaciones pendientes a la fecha de abajo. Desde ahí se suman 15 días por año y se resta lo tomado.' },
     { k: 'saldo_vacaciones_fecha', n: 'Fecha de ese saldo', tipo: 'fecha', enLista: false },
     { k: 'saldo_libres_inicial', n: 'Días libres a favor al arranque', tipo: 'numero', enLista: false, ayuda: 'Feriados trabajados que todavía no se han devuelto.' },

@@ -13,18 +13,15 @@ export default function Ingreso() {
   const [ocupado, setOcupado] = useState(false)
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col antialiased">
-      <header className="bg-industrial-navy border-b-4 border-industrial-red h-3" />
+      <header className="bg-marca-azul border-b-4 border-industrial-red h-3" />
       <div className="flex-1 flex items-center justify-center p-4">
         <form className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200" onSubmit={async e => {
           e.preventDefault(); setError(''); setOcupado(true)
           try { await ingresar(usuario, clave); nav('/') } catch (err) { setError((err as Error).message) } finally { setOcupado(false) }
         }}>
-          <div className="bg-industrial-navy text-white px-6 py-5 flex items-center gap-3 border-b-4 border-industrial-red">
-            <div className="bg-industrial-red p-2.5 rounded-2xl shadow-md w-12 h-12 flex items-center justify-center"><i className="fa-solid fa-truck-front text-xl" /></div>
-            <div>
-              <span className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold">DISTRILÓGICO S.A.</span>
-              <h1 className="text-lg font-bold tracking-tight">Sistema de Gestión del Taller</h1>
-            </div>
+          <div className="bg-marca-azul text-white px-6 pt-7 pb-5 border-b-4 border-industrial-red text-center space-y-3">
+            <img src="/logo-blanco.png" alt="Distrilógico · Expertos en soluciones integrales" className="h-16 w-auto mx-auto" />
+            <h1 className="text-base font-bold tracking-tight">Sistema de Gestión del Taller</h1>
           </div>
           <div className="p-6 space-y-4">
             <p className="text-xs text-slate-500">Mecánica · Soldadura · Bodega · Personal</p>

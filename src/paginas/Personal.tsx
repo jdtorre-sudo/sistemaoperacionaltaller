@@ -6,11 +6,11 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
-import { fecha, fechaHora, hoyISO, nombreTaller, hm } from '../lib/formato'
+import { fecha, fechaHora, hoyISO, nombreTaller, hm, jornadaTurno, nombreTurno } from '../lib/formato'
 import { fN, pNum } from '../lib/inventario'
 import { ESTADOS_ASIST, ESTADOS_AUSENCIA, TIPOS_AUSENCIA, diaSemana, inicioSemana, leerAusencias, leerSaldos, nombreAusencia, periodoProduccion, rpc, sumar, type Ausencia, type Saldo } from '../lib/personal'
 import { horasTurno } from './Turnos'
-import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
+import { Aviso, BotonAnular, Campo, Cargando, MarcaJornada, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { CalendarioPersonal } from '../components/CalendarioPersonal'
 
@@ -123,7 +123,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
       </div>
       {feriado && <Aviso tipo="alerta"><b>Feriado: {feriado}.</b> Se trabaja; a quien esté presente se le suma <b>1 día libre</b> para devolvérselo entre semana.</Aviso>}
       {dsem >= 6 && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-slate-500">Fin de semana: marque quién vino con el botón de su grupo (o fila por fila):</span>
-        {turnos.filter(t => t.dias.includes(dsem)).map(t => <button key={t.id} type="button" className="btn-gris !py-1" onClick={() => marcarTurno(t.id)}>Todos en {t.nombre}</button>)}</div>}
+        {turnos.filter(t => t.dias.includes(dsem)).map(t => <button key={t.id} type="button" className="btn-gris !py-1" onClick={() => marcarTurno(t.id)}>Todos en {nombreTurno(t)}</button>)}</div>}
       <div className="flex flex-wrap gap-2">{ESTADOS_ASIST.filter(e => resumen[e.k]).map(e => <Pildora key={e.k} tipo={e.tono}>{e.n}: {resumen[e.k]}</Pildora>)}</div>
       {!filas ? <Cargando /> : (
         <div className="tarjeta overflow-x-auto">
@@ -136,7 +136,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
                   <td className="p-2"><div className="flex flex-nowrap gap-1">{ESTADOS_ASIST.map(e => (
                     <button key={e.k} type="button" title={e.n} onClick={() => poner(t.id, 'estado', e.k)}
                       className={'px-2 py-1 rounded-md text-[10px] font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.corto}</button>))}</div></td>
-                  <td className="p-2"><select className="border border-slate-200 rounded-md px-1 py-1" value={r.turno_id} onChange={e => poner(t.id, 'turno_id', e.target.value)}><option value="">—</option>{turnos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></td>
+                  <td className="p-2"><select className="border border-slate-200 rounded-md px-1 py-1" value={r.turno_id} onChange={e => poner(t.id, 'turno_id', e.target.value)}><option value="">—</option>{turnos.map(x => <option key={x.id} value={x.id}>{nombreTurno(x)}</option>)}</select>{r.turno_id && <span className="ml-1"><MarcaJornada j={jornadaTurno(turnos.find(x => x.id === r.turno_id))} texto={false} /></span>}</td>
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_entrada} onChange={e => poner(t.id, 'hora_entrada', e.target.value)} /></td>
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_salida} onChange={e => poner(t.id, 'hora_salida', e.target.value)} /></td>
                   <td className="p-2"><input className="border border-slate-200 rounded-md px-1 py-1 w-16 text-right" inputMode="decimal" value={r.horas_descuento} onChange={e => poner(t.id, 'horas_descuento', e.target.value)} /></td>

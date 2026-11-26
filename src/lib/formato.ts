@@ -39,6 +39,15 @@ export function hm(horas?: number | string | null): string {
   return `${neg ? '-' : ''}${h.toLocaleString('es-EC')}:${String(m).padStart(2, '0')}`
 }
 
+/** Día (diurno y sábados) o noche (nocturno y domingos): cruza la medianoche o es solo de domingo. */
+export function jornadaTurno(t?: { hora_inicio: string; hora_fin: string; dias?: number[] } | null): 'dia' | 'noche' | null {
+  if (!t) return null
+  const cruza = String(t.hora_fin).slice(0, 5) <= String(t.hora_inicio).slice(0, 5)
+  return cruza || (t.dias?.length && t.dias.every(d => d === 7)) ? 'noche' : 'dia'
+}
+/** Nombre del turno con su marca: "☀ Lunes a viernes" o "🌙 Nocturno". */
+export const nombreTurno = (t?: { nombre: string; hora_inicio: string; hora_fin: string; dias?: number[] } | null) => t ? `${jornadaTurno(t) === 'noche' ? '🌙' : '☀'} ${t.nombre}` : ''
+
 export function duracion(horas?: number | string | null): string {
   if (horas === null || horas === undefined) return ''
   const h = Number(horas)

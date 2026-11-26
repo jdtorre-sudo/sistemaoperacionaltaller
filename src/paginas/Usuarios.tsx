@@ -5,6 +5,7 @@ import { invalidarCatalogos } from '../lib/catalogos'
 import { PERMISOS_EXTRA, ROLES } from '../lib/formato'
 import type { PermisoExtra, Usuario } from '../lib/tipos'
 import { Aviso, Campo, Cargando, Modal, Pildora, useToast } from '../components/ui'
+import * as XLSX from 'xlsx'
 
 async function llamarApi(cuerpo: Record<string, unknown>) {
   const { data } = await supabase.auth.getSession()
@@ -23,6 +24,7 @@ export default function Usuarios() {
   const [provs, setProvs] = useState<{ id: string; nombre: string }[]>([])
   const [clave, setClave] = useState<{ u: Usuario; clave: string } | null>(null)
   const [error, setError] = useState('')
+  const [carga, setCarga] = useState<FilaUsuario[] | null>(null)
 
   const cargar = async () => setLista(ok(await supabase.from('usuarios').select('*').order('nombre_completo')) as Usuario[])
   useEffect(() => { cargar(); supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as any)) }, [])
@@ -45,7 +47,13 @@ export default function Usuarios() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div><h3 className="font-bold text-slate-800 text-sm md:text-base">Usuarios y roles</h3>
           <p className="text-xs text-slate-500 mt-0.5">Cada persona entra con su usuario y contraseña. El permiso se aplica en la base de datos, no solo en la pantalla.</p></div>
-        <button className="btn-rojo" onClick={() => { setError(''); setNuevo({ usuario: '', nombre_completo: '', rol: 'tecnico', clave: '', telefono: '' }) }}><i className="fa-solid fa-user-plus" />Nuevo usuario</button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-gris" onClick={descargarPlantillaUsuarios}><i className="fa-solid fa-file-arrow-down" />Descargar plantilla</button>
+          <label className="btn-gris cursor-pointer"><i className="fa-solid fa-file-arrow-up" />Cargar plantilla
+            <input type="file" accept=".xlsx,.xls" className="hidden" aria-label="Cargar plantilla de usuarios" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+              try { setCarga(await leerPlantillaUsuarios(f, lista, provs)) } catch (x) { toast('No se pudo leer el archivo', (x as Error).message, 'alerta') } }} /></label>
+          <button className="btn-rojo" onClick={() => { setError(''); setNuevo({ usuario: '', nombre_completo: '', rol: 'tecnico', clave: '', telefono: '' }) }}><i className="fa-solid fa-user-plus" />Nuevo usuario</button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -120,6 +128,7 @@ export default function Usuarios() {
           </form>
         </Modal>
       )}
+      {carga && <ModalCargaUsuarios filas={carga} onCerrar={() => { setCarga(null); invalidarCatalogos(); cargar() }} />}
       {clave && (
         <Modal titulo={`Cambiar contraseña · ${clave.u.nombre_completo}`} icono="fa-key" onCerrar={() => setClave(null)}
           pie={<><button className="btn-gris" onClick={() => setClave(null)}>Cancelar</button>
@@ -129,5 +138,94 @@ export default function Usuarios() {
         </Modal>
       )}
     </div>
+  )
+}
+
+// ======================================================================= Usuarios con plantilla de Excel
+interface FilaUsuario { n: number; datos: Record<string, string>; tecnico?: string; error?: string }
+const COLS = ['Usuario *', 'Nombre completo *', 'Rol *', 'Contraseña inicial *', 'Celular', 'Taller (líder de taller)', 'Proveedor (rol proveedor)', 'Código de técnico (para vincular)']
+const sinTilde = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+function descargarPlantillaUsuarios() {
+  const libro = XLSX.utils.book_new()
+  const ws = XLSX.utils.aoa_to_sheet([COLS]); ws['!cols'] = COLS.map(c => ({ wch: Math.max(16, c.length + 2) }))
+  XLSX.utils.book_append_sheet(libro, ws, 'Plantilla')
+  const ins = XLSX.utils.aoa_to_sheet([['PLANTILLA DE USUARIOS'], ['Una fila por persona. Las columnas con * son obligatorias. Los usuarios que ya existen no se tocan.'],
+    ['Entregue la contraseña inicial en persona. Los permisos extra se suman después en la tabla de usuarios.'], [],
+    ['COLUMNA', 'CÓMO LLENARLA'], ['Usuario', 'Sin espacios, ej. cmora (o un correo)'], ['Nombre completo', 'Como debe aparecer en el sistema'],
+    ['Rol', 'Uno de: ' + ROLES.map(r => r.n).join(' | ')], ['Contraseña inicial', 'Mínimo 8 caracteres'], ['Celular', 'Opcional'],
+    ['Taller (líder de taller)', 'Solo para el rol Líder de taller: Mecánica o Soldadura'], ['Proveedor (rol proveedor)', 'Solo para el rol Proveedor: el nombre del proveedor tal como está en Maestros → Proveedores'],
+    ['Código de técnico (para vincular)', 'Opcional, para el rol Técnico: el código de su ficha (ej. M01). Queda vinculado y puede escribir observaciones.']])
+  ins['!cols'] = [{ wch: 34 }, { wch: 110 }]
+  XLSX.utils.book_append_sheet(libro, ins, 'Instrucciones')
+  XLSX.writeFile(libro, 'plantilla_usuarios.xlsx')
+}
+
+async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: string; nombre: string }[]): Promise<FilaUsuario[]> {
+  const libro = XLSX.read(await f.arrayBuffer())
+  const ws = libro.Sheets['Plantilla'] || libro.Sheets[libro.SheetNames[0]]
+  const filas = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '', raw: false })
+  if (!filas.length) throw new Error('La hoja “Plantilla” está vacía.')
+  const tecs = ((await supabase.from('tecnicos').select('id, codigo, usuario_id')).data || []) as { id: string; codigo: string; usuario_id: string | null }[]
+  const col = (r: Record<string, unknown>, i: number) => { const k = Object.keys(r).find(h => sinTilde(h.replace(/\*\s*$/, '')) === sinTilde(COLS[i].replace(/\*\s*$/, ''))); return k ? String(r[k] ?? '').trim() : '' }
+  const vistos = new Set<string>()
+  const salida: FilaUsuario[] = []
+  filas.forEach((r, i) => {
+    if (Object.values(r).every(v => String(v).trim() === '')) return
+    const e: string[] = []
+    const usuario = col(r, 0).toLowerCase(), nombre = col(r, 1), rolTxt = col(r, 2), clave = col(r, 3)
+    const rol = ROLES.find(x => sinTilde(x.n) === sinTilde(rolTxt) || x.k === sinTilde(rolTxt).replace(/ /g, '_'))
+    if (!usuario || /\s/.test(usuario)) e.push('Usuario vacío o con espacios')
+    if (!nombre) e.push('Falta el nombre')
+    if (!rol) e.push(`Rol “${rolTxt}” no existe`)
+    if (clave.length < 8) e.push('Contraseña de menos de 8 caracteres')
+    const correo = usuario.includes('@') ? usuario : `${usuario}@${DOMINIO_INTERNO}`
+    if (lista.some(u => u.correo.toLowerCase() === correo)) e.push('Ese usuario ya existe')
+    if (vistos.has(correo)) e.push('Usuario repetido en el archivo'); vistos.add(correo)
+    const datos: Record<string, string> = { usuario, nombre_completo: nombre, rol: rol?.k || '', clave, telefono: col(r, 4) }
+    if (rol?.k === 'lider_taller') { const t = sinTilde(col(r, 5)); if (t.startsWith('mec')) datos.taller = 'mecanica'; else if (!t || t.startsWith('sol')) datos.taller = 'soldadura'; else e.push('Taller: Mecánica o Soldadura') }
+    if (rol?.k === 'proveedor') { const p = provs.find(x => sinTilde(x.nombre) === sinTilde(col(r, 6))); if (p) datos.proveedor_id = p.id; else e.push(`Proveedor “${col(r, 6)}” no está en Maestros`) }
+    let tecnico: string | undefined
+    if (col(r, 7)) { const t = tecs.find(x => sinTilde(x.codigo) === sinTilde(col(r, 7))); if (!t) e.push(`Técnico ${col(r, 7)} no existe`); else if (t.usuario_id) e.push(`El técnico ${t.codigo} ya tiene usuario`); else tecnico = t.id }
+    salida.push({ n: i + 2, datos, tecnico, error: e.length ? e.join(' · ') : undefined })
+  })
+  if (!salida.length) throw new Error('La hoja “Plantilla” no tiene filas con datos.')
+  return salida
+}
+
+function ModalCargaUsuarios({ filas, onCerrar }: { filas: FilaUsuario[]; onCerrar: () => void }) {
+  const [estado, setEstado] = useState<Record<number, string>>({})
+  const [ocupado, setOcupado] = useState(false)
+  const validas = filas.filter(f => !f.error)
+  const hecho = Object.keys(estado).length > 0 && !ocupado
+  async function crear() {
+    setOcupado(true)
+    const est: Record<number, string> = {}
+    for (const f of validas) {
+      try {
+        await llamarApi({ accion: 'crear', ...f.datos })
+        if (f.tecnico) {
+          const correo = f.datos.usuario.includes('@') ? f.datos.usuario : `${f.datos.usuario}@${DOMINIO_INTERNO}`
+          const u = (await supabase.from('usuarios').select('id').eq('correo', correo).maybeSingle()).data as { id: string } | null
+          if (u) await supabase.from('tecnicos').update({ usuario_id: u.id }).eq('id', f.tecnico)
+        }
+        est[f.n] = 'ok'
+      } catch (e) { est[f.n] = (e as Error).message }
+      setEstado({ ...est })
+    }
+    setOcupado(false)
+  }
+  return (
+    <Modal titulo="Cargar plantilla · Usuarios" icono="fa-users" ancho="max-w-3xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>{hecho ? 'Cerrar' : 'Cancelar'}</button>
+        {!hecho && <button type="button" className="btn-rojo" disabled={ocupado || !validas.length} onClick={() => void crear()}><i className="fa-solid fa-user-plus" />{ocupado ? `Creando… ${Object.keys(estado).length} de ${validas.length}` : `Crear ${validas.length} usuario(s)`}</button>}</>}>
+      <div className="flex flex-wrap gap-2 text-xs" data-resumen-carga><Pildora tipo="ok">{validas.length} listo(s) para crear</Pildora>{filas.length - validas.length > 0 && <Pildora tipo="mal">{filas.length - validas.length} con error (no se crean)</Pildora>}</div>
+      <p className="text-xs text-slate-500">Revise antes de crear. Las filas con error no se crean: corríjalas en el Excel y vuelva a cargarlo.</p>
+      <div className="max-h-[50vh] overflow-auto border border-slate-200 rounded-xl"><table className="w-full text-xs">
+        <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 sticky top-0"><tr><th className="p-2 text-left">Fila</th><th className="p-2 text-left">Usuario</th><th className="p-2 text-left">Nombre</th><th className="p-2 text-left">Rol</th><th className="p-2 text-left">Qué pasa</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{filas.map(f => <tr key={f.n} data-fila={f.n}>
+          <td className="p-2">{f.n}</td><td className="p-2 font-mono">{f.datos.usuario}</td><td className="p-2">{f.datos.nombre_completo}</td><td className="p-2">{ROLES.find(r => r.k === f.datos.rol)?.n || ''}{f.tecnico ? ' · se vincula' : ''}</td>
+          <td className="p-2">{f.error ? <span className="text-industrial-red">{f.error}</span> : estado[f.n] ? (estado[f.n] === 'ok' ? <Pildora tipo="ok">Creado</Pildora> : <span className="text-industrial-red">{estado[f.n]}</span>) : <Pildora tipo="info">Se crea</Pildora>}</td></tr>)}</tbody></table></div>
+    </Modal>
   )
 }

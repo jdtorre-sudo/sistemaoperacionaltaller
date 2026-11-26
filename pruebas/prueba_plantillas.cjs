@@ -63,6 +63,24 @@ const dlg = p => p.locator('[role=dialog]').last()
   ok(r.includes('1 nuevo'), 'clientes: 1 nuevo')
   await dlg(pc).locator('button:has-text("Guardar 1")').click(); await pc.waitForSelector('text=Plantilla cargada')
 
+  // Usuarios con plantilla (crea, pone el rol y vincula al técnico)
+  await pc.goto(BASE + '#/maestros/usuarios'); await pc.waitForSelector('button:has-text("Descargar plantilla")')
+  const [du] = await Promise.all([pc.waitForEvent('download'), pc.click('button:has-text("Descargar plantilla")')])
+  const ru = `${SALIDA}/usuarios_plantilla.xlsx`; await du.saveAs(ru)
+  const cabU = XLSX.utils.sheet_to_json(XLSX.readFile(ru).Sheets.Plantilla, { header: 1 })[0]
+  const filasU = [['splantilla', 'Soldador Plantilla', 'Técnico', 'clave1234', '0990000001', '', '', 'S09'], ['lplantilla', 'Líder Mecánica', 'Líder de taller', 'clave1234', '', 'Mecánica', '', ''],
+    ['admin', 'Repetido', 'Maestro', 'clave1234', '', '', '', ''], ['corto', 'Clave corta', 'Bodega', '123', '', '', '', '']]
+  const lu = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(lu, XLSX.utils.aoa_to_sheet([cabU, ...filasU]), 'Plantilla'); XLSX.writeFile(lu, `${SALIDA}/usuarios_llena.xlsx`)
+  await pc.locator('input[aria-label="Cargar plantilla de usuarios"]').setInputFiles(`${SALIDA}/usuarios_llena.xlsx`)
+  r = await dlg(pc).locator('[data-resumen-carga]').innerText()
+  ok(r.includes('2 listo') && r.includes('2 con error'), 'usuarios: 2 listos, 2 con error (ya existe y clave corta)')
+  await dlg(pc).locator('button:has-text("Crear 2 usuario")').click(); await dlg(pc).locator('[data-fila="3"] >> text=Creado').waitFor(); await dlg(pc).locator('[data-fila="2"] >> text=Creado').waitFor()
+  await pc.screenshot({ path: `${SALIDA}/02_usuarios.png` })
+  await dlg(pc).locator('button:has-text("Cerrar")').click()
+  await pc.waitForSelector('td:has-text("Líder Mecánica")'); ok(true, 'usuarios creados')
+  await pc.goto(BASE + '#/maestros/tecnicos'); await pc.waitForSelector('td:has-text("S09")')
+  ok((await pc.locator('tr:has(td:has-text("S09"))').innerText()).includes('Soldador Plantilla'), 'el técnico S09 quedó vinculado a su usuario')
+
   ok(errores.length === 0, 'sin errores de JavaScript' + (errores.length ? ': ' + errores.join(' | ') : ''))
   await nav.close()
   console.log('Plantillas: TODO OK · capturas en ' + SALIDA)

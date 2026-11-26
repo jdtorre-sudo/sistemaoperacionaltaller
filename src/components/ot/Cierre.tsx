@@ -451,7 +451,7 @@ async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
   const act = trabajos.filter(x => !x.anulado)
   const horasT = (tl: Taller) => act.filter(x => x.taller === tl && x.estado !== 'no_realizado').reduce((a, x) => a + Number(x.horas_estandar), 0)
   const L = lista || {}
-  let h = `<div class="cab"><div><div class="emp">DISTRILÓGICO S.A.</div><div class="mute">Sistema de taller · Mecánica y soldadura</div></div>
+  let h = `<div class="cab"><div><img src="${location.origin}/logo.png" alt="Distrilógico" style="height:44px"><div class="mute">Sistema de taller · Mecánica y soldadura</div></div>
     <div class="tit">ORDEN DE TRABAJO</div><div class="nro">${esc(ot.numero)}<small>${esc(nombreEstado(ot.estado))}</small></div></div>`
   h += seg(1, 'Vehículo y recepción', `<div class="grid">${dato('Unidad', tituloOT(ot))}${dato('Placa', L.placa)}${dato('Tipo', L.tipo_vehiculo)}${dato('Motivo de ingreso', ot.motivo_ingreso)}
     ${dato('Ingreso', fechaHora(ot.fecha_apertura))}${dato(L.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', fN(ot.lectura, 0))}${dato('Combustible', ot.combustible)}${dato('Prioridad', String(ot.prioridad || '').toUpperCase() + (ot.inmovilizado ? ' · INMOVILIZADO' : ''))}
@@ -482,10 +482,10 @@ async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
   if (!w) { alert('El navegador bloqueó la ventana. Permita ventanas emergentes para esta página.'); return }
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Orden de trabajo ${esc(ot.numero)}</title><style>
     @page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:10px/1.35 Inter,"Segoe UI",Arial,sans-serif;color:#1d2433;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .cab{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #dc2626;padding-bottom:8px;margin-bottom:10px}.emp{font-weight:800;font-size:15px;color:#0f172a}.mute{color:#5d6678}
+    .cab{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid #e01e4b;padding-bottom:8px;margin-bottom:10px}.emp{font-weight:800;font-size:15px;color:#0f172a}.mute{color:#5d6678}
     .tit{font-weight:800;font-size:16px;letter-spacing:.08em;color:#0f172a}.nro{border:2px solid #0f172a;border-radius:8px;padding:4px 12px;font-weight:800;font-size:15px;text-align:center}.nro small{display:block;font-size:9px;font-weight:600;color:#5d6678;text-transform:uppercase}
-    .seg{border:1.5px solid #c9d1dc;border-radius:8px;margin:0 0 9px;overflow:hidden;break-inside:avoid}.seg header{display:flex;align-items:center;gap:8px;background:#0f172a;color:#fff;padding:5px 10px}
-    .seg .num{background:#dc2626;color:#fff;font-weight:800;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+    .seg{border:1.5px solid #c9d1dc;border-radius:8px;margin:0 0 9px;overflow:hidden;break-inside:avoid}.seg header{display:flex;align-items:center;gap:8px;background:#224f69;color:#fff;padding:5px 10px}
+    .seg .num{background:#e01e4b;color:#fff;font-weight:800;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
     .seg h2{font-size:11.5px;margin:0;text-transform:uppercase;letter-spacing:.05em;flex:1}.seg .ex{font-size:9.5px;color:#cbd5e1}.cu{padding:7px 10px}.cu p{margin:5px 0}
     .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 10px}.d span{display:block;font-size:8px;text-transform:uppercase;color:#5d6678}.d b{font-size:10.5px}
     table{border-collapse:collapse;width:100%}th,td{border:1px solid #dde2e8;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eef2f5;font-size:8.5px;text-transform:uppercase}td.n,th.n{text-align:right}tr{break-inside:avoid}
