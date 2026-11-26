@@ -524,6 +524,10 @@ Está en **Compras → Caja chica** (la usan compras y el maestro).
    - **Excel para RRHH** con las hojas *Variables* y *HE*. Al terminar, **Cerrar nómina**.
 7. **Observaciones de técnicos:** si el usuario del técnico no está vinculado a su ficha, ahora aparece el aviso. Se vincula en **Maestros → Técnicos → Usuario vinculado**.
 8. **Imprimir la OT:** cada segmento sale en su propio recuadro numerado, con espacio para firmas.
+9. **Carga con plantilla de Excel** (Maestros → Técnicos, Choferes, Proveedores y Clientes):
+   - **Descargar plantilla** baja un Excel con las columnas y una hoja de instrucciones.
+   - Llénelo y pulse **Cargar plantilla**. El sistema muestra qué es nuevo, qué se actualiza y qué tiene error, y guarda solo cuando usted confirma.
+   - Un registro que ya existe (mismo código o cédula del técnico, cédula del chofer, RUC o nombre del proveedor o cliente) se actualiza, no se duplica.
 ---
 
 ## 4. Uso diario
