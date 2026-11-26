@@ -7600,8 +7600,12 @@ end $$;
 
 -- ------------------------------------------------- Vistas
 -- Último estado conocido de cada llanta de cada unidad (para precargar actas y OT).
-create or replace view v_llantas_actual as
-select distinct on (l.vehiculo_id, l.posicion) l.vehiculo_id, l.posicion, l.estado, l.labrado_mm, l.marca, l.serie, l.momento, l.creado_en as fecha,
+-- Después de un cambio, una reparación o una calibración en la OT, la llanta queda OK.
+drop view if exists v_llantas_actual;
+create view v_llantas_actual as
+select distinct on (l.vehiculo_id, l.posicion) l.vehiculo_id, l.posicion,
+       case when l.accion in ('cambio','reparacion','calibracion') then 'ok' else l.estado end as estado,
+       l.labrado_mm, l.marca, l.serie, l.momento, l.creado_en as fecha,
        coalesce(ae.numero, ar.numero, o.numero) as documento
   from llantas_registro l
   left join actas_entrega ae on ae.id = l.acta_entrega_id

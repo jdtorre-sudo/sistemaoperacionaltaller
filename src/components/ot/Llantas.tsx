@@ -33,6 +33,10 @@ export function SegmentoLlantas({ ot, cerrada, cat }: { ot: R; cerrada: boolean;
   if (!ot.vehiculo_id) return <p className="text-xs text-slate-400">La OT no tiene unidad.</p>
   if (!d) return <Cargando />
   const ingreso = d.filas.filter(f => f.momento === 'ot_ingreso'), novedades = d.filas.filter(f => f.momento === 'ot_novedad')
+  // Estado actual: el del ingreso, actualizado con cada novedad (cambio, reparación o calibración dejan la llanta OK)
+  const ahora: Record<string, FilaLlanta> = { ...(ingreso.length ? aMapa(ingreso) : d.actuales) }
+  for (const n of novedades) ahora[n.posicion] = { ...(ahora[n.posicion] || {}), posicion: n.posicion, estado: ['cambio', 'reparacion', 'calibracion'].includes(n.accion) ? 'ok' : n.estado,
+    serie: n.serie || ahora[n.posicion]?.serie, marca: n.marca || ahora[n.posicion]?.marca, labrado_mm: n.labrado_mm ?? ahora[n.posicion]?.labrado_mm }
   return (
     <div className="space-y-4" data-llantas-ot>
       <div className="flex flex-wrap items-center gap-2">
@@ -40,7 +44,7 @@ export function SegmentoLlantas({ ot, cerrada, cat }: { ot: R; cerrada: boolean;
         {puede && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('ingreso')}><i className="fa-solid fa-clipboard-check" />{ingreso.length ? 'Corregir estado al ingreso' : 'Registrar estado al ingreso'}</button>}
         {puede && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('novedad')}><i className="fa-solid fa-plus" />Novedad de llanta</button>}
       </div>
-      <DiagramaLlantas ejes={ejes} valores={ingreso.length ? aMapa(ingreso) : d.actuales} />
+      <DiagramaLlantas ejes={ejes} valores={ahora} titulo={novedades.some(n => n.accion !== 'ninguna') ? 'Estado actual (después de los trabajos)' : undefined} />
       <div className="space-y-1">
         <p className="text-xs font-bold text-slate-600 uppercase">Novedades y trabajos en llantas</p>
         {!novedades.length ? <p className="text-xs text-slate-400 italic">Sin novedades.</p> : novedades.map(n => (

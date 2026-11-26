@@ -58,7 +58,7 @@ select guardar_llantas_ot((select orden_trabajo_id from actas_recepcion limit 1)
 do $$ begin
   assert (select descuento from actas_novedades where tipo = 'accesorio') = 'aplicado', 'descuento aplicado';
   assert (select count(*) from llantas_registro where momento = 'ot_ingreso' and not anulado) = 7, 'estado al ingreso a la OT';
-  assert (select serie from v_llantas_actual where posicion = 'E2-IE') = 'CC333', 'el último estado de la llanta es el de la OT';
+  assert (select serie || '|' || estado from v_llantas_actual where posicion = 'E2-IE') = 'CC333|ok', 'después del cambio en la OT la llanta queda OK con la serie nueva';
 end $$;
 -- El técnico no hace actas
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
