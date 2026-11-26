@@ -5,7 +5,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 const DOMINIO = 'taller.local'
-const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor']
+const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor', 'lider_taller']
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } })
 
 // Las consultas "como el usuario" van con la clave pública y el token de su sesión:
@@ -48,7 +48,7 @@ export async function onRequestPost({ request, env }) {
     // La ficha nace inactiva (ver 005_supabase.sql): el maestro la activa con el rol elegido (con su propia sesión).
     const a = await comoUsuario(env, token, `/rest/v1/usuarios?id=eq.${j.id || j.user?.id}`, {
       method: 'PATCH', headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ rol: d.rol, activo: true, nombre_completo: d.nombre_completo, telefono: d.telefono || null, proveedor_id: d.rol === 'proveedor' ? d.proveedor_id : null })
+      body: JSON.stringify({ rol: d.rol, activo: true, nombre_completo: d.nombre_completo, telefono: d.telefono || null, proveedor_id: d.rol === 'proveedor' ? d.proveedor_id : null, taller: d.rol === 'lider_taller' ? (d.taller === 'mecanica' ? 'mecanica' : 'soldadura') : null })
     })
     if (!a.ok) return json({ mensaje: 'El usuario se creó pero no se pudo activar. Actívelo y póngale el rol en la lista de usuarios.' }, 500)
     return json({ mensaje: `Usuario "${usuario}" creado. Ya puede ingresar con la contraseña indicada.` })
