@@ -1,5 +1,6 @@
 // La OT completa por segmentos (sección 4). Cada segmento es un bloque plegable con su propio estado.
 import { ComprasDeOT } from './Compras'
+import { SegmentoLlantas } from '../components/ot/Llantas'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
@@ -140,6 +141,11 @@ export default function OrdenDetalle() {
           {d.danos.map(x => <p key={x.id}><span className="bg-red-700 text-white rounded-full px-1.5 font-bold mr-1">{x.numero_marca}</span>{nombreDano(x.tipo_dano)} · {x.vista} · {x.descripcion || 'sin descripción'}</p>)}</div>}
         <Fotos titulo="Fotos de la recepción" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede} />
       </Segmento>
+
+      {/* LLANTAS */}
+      {ot.vehiculo_id && <Segmento n="LL" titulo="Llantas" icono="fa-circle-dot" estado="Por posición" tono="info" abierto={false}>
+        <SegmentoLlantas ot={ot} cerrada={cerrada} cat={cat} />
+      </Segmento>}
 
       {/* SEGMENTO 2 */}
       <Segmento n={2} titulo="Solicitud del chofer" icono="fa-comment-dots" estado={sols.some(s => s.estado === 'pendiente') ? `${sols.filter(s => s.estado === 'pendiente').length} pendientes` : sols.length ? 'Resuelto' : 'Sin líneas'} tono={sols.some(s => s.estado === 'pendiente') ? 'alerta' : 'ok'}>

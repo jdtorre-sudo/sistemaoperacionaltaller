@@ -30,7 +30,7 @@ const PESTANAS: Pestana[] = [
   { k: 'preventivos', n: 'Intervalos preventivos', icono: 'fa-calendar-check', grupo: 'Trabajos', c: SistemasPreventivos },
   { k: 'proveedores', n: 'Proveedores', icono: 'fa-store', grupo: 'Otros', c: Proveedores },
   { k: 'listas', n: 'Listas', icono: 'fa-list-ul', grupo: 'Otros', c: Listas },
-  { k: 'checklist', n: 'Checklist de recepción', icono: 'fa-clipboard-check', grupo: 'Otros', c: ItemsChecklist },
+  { k: 'checklist', n: 'Checklist de accesorios', icono: 'fa-clipboard-check', grupo: 'Otros', c: ItemsChecklist },
   { k: 'parametros', n: 'Parámetros y clave', icono: 'fa-sliders', grupo: 'Otros', c: Parametros, ver: (_, m) => m },
   { k: 'exportacion', n: 'Exportación y bitácora', icono: 'fa-file-export', grupo: 'Otros', c: Exportacion, ver: (_, m) => m }
 ]

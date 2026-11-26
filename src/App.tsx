@@ -25,6 +25,9 @@ import Contactos from './paginas/Contactos'
 import Tableros from './paginas/Tableros'
 import Compras from './paginas/Compras'
 import CompraDetalle from './paginas/CompraDetalle'
+import ActasModulo from './paginas/ActasModulo'
+import ActaNueva from './paginas/ActaNueva'
+import ActaFicha from './paginas/ActaFicha'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -48,7 +51,7 @@ export default function App() {
 
   const items = MENU.filter(m => m.ver(perfil.rol, tiene))
   const actual = items.find(m => m.ruta !== '/' && loc.pathname.startsWith(m.ruta)) || items.find(m => m.ruta === loc.pathname)
-  const inicio = perfil.rol === 'tecnico' ? '/perfil' : '/'
+  const inicio = perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : '/'
 
   return (
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
@@ -109,7 +112,7 @@ export default function App() {
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
           <Routes>
-            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : <Inicio />} />
+            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
             <Route path="/maestros/:pestana" element={<Maestros />} />
@@ -133,6 +136,10 @@ export default function App() {
             <Route path="/compras" element={<Compras />} />
             <Route path="/compras/sc/:id" element={<CompraDetalle />} />
             <Route path="/compras/:pestana" element={<Compras />} />
+            <Route path="/actas" element={<ActasModulo />} />
+            <Route path="/actas/nueva/:tipo" element={<ActaNueva />} />
+            <Route path="/actas/ver/:tipo/:id" element={<ActaFicha />} />
+            <Route path="/actas/:pestana" element={<ActasModulo />} />
             <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
@@ -142,7 +149,7 @@ export default function App() {
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres (Mecánica y Soldadura)</p>
-          <p className="text-slate-500">OT, ambientes, bodega, inventarios, compras, cierre, personal y tableros</p>
+          <p className="text-slate-500">OT, actas, ambientes, bodega, inventarios, compras, cierre, personal y tableros</p>
         </div>
       </footer>
     </div>

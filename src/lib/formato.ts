@@ -76,21 +76,26 @@ export const MOTIVOS: { k: string; n: string }[] = [
 export const nombreMotivo = (k: string) => MOTIVOS.find(e => e.k === k)?.n || k
 
 export const MOTIVOS_ENTREGA: { k: string; n: string }[] = [
-  { k: 'asignacion', n: 'Asignación' },
-  { k: 'cambio_conductor', n: 'Cambio de conductor' },
-  { k: 'reemplazo_temporal', n: 'Reemplazo temporal' },
+  { k: 'reingreso', n: 'Reingreso (vuelve de libre, vacaciones o permiso)' },
+  { k: 'contratacion', n: 'Contratación (chofer nuevo)' },
+  { k: 'cambio_unidad', n: 'Cambio de unidad' },
   { k: 'salida_taller', n: 'Salida de taller' },
+  { k: 'reemplazo_temporal', n: 'Reemplazo temporal' },
   { k: 'otro', n: 'Otro' }
 ]
 export const MOTIVOS_RECEPCION: { k: string; n: string }[] = [
-  { k: 'cambio_conductor', n: 'Cambio de conductor' },
-  { k: 'vacaciones_permiso', n: 'Vacaciones / permiso' },
-  { k: 'fin_relacion', n: 'Fin de relación laboral' },
+  { k: 'salida_libre', n: 'Sale libre (franco, vacaciones o permiso)' },
+  { k: 'fin_relacion', n: 'Fin de relación o renuncia' },
+  { k: 'cambio_unidad', n: 'Cambio de unidad' },
   { k: 'ingreso_taller', n: 'Ingreso a taller' },
   { k: 'siniestro', n: 'Siniestro' },
   { k: 'otro', n: 'Otro' }
 ]
-export const nombreMotivoActa = (k: string) => [...MOTIVOS_ENTREGA, ...MOTIVOS_RECEPCION].find(e => e.k === k)?.n || k
+// Motivos del sistema anterior (solo para mostrar actas antiguas)
+const MOTIVOS_ACTA_ANTERIORES: { k: string; n: string }[] = [
+  { k: 'asignacion', n: 'Asignación' }, { k: 'cambio_conductor', n: 'Cambio de conductor' }, { k: 'vacaciones_permiso', n: 'Vacaciones / permiso' }
+]
+export const nombreMotivoActa = (k: string) => [...MOTIVOS_ENTREGA, ...MOTIVOS_RECEPCION, ...MOTIVOS_ACTA_ANTERIORES].find(e => e.k === k)?.n || k
 
 export const COMBUSTIBLE = ['E', '1/4', '1/2', '3/4', 'F']
 
@@ -99,6 +104,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
+  { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
@@ -107,6 +113,7 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'gestion_personal', n: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
   { k: 'ver_costos', n: 'Ver costos', d: 'Ver costos de repuestos, mano de obra, tarifas y terceros.' },
   { k: 'editar_catalogos', n: 'Editar catálogos', d: 'Editar vehículos, choferes, clientes, proveedores, listas y el catálogo de trabajos.' },
+  { k: 'actas', n: 'Actas de unidades', d: 'Hacer actas de entrega y recepción de unidades (como el controlista).' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k

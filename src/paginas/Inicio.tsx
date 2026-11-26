@@ -12,7 +12,8 @@ const FASES = [
   { n: 4, t: 'Terceros, control de calidad y cierre', d: 'Cotizaciones, acta de entrega y cierre de OT.' },
   { n: 5, t: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
   { n: 6, t: 'Tableros, reportes y portal del técnico', d: 'Producción, indicadores y directorio de contactos.' },
-  { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' }
+  { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
+  { n: 8, t: 'Actas de unidades y llantas', d: 'Controlista: entrega y recepción con accesorios, llantas y daños; descuentos a choferes; llantas en la OT.' }
 ]
 
 const contar = async (tabla: string, filtro?: (q: any) => any) => {
@@ -24,7 +25,15 @@ const contar = async (tabla: string, filtro?: (q: any) => any) => {
 export default function Inicio() {
   const { perfil, tiene } = useSesion()
   const [n, setN] = useState<Record<string, number>>({})
+  const [actasNov, setActasNov] = useState<any[]>([])
+  const [descPend, setDescPend] = useState(0)
   useEffect(() => {
+    if (tiene('operar_ot') || tiene('gestion_personal')) {
+      const desde = new Date(Date.now() - 15 * 864e5).toISOString()
+      supabase.from('v_actas').select('id, numero, fecha_hora, codigo, conductor, novedades, descuento, ot_numero, orden_trabajo_id').eq('tipo', 'recepcion').eq('anulado', false)
+        .gt('novedades', 0).gte('fecha_hora', desde).order('fecha_hora', { ascending: false }).limit(8).then(r => setActasNov(r.data || []))
+      contar('actas_novedades', q => q.eq('tipo', 'accesorio').eq('descuento', 'pendiente').eq('anulado', false)).then(setDescPend).catch(() => undefined)
+    }
     Promise.all([
       contar('tecnicos', q => q.eq('activo', true)), contar('vehiculos', q => q.eq('estado', 'activo')),
       contar('sistemas', q => q.eq('activo', true).eq('taller', 'soldadura')), contar('sistemas', q => q.eq('activo', true).eq('taller', 'mecanica')),
@@ -40,6 +49,18 @@ export default function Inicio() {
         {(perfil.rol === 'maestro' || tiene('editar_catalogos')) && <Link to="/maestros" className="btn-rojo"><i className="fa-solid fa-database" />Ir a Maestros</Link>}
       </TituloSeccion>
 
+      {(actasNov.length > 0 || descPend > 0) && (
+        <div className="tarjeta p-4 border-l-4 border-l-industrial-red space-y-2" data-aviso-actas>
+          <div className="flex flex-wrap items-center gap-2"><i className="fa-solid fa-file-signature text-industrial-red" /><h3 className="font-extrabold text-industrial-navy text-sm flex-1">Novedades de las actas de recepción (últimos 15 días)</h3>
+            {descPend > 0 && <Link to="/actas/descuentos" className="btn-gris !py-1 text-xs">{descPend} descuento(s) pendiente(s)</Link>}</div>
+          {actasNov.map(a => (
+            <div key={a.id} className="flex flex-wrap items-center gap-2 text-xs">
+              <Link to={`/actas/ver/recepcion/${a.id}`} className="font-mono font-bold text-industrial-blue">{a.numero}</Link><b>{a.codigo}</b><span>{a.conductor}</span>
+              <span className="text-industrial-red font-bold">{a.novedades} novedad(es)</span>
+              {a.ot_numero && <Link to={`/ot/${a.orden_trabajo_id}`} className="text-industrial-blue">→ hallazgos en {a.ot_numero}</Link>}
+            </div>))}
+        </div>)}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi titulo="Técnicos activos" valor={n.tec ?? '—'} icono="fa-user-gear" />
         <Kpi titulo="Vehículos activos" valor={n.veh ?? '—'} icono="fa-truck-front" tono="verde" />
@@ -53,7 +74,7 @@ export default function Inicio() {
           {FASES.map(f => (
             <div key={f.n} className="bg-white p-3.5 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-xs">
               <div><p className="font-bold text-slate-800">Fase {f.n}. {f.t}</p><p className="text-[11px] text-slate-500">{f.d}</p></div>
-              {f.n <= 6 ? <Pildora tipo="ok">LISTA</Pildora> : f.n === 7 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
+              {f.n <= 6 ? <Pildora tipo="ok">LISTA</Pildora> : f.n >= 7 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
             </div>
           ))}
         </div>

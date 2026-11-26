@@ -13,9 +13,11 @@ export interface ItemMenu {
 const operan = (r: Rol) => r === 'maestro' || r === 'supervisor'
 
 export const MENU: ItemMenu[] = [
-  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => r !== 'tecnico' },
+  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => r !== 'tecnico' && r !== 'controlista' },
   { k: 'perfil', n: 'Perfil profesional', icono: 'fa-id-card', ruta: '/perfil', ver: r => r === 'tecnico' },
-  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: () => true,
+  { k: 'actas', n: 'Actas de unidades', icono: 'fa-file-signature', ruta: '/actas', ver: (r, t) => t('actas') || t('gestion_personal'),
+    descripcion: 'Actas de entrega y recepción de unidades: accesorios, llantas, daños, firmas y descuentos a choferes.' },
+  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => r !== 'controlista',
     descripcion: 'La OT por segmentos: vehículo y recepción, solicitud del chofer, hallazgos, trabajos de mecánica y de soldadura, repuestos, terceros y observaciones de técnicos.' },
   { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved', ruta: '/ambiente/soldadura', ver: (r, t) => operan(r) || t('operar_ot'),
     descripcion: 'Cápsulas de componentes estructurales sobre una OT abierta: elemento → intervención con horas → cantidad, complejidad, técnicos y observación; “Inspeccionado OK” y novedades.' },

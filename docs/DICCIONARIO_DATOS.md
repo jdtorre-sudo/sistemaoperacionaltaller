@@ -1,18 +1,24 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`). La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 020. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
-**Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Km y horas `numeric(10,1)`. Códigos y placas como texto.
+**Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** cada tabla tiene reglas de acceso (Row Level Security) por rol (maestro, supervisor, bodega, técnico) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos). Ver `base_de_datos/007_unificada_fase1.sql`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
 - [`actas_entrega`](#actas_entrega) — Acta de entrega: la empresa entrega (asigna) el vehículo a un conductor. Documento independiente.
+- [`actas_novedades`](#actas_novedades) — Diferencias de la recepción frente a la última entrega: accesorios perdidos o dañados (descuento al chofer), daños nuevos y llantas que empeoraron (pasan como hallazgos a la OT).
 - [`actas_recepcion`](#actas_recepcion) — Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de conductor, vacaciones, fin de relación, ingreso a taller…). Documento independiente.
 - [`archivos`](#archivos) — Índice de firmas y proformas. La base solo guarda la ruta, nunca el archivo.
 - [`areas_taller`](#areas_taller) — Áreas que ejecutan trabajos.
+- [`articulos`](#articulos) — Artículos de bodega (kardex). CONTABLE = tiene código en el sistema contable y costo; EXTRACONTABLE = solo control físico.
+- [`articulos_costos`](#articulos_costos) — Costo unitario (promedio del sistema contable) de cada artículo. Solo lo ven quienes tienen el permiso Ver costos.
+- [`asistencia`](#asistencia) — Asistencia diaria por técnico. horas_presentes = horas del turno o de entrada/salida, menos el descuento por atraso o permiso.
+- [`ausencias`](#ausencias) — Vacaciones, días libres, permisos y licencias médicas: solicitados por el técnico (pendientes) o registrados por el supervisor (aprobados). Días calendario.
 - [`bitacora_auditoria`](#bitacora_auditoria) — Registro inalterable de quién hizo qué y cuándo.
+- [`cambios_componentes`](#cambios_componentes) — Cambios de componentes registrados a mano o confirmados desde el kardex (aceite, caja, embrague, frenos, llantas, radiador, inyección, baterías). DESCARTADO = despacho que no era cambio.
 - [`categorias_gasto`](#categorias_gasto) — Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
 - [`centros_costo`](#centros_costo) — Centros de costo a los que se carga el gasto de los vehículos.
 - [`checklist_entrega`](#checklist_entrega) — Resultado de cada ítem del checklist en el acta de entrega.
@@ -21,36 +27,66 @@ Generado desde la base de datos (vista `v_diccionario_datos`). La app genera una
 - [`clientes`](#clientes) — Clientes a quienes se renta unidades o se atiende en el taller; se les factura cada cierto tiempo.
 - [`comentarios_ot`](#comentarios_ot) — Segmento 8: observaciones de los técnicos asignados a la OT. No se editan ni se borran.
 - [`complejidades`](#complejidades) — Multiplicadores de complejidad del tiempo estándar.
+- [`compras`](#compras) — Solicitudes de compra de bodega con hasta 3 proveedores y precios.
+- [`compras_cotizacion_items`](#compras_cotizacion_items) — Precio unitario de cada línea en cada cotización (cuadro comparativo).
+- [`compras_cotizaciones`](#compras_cotizaciones) — Cotización de un proveedor; el total sale de los precios por línea más IVA.
+- [`compras_lineas`](#compras_lineas) — Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripción libre (servicios, herramientas, EPP…).
+- [`compras_recepcion_items`](#compras_recepcion_items) — Cantidad recibida por línea y la entrada del kardex que generó.
+- [`compras_recepciones`](#compras_recepciones) — Recepciones (totales o parciales) con su factura o guía y el E2 de bodega.
+- [`compras_solicitudes`](#compras_solicitudes) — Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicitado → cotizando → por_aprobar → aprobado → ordenado (OC de Alpwin) → recibido_parcial → recibido → facturado.
 - [`conductores`](#conductores) — Conductores que entregan y reciben vehículos (sin usuario).
 - [`configuracion`](#configuracion) — Parámetros ajustables sin tocar el programa.
 - [`configuraciones_ejes`](#configuraciones_ejes) — Distribución de ejes y llantas.
 - [`contadores_documento`](#contadores_documento) — Lleva la numeración correlativa por tipo y año.
 - [`danos_vehiculo`](#danos_vehiculo) — Marcas del diagrama de daños registradas en un acta de entrega o de recepción.
 - [`elementos`](#elementos) — Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
+- [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
+- [`herramientas_prestamos`](#herramientas_prestamos) — Préstamos de herramientas a técnicos (PENDIENTE / RECIBIDO).
 - [`historial_estados_ot`](#historial_estados_ot) — Cada cambio de estado de la OT. Sirve para medir el tiempo en cada estado.
 - [`historial_estados_vehiculo`](#historial_estados_vehiculo) — Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fechas. Lo llena el sistema.
+- [`importaciones_kardex`](#importaciones_kardex) — Cada importación de inventario_datos.json, con su reporte de verificación de saldos.
 - [`intervenciones`](#intervenciones) — Intervenciones de cada componente (cápsula), con su tiempo estándar en horas-hombre totales. Sirven para todos los elementos del componente.
+- [`inv_cierres`](#inv_cierres) — Cierre de mes del kardex. CERRADO bloquea movimientos y conteos con fecha de ese mes.
+- [`inv_conteos_mes`](#inv_conteos_mes) — Comparación mensual: saldo del sistema contable y conteo físico por artículo y mes.
+- [`inv_toma_lineas`](#inv_toma_lineas) — Artículos de una hoja de conteo: físico contado, saldo del kardex al contar y resultado del ajuste.
+- [`inv_tomas`](#inv_tomas) — Hojas de conteo (conteo cíclico): EN CONTEO → POR APROBAR → APROBADO (genera ajustes CONTEO) o ANULADO.
 - [`items_checklist`](#items_checklist) — Elementos y documentos del checklist de ingreso y salida.
+- [`kardex_importado`](#kardex_importado) — Colecciones del kardex anterior guardadas completas (compras, herramientas, conteos, cambios, Hunter…) hasta que su pantalla esté construida.
 - [`lineas_trabajo`](#lineas_trabajo) — Cada trabajo dentro de una OT.
 - [`listas_valores`](#listas_valores) — Listas editables: causas de daño, motivos de imprevisto, de no realizado y de descarte, tipos de novedad de personal y checklists de control de calidad.
+- [`llantas_registro`](#llantas_registro) — Estado de cada llanta por posición: en el acta de entrega, en la de recepción, al ingresar a la OT y las novedades de la OT con su acción.
+- [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
+- [`novedades_personal`](#novedades_personal) — Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
 - [`ordenes_trabajo`](#ordenes_trabajo) — Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
+- [`ot_actas_entrega`](#ot_actas_entrega) — Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
 - [`ot_checklist`](#ot_checklist) — Checklist de recepción de la OT (segmento 1).
+- [`ot_control_calidad`](#ot_control_calidad) — Control de calidad por taller (checklist de Maestros → Listas). Lo hace un usuario distinto de los técnicos de la OT.
+- [`ot_cotizaciones`](#ot_cotizaciones) — Cotizaciones de cada trabajo de tercero (cuadro comparativo).
 - [`ot_hallazgos`](#ot_hallazgos) — Segmento 3: trabajos que se encontraron en la revisión y que el chofer no reportó. Los registra el supervisor.
 - [`ot_imprevistos`](#ot_imprevistos) — Imprevistos durante el trabajo. Los aprobados no le restan producción al técnico.
 - [`ot_inspecciones`](#ot_inspecciones) — “Inspeccionado OK” de cada cápsula en la OT: se revisó sin novedades.
+- [`ot_repuestos`](#ot_repuestos) — Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
+- [`ot_repuestos_devoluciones`](#ot_repuestos_devoluciones) — Devoluciones a bodega de una línea de repuesto: cada una genera una entrada en el kardex enlazada a la OT.
 - [`ot_solicitudes`](#ot_solicitudes) — Segmento 2: lo que reporta el chofer. Cada línea termina atendida, no realizada o descartada.
+- [`ot_terceros`](#ot_terceros) — Segmento 7: trabajos enviados a talleres externos. Estados: cotizando → aprobado → en_taller → retornado → facturado.
 - [`ot_trabajo_tecnicos`](#ot_trabajo_tecnicos) — Técnicos de cada trabajo y reparto de las horas-hombre (por defecto en partes iguales).
 - [`ot_trabajos`](#ot_trabajos) — Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cápsulas del ambiente.
+- [`parametros_preventivos`](#parametros_preventivos) — Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
+- [`perdidas_insumos`](#perdidas_insumos) — Registro de pérdida de insumos por unidad y chofer.
+- [`planes_preventivos`](#planes_preventivos) — Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
 - [`proveedores`](#proveedores) — Proveedores de repuestos y talleres externos (terceros).
+- [`recorrido_hunter`](#recorrido_hunter) — Km recorridos por día y por móvil, del reporte de odómetro de Hunter. Clave del móvil como en el kardex (DP37, DC1…).
 - [`registros_horas`](#registros_horas) — Horas trabajadas por técnico. Base de la productividad.
 - [`repuestos`](#repuestos) — Catálogo de repuestos importado desde Excel del otro sistema.
 - [`repuestos_linea`](#repuestos_linea) — Repuestos e insumos usados. Sin montos.
 - [`respaldos`](#respaldos) — Historial de respaldos semanales y manuales.
+- [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
 - [`tarifas_tecnico`](#tarifas_tecnico) — Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
 - [`tecnicos`](#tecnicos) — Personal que ejecuta trabajos, con o sin usuario propio.
 - [`tipos_vehiculo`](#tipos_vehiculo) — Cabezal, plataforma, recolector, montacargas.
+- [`turnos`](#turnos) — Turnos de trabajo: hora de inicio y fin (si termina antes de empezar, cruza la medianoche), descanso y días de la semana (1 = lunes … 7 = domingo).
 - [`usuarios`](#usuarios) — Personas que ingresan al sistema (unas 15).
 - [`vehiculos`](#vehiculos) — La flota.
 
@@ -82,6 +118,41 @@ Acta de entrega: la empresa entrega (asigna) el vehículo a un conductor. Docume
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `firma_conductor_png` | text | no | Firma del chofer (imagen PNG en data URL). |
+| `firma_responsable_png` | text | no | Firma de quien entrega por la empresa (imagen PNG en data URL). |
+
+## actas_novedades
+
+Diferencias de la recepción frente a la última entrega: accesorios perdidos o dañados (descuento al chofer), daños nuevos y llantas que empeoraron (pasan como hallazgos a la OT).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `acta_recepcion_id` | uuid | sí |  |
+| `acta_entrega_id` | uuid | no |  |
+| `vehiculo_id` | uuid | sí |  |
+| `conductor_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `item_checklist_id` | uuid | no |  |
+| `posicion` | text | no |  |
+| `descripcion` | text | sí |  |
+| `antes` | text | no |  |
+| `ahora` | text | no |  |
+| `valor` | numeric(10,2) | no |  |
+| `descuento` | text | sí | Accesorios: pendiente → aplicado (se descontó) o justificado (no se descuenta). Daños y llantas: no_aplica. |
+| `comentario_descuento` | text | no |  |
+| `resuelto_por` | uuid | no |  |
+| `resuelto_en` | timestamptz | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `hallazgo_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## actas_recepcion
 
@@ -112,6 +183,10 @@ Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de co
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `firma_conductor_png` | text | no | Firma del chofer (imagen PNG en data URL). |
+| `firma_responsable_png` | text | no | Firma de quien recibe por la empresa (imagen PNG en data URL). |
+| `acta_entrega_ref_id` | uuid | no | Última acta de entrega de la unidad con la que se comparó esta recepción. |
+| `orden_trabajo_id` | uuid | no | OT a la que pasaron los daños y llantas nuevos como hallazgos. |
 
 ## archivos
 
@@ -155,6 +230,100 @@ Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de co
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## articulos
+
+Artículos de bodega (kardex). CONTABLE = tiene código en el sistema contable y costo; EXTRACONTABLE = solo control físico.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no | Identificador del artículo en el kardex anterior (I00001…). Sirve para volver a importar sin duplicar. |
+| `codigo` | text | no |  |
+| `nombre` | text | sí |  |
+| `tipo` | text | sí |  |
+| `maximo` | numeric(14,3) | no |  |
+| `minimo` | numeric(14,3) | no |  |
+| `ubicacion` | text | no |  |
+| `subcentro` | text | no |  |
+| `origen` | text | no |  |
+| `fecha_creacion` | date | no |  |
+| `kardex_registro` | text | no |  |
+| `kardex_modificado` | timestamptz | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## articulos_costos
+
+Costo unitario (promedio del sistema contable) de cada artículo. Solo lo ven quienes tienen el permiso Ver costos.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `articulo_id` | uuid | sí |  |
+| `costo` | numeric | sí |  |
+| `costo_excel` | numeric | no |  |
+| `costo_fuente` | text | no |  |
+| `costo_revisar` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## asistencia
+
+Asistencia diaria por técnico. horas_presentes = horas del turno o de entrada/salida, menos el descuento por atraso o permiso.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `estado` | text | sí |  |
+| `turno_id` | uuid | no |  |
+| `hora_entrada` | time without time zone | no |  |
+| `hora_salida` | time without time zone | no |  |
+| `horas_descuento` | numeric(5,2) | sí |  |
+| `horas_presentes` | numeric(5,2) | sí |  |
+| `feriado` | boolean | sí |  |
+| `comentario` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## ausencias
+
+Vacaciones, días libres, permisos y licencias médicas: solicitados por el técnico (pendientes) o registrados por el supervisor (aprobados). Días calendario.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `desde` | date | sí |  |
+| `hasta` | date | sí |  |
+| `dias` | numeric(6,2) | sí |  |
+| `motivo` | text | no |  |
+| `estado` | text | sí |  |
+| `origen` | text | sí |  |
+| `resuelto_por` | uuid | no |  |
+| `resuelto_en` | timestamptz | no |  |
+| `comentario_resolucion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## bitacora_auditoria
 
 Registro inalterable de quién hizo qué y cuándo.
@@ -173,6 +342,34 @@ Registro inalterable de quién hizo qué y cuándo.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## cambios_componentes
+
+Cambios de componentes registrados a mano o confirmados desde el kardex (aceite, caja, embrague, frenos, llantas, radiador, inyección, baterías). DESCARTADO = despacho que no era cambio.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `movil` | text | sí |  |
+| `sistema` | text | sí |  |
+| `fecha` | date | no |  |
+| `km` | numeric(14,3) | no |  |
+| `detalle` | text | no |  |
+| `nota` | text | no |  |
+| `origen` | text | sí |  |
+| `estado` | text | no |  |
+| `movimientos` | uuid[] | sí |  |
+| `kardex_registro` | text | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## categorias_gasto
 
@@ -308,6 +505,183 @@ Multiplicadores de complejidad del tiempo estándar.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## compras
+
+Solicitudes de compra de bodega con hasta 3 proveedores y precios.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `fecha_solicitud` | date | no |  |
+| `rubro` | text | sí |  |
+| `cantidad` | numeric(14,3) | no |  |
+| `destino` | text | no |  |
+| `solicitante` | text | no |  |
+| `obs_bodega` | text | no |  |
+| `proveedor1` | text | no |  |
+| `precio1` | numeric | no |  |
+| `proveedor2` | text | no |  |
+| `precio2` | numeric | no |  |
+| `proveedor3` | text | no |  |
+| `precio3` | numeric | no |  |
+| `estado` | text | sí |  |
+| `fecha_recibido` | date | no |  |
+| `observacion` | text | no |  |
+| `costo_aprox` | numeric | no |  |
+| `gasto_aprox` | numeric | no |  |
+| `kardex_registro` | text | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_cotizacion_items
+
+Precio unitario de cada línea en cada cotización (cuadro comparativo).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `cotizacion_id` | uuid | sí |  |
+| `linea_id` | uuid | sí |  |
+| `precio_unitario` | numeric(14,4) | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_cotizaciones
+
+Cotización de un proveedor; el total sale de los precios por línea más IVA.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `solicitud_id` | uuid | sí |  |
+| `proveedor_id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `referencia` | text | no |  |
+| `plazo_entrega_dias` | integer | no |  |
+| `validez_dias` | integer | no |  |
+| `iva_pct` | numeric(5,2) | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `total` | numeric(12,2) | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_lineas
+
+Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripción libre (servicios, herramientas, EPP…).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `solicitud_id` | uuid | sí |  |
+| `numero_linea` | integer | sí |  |
+| `articulo_id` | uuid | no |  |
+| `descripcion` | text | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `unidad` | text | sí |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_recepcion_items
+
+Cantidad recibida por línea y la entrada del kardex que generó.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `recepcion_id` | uuid | sí |  |
+| `linea_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `movimiento_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_recepciones
+
+Recepciones (totales o parciales) con su factura o guía y el E2 de bodega.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `solicitud_id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `documento` | text | no |  |
+| `e2` | text | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## compras_solicitudes
+
+Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicitado → cotizando → por_aprobar → aprobado → ordenado (OC de Alpwin) → recibido_parcial → recibido → facturado.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `fecha` | date | sí |  |
+| `origen` | text | sí |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `vehiculo_id` | uuid | no |  |
+| `taller` | text | no |  |
+| `tipo` | text | sí |  |
+| `prioridad` | text | sí |  |
+| `justificacion` | text | no |  |
+| `estado` | text | sí |  |
+| `cotizacion_id` | uuid | no |  |
+| `monto_aprobado` | numeric(12,2) | no |  |
+| `propuesto_por` | uuid | no |  |
+| `propuesto_en` | timestamptz | no |  |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `aprobado_nivel` | text | no | compras (hasta limite_aprobacion_compras) / maestro (por encima del límite). |
+| `comentario_aprobacion` | text | no |  |
+| `oc_numero` | text | no | Número de la orden de compra emitida en Alpwin. |
+| `oc_fecha` | date | no |  |
+| `fecha_entrega_estimada` | date | no |  |
+| `factura_numero` | text | no |  |
+| `factura_fecha` | date | no |  |
+| `factura_valor` | numeric(12,2) | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## conductores
 
 Conductores que entregan y reciben vehículos (sin usuario).
@@ -417,6 +791,46 @@ Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `costo_pieza_nueva` | numeric(12,2) | no | Costo de fabricar o comprar la pieza nueva. Si reparar la unidad cuesta más que umbral_renovado_pct de esto, conviene pieza nueva. |
+
+## feriados
+
+Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `nombre` | text | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## herramientas_prestamos
+
+Préstamos de herramientas a técnicos (PENDIENTE / RECIBIDO).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `fecha` | date | sí |  |
+| `herramienta` | text | sí |  |
+| `tecnico` | text | sí |  |
+| `estado` | text | sí |  |
+| `comentario` | text | no |  |
+| `kardex_registro` | text | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## historial_estados_ot
 
@@ -452,6 +866,25 @@ Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fe
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## importaciones_kardex
+
+Cada importación de inventario_datos.json, con su reporte de verificación de saldos.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `archivo` | text | no |  |
+| `guardado_kardex` | timestamptz | no |  |
+| `guardado_por` | text | no |  |
+| `estado` | text | sí |  |
+| `resumen` | jsonb | sí |  |
+| `verificacion` | jsonb | no |  |
+| `terminado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## intervenciones
 
 Intervenciones de cada componente (cápsula), con su tiempo estándar en horas-hombre totales. Sirven para todos los elementos del componente.
@@ -473,6 +906,91 @@ Intervenciones de cada componente (cápsula), con su tiempo estándar en horas-h
 | `grupo` | text | no | Sub-categoría dentro de la cápsula (ej. Checklist, Eléctricos puntuales, Electrónicos). Ordena y agrupa la lista. |
 | `nota` | text | no | Nota visible al elegir el trabajo (ej. duración total estimada con esperas). |
 
+## inv_cierres
+
+Cierre de mes del kardex. CERRADO bloquea movimientos y conteos con fecha de ese mes.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `mes` | text | sí |  |
+| `estado` | text | sí |  |
+| `fecha` | date | sí |  |
+| `por` | text | no |  |
+| `resumen` | jsonb | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## inv_conteos_mes
+
+Comparación mensual: saldo del sistema contable y conteo físico por artículo y mes.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `mes` | text | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `saldo_sistema` | numeric(14,3) | no |  |
+| `fisico` | numeric(14,3) | no |  |
+| `criterio` | text | no |  |
+| `observacion` | text | no |  |
+| `importacion_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## inv_toma_lineas
+
+Artículos de una hoja de conteo: físico contado, saldo del kardex al contar y resultado del ajuste.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `toma_id` | uuid | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `fisico` | numeric(14,3) | no |  |
+| `calculado` | numeric(14,3) | no |  |
+| `fecha_conteo` | date | no |  |
+| `contado_por` | text | no |  |
+| `observacion` | text | no |  |
+| `ajuste` | text | no |  |
+| `movimiento_id` | uuid | no |  |
+| `importacion_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## inv_tomas
+
+Hojas de conteo (conteo cíclico): EN CONTEO → POR APROBAR → APROBADO (genera ajustes CONTEO) o ANULADO.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `fecha` | date | sí |  |
+| `nombre` | text | sí |  |
+| `responsable` | text | no |  |
+| `estado` | text | sí |  |
+| `ciego` | boolean | sí | Sí = quien cuenta no ve el saldo del kardex. |
+| `creado_por_texto` | text | no |  |
+| `enviado_por` | text | no |  |
+| `enviado_fecha` | date | no |  |
+| `aprobado_por` | text | no |  |
+| `aprobado_fecha` | date | no |  |
+| `n_ajustes` | integer | no |  |
+| `importacion_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## items_checklist
 
 Elementos y documentos del checklist de ingreso y salida.
@@ -489,6 +1007,24 @@ Elementos y documentos del checklist de ingreso y salida.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `valor_reposicion` | numeric(10,2) | no | Valor a descontar al chofer si el accesorio falta al recibir la unidad (vacío = sin valor definido). |
+
+## kardex_importado
+
+Colecciones del kardex anterior guardadas completas (compras, herramientas, conteos, cambios, Hunter…) hasta que su pantalla esté construida.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `coleccion` | text | sí |  |
+| `id_kardex` | text | sí |  |
+| `datos` | jsonb | sí |  |
+| `eliminado` | boolean | sí |  |
+| `importacion_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## lineas_trabajo
 
@@ -536,6 +1072,100 @@ Listas editables: causas de daño, motivos de imprevisto, de no realizado y de d
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## llantas_registro
+
+Estado de cada llanta por posición: en el acta de entrega, en la de recepción, al ingresar a la OT y las novedades de la OT con su acción.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `momento` | text | sí |  |
+| `acta_entrega_id` | uuid | no |  |
+| `acta_recepcion_id` | uuid | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `posicion` | text | sí | E<eje>-<lado>: I/D (eje simple), IE/II/DI/DE (eje doble: izquierda exterior/interior, derecha interior/exterior). R1, R2 = llanta de emergencia. |
+| `estado` | text | sí | ok / desgaste / corte (corte o chichón) / perforada / reventada / presion_baja / falta. |
+| `labrado_mm` | numeric(4,1) | no |  |
+| `marca` | text | no |  |
+| `serie` | text | no | Número de serie (número de fuego) de la llanta, si se controla. |
+| `accion` | text | sí | Solo en novedades de la OT: ninguna / cambio / reparacion / rotacion / calibracion. |
+| `ot_repuesto_id` | uuid | no | Si la acción es cambio: el despacho de bodega de la llanta nueva. |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## movimientos_inventario
+
+Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `fecha` | date | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `entrada` | numeric(14,3) | sí |  |
+| `salida` | numeric(14,3) | sí |  |
+| `ot_referencia` | text | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `movil` | text | no |  |
+| `vehiculo_id` | uuid | no |  |
+| `proveedor` | text | no |  |
+| `factura` | text | no |  |
+| `e2` | text | no |  |
+| `s3` | text | no |  |
+| `km` | numeric(14,3) | no |  |
+| `llanta` | text | no |  |
+| `motivo_llanta` | text | no |  |
+| `kit_embrague` | text | no |  |
+| `frenos` | text | no |  |
+| `aceite` | text | no |  |
+| `inyeccion` | text | no |  |
+| `observacion` | text | no |  |
+| `ajuste` | text | no | CONTEO o CIERRE: ajuste de saldo aprobado con clave. |
+| `ajuste_toma` | text | no |  |
+| `ajuste_mes` | text | no |  |
+| `origen` | text | sí | kardex = importado del archivo anterior; manual = ingresado en Inventarios; ot = generado desde la OT (bodega). |
+| `kardex_registro` | text | no |  |
+| `kardex_modificado` | timestamptz | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## novedades_personal
+
+Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `tecnico_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `horas` | numeric(5,2) | no |  |
+| `comentario` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## ordenes_trabajo
 
 Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
@@ -576,6 +1206,34 @@ Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no d
 | `observaciones_recepcion` | text | no | Observaciones generales de la recepción (segmento 1). |
 | `obs_supervisor_mecanica` | text | no | Observación del supervisor en el segmento 4 (trabajos de mecánica). |
 | `obs_supervisor_soldadura` | text | no | Observación del supervisor en el segmento 5 (trabajos de soldadura). |
+| `fecha_compromiso` | date | no | Fecha prometida de entrega. Si está vacía se usa apertura + dias_objetivo_ot. Sirve para OT atrasadas y cumplimiento de fecha. |
+
+## ot_actas_entrega
+
+Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `fecha_hora` | timestamptz | sí |  |
+| `km_salida` | numeric(10,1) | sí |  |
+| `combustible` | text | sí |  |
+| `conductor_id` | uuid | no |  |
+| `recibe_nombre` | text | sí |  |
+| `checklist` | jsonb | sí |  |
+| `observaciones` | text | no |  |
+| `firma_recibe` | text | sí |  |
+| `firma_entrega` | text | sí |  |
+| `entregado_por` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ot_checklist
 
@@ -592,6 +1250,53 @@ Checklist de recepción de la OT (segmento 1).
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## ot_control_calidad
+
+Control de calidad por taller (checklist de Maestros → Listas). Lo hace un usuario distinto de los técnicos de la OT.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `taller` | text | sí |  |
+| `resultado` | text | sí |  |
+| `items` | jsonb | sí |  |
+| `observacion` | text | no |  |
+| `trabajo_reabierto` | uuid | no |  |
+| `motivo_rechazo` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## ot_cotizaciones
+
+Cotizaciones de cada trabajo de tercero (cuadro comparativo).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tercero_id` | uuid | sí |  |
+| `proveedor_id` | uuid | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `iva_pct` | numeric(5,2) | sí |  |
+| `total` | numeric(12,2) | no |  |
+| `plazo_dias` | integer | no |  |
+| `garantia` | text | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ot_hallazgos
 
@@ -662,6 +1367,58 @@ Imprevistos durante el trabajo. Los aprobados no le restan producción al técni
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## ot_repuestos
+
+Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `numero_linea` | integer | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `tecnico_id` | uuid | no | Técnico que retiró el repuesto en ventanilla. |
+| `trabajo_id` | uuid | no | Trabajo de la OT (segmento 4 o 5) al que va el repuesto. Vacío si no corresponde a un trabajo concreto. |
+| `taller` | text | sí | mecanica / soldadura. Sale del trabajo, o lo elige el bodeguero. |
+| `costo_unitario` | numeric | sí | Costo promedio usado al despachar (solo contables; extracontables = 0, sin costo). |
+| `llanta` | text | no |  |
+| `motivo_llanta` | text | no |  |
+| `kit_embrague` | text | no |  |
+| `frenos` | text | no |  |
+| `aceite` | text | no |  |
+| `inyeccion` | text | no |  |
+| `observacion` | text | no |  |
+| `movimiento_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## ot_repuestos_devoluciones
+
+Devoluciones a bodega de una línea de repuesto: cada una genera una entrada en el kardex enlazada a la OT.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `repuesto_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `motivo` | text | sí |  |
+| `movimiento_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## ot_solicitudes
 
 Segmento 2: lo que reporta el chofer. Cada línea termina atendida, no realizada o descartada.
@@ -686,6 +1443,42 @@ Segmento 2: lo que reporta el chofer. Cada línea termina atendida, no realizada
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## ot_terceros
+
+Segmento 7: trabajos enviados a talleres externos. Estados: cotizando → aprobado → en_taller → retornado → facturado.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `numero_linea` | integer | sí |  |
+| `descripcion` | text | sí |  |
+| `taller` | text | sí |  |
+| `trabajo_id` | uuid | no |  |
+| `proveedor_id` | uuid | no |  |
+| `estado` | text | sí |  |
+| `cotizacion_id` | uuid | no |  |
+| `monto_aprobado` | numeric(12,2) | no |  |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `aprobado_nivel` | text | no | supervisor / maestro. Pasado el límite semanal o el monto, solo aprueba el maestro. |
+| `oc_numero` | text | no |  |
+| `fecha_salida` | date | no |  |
+| `fecha_retorno` | date | no |  |
+| `factura_numero` | text | no |  |
+| `factura_valor` | numeric(12,2) | no |  |
+| `garantia_dias` | integer | no |  |
+| `garantia_km` | integer | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ot_trabajo_tecnicos
 
@@ -749,6 +1542,66 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## parametros_preventivos
+
+Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | boolean | sí |  |
+| `ventana_dias` | integer | sí |  |
+| `tope_dias` | integer | sí |  |
+| `proximo_dias` | integer | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## perdidas_insumos
+
+Registro de pérdida de insumos por unidad y chofer.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `fecha` | date | sí |  |
+| `unidad` | text | no |  |
+| `solicitante` | text | no |  |
+| `chofer` | text | no |  |
+| `acta` | text | no |  |
+| `correo` | text | no |  |
+| `insumo` | text | sí |  |
+| `coordinador` | text | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## planes_preventivos
+
+Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `semana` | date | sí |  |
+| `items` | jsonb | sí |  |
+| `por` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## proveedores
 
 Proveedores de repuestos y talleres externos (terceros).
@@ -770,6 +1623,20 @@ Proveedores de repuestos y talleres externos (terceros).
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## recorrido_hunter
+
+Km recorridos por día y por móvil, del reporte de odómetro de Hunter. Clave del móvil como en el kardex (DP37, DC1…).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `km` | jsonb | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## registros_horas
 
@@ -852,6 +1719,36 @@ Historial de respaldos semanales y manuales.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## saldo_inicial
+
+Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_kardex` | text | no |  |
+| `articulo_id` | uuid | sí |  |
+| `codigo` | text | no |  |
+| `nombre` | text | no |  |
+| `tipo` | text | no |  |
+| `saldo_sistema` | numeric(14,3) | no |  |
+| `conteo_fisico` | numeric(14,3) | sí |  |
+| `observacion` | text | no |  |
+| `costo` | numeric | no |  |
+| `criterio` | text | no |  |
+| `nota` | text | no |  |
+| `fecha_creacion` | date | no |  |
+| `conteo_steven` | numeric(14,3) | no |  |
+| `importacion_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## sistemas
 
@@ -945,6 +1842,10 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `jornada_horas` | numeric(4,1) | sí | Horas de trabajo por día. Base de las horas disponibles. |
 | `fecha_ingreso` | date | no | Fecha de ingreso a la empresa (para el saldo de vacaciones). |
 | `contacto_emergencia` | text | no | Contacto autorizado para emergencias. Lo puede editar el propio técnico. |
+| `turno_id` | uuid | no | Turno base de lunes a viernes (diurno o nocturno). Sábado y domingo se marca en la asistencia del día. |
+| `saldo_vacaciones_inicial` | numeric(6,2) | no | Días de vacaciones pendientes a la fecha de arranque (saldo_vacaciones_fecha). Desde ahí el sistema suma 15 días por año y resta lo tomado. |
+| `saldo_vacaciones_fecha` | date | no |  |
+| `saldo_libres_inicial` | numeric(6,2) | no | Días libres a favor (feriados trabajados) a la fecha de arranque. |
 
 ## tipos_vehiculo
 
@@ -962,6 +1863,25 @@ Cabezal, plataforma, recolector, montacargas.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## turnos
+
+Turnos de trabajo: hora de inicio y fin (si termina antes de empezar, cruza la medianoche), descanso y días de la semana (1 = lunes … 7 = domingo).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nombre` | text | sí |  |
+| `hora_inicio` | time without time zone | sí |  |
+| `hora_fin` | time without time zone | sí |  |
+| `descanso_min` | integer | sí |  |
+| `dias` | integer[] | sí |  |
+| `orden` | integer | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## usuarios
 
 Personas que ingresan al sistema (unas 15).
@@ -971,7 +1891,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / supervisor (asesor de servicios / jefe de patio) / bodega / tecnico. |
+| `rol` | text | sí | maestro / supervisor (asesor de servicios / jefe de patio) / bodega / tecnico / compras / controlista (actas de entrega y recepción). |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |
@@ -1012,4 +1932,3 @@ La flota.
 | `cliente_id` | uuid | no | Cliente al que está rentada la unidad (obligatorio si es rentada). |
 | `centro_costo_id` | uuid | no | Centro de costo del gasto. Las rentadas van siempre al centro de clientes (MNTOPL3RAS). |
 | `fecha_ingreso_flota` | date | no | Mes y año en que la unidad ingresó a la flota (día 1). Sirve para calcular la edad. |
-

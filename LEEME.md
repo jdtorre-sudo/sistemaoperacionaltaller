@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -266,6 +266,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/017_fase5_personal.sql` → **Run** (turnos, feriados, asistencia, novedades, vacaciones y días libres, saldos y utilización).
    Y otra con `base_de_datos/018_fase6_tableros.sql` → **Run** (tableros y reportes, producción e historial del técnico, contactos, fecha de compromiso de la OT).
    Y otra con `base_de_datos/019_fase7_compras.sql` → **Run** (módulo de compras y rol Compras).
+   Y otra con `base_de_datos/020_fase8_actas_llantas.sql` → **Run** (actas de unidades con el rol Controlista, llantas y descuentos a choferes).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -441,6 +442,22 @@ Antes (una sola vez):
 5. **Recepción (bodega o compras):** total o parcial, con factura/guía y E2. Los artículos del kardex **entran solos a bodega** (no se tipean de nuevo). Si se anula la recepción, se anulan esas entradas.
 6. **Factura (compras):** número y valor; avisa si supera lo aprobado más la tolerancia (10 %).
 7. **Indicadores:** abiertas, por aprobar, con unidad parada, entregas atrasadas, gasto y días de entrega por proveedor, ahorro frente a la cotización más cara. Excel y PDF.
+
+## 3j. Probar la Fase 8 (actas de unidades y llantas)
+
+Antes (una sola vez):
+- **Maestros → Usuarios:** cree al controlista con el rol **Controlista** (o sume el permiso extra “Actas de unidades”). El supervisor también puede hacer actas.
+- **Maestros → Checklist de accesorios:** ponga el **valor de reposición** de cada accesorio (es lo que se descuenta al chofer si se pierde).
+- **Maestros → Vehículos:** revise que cada unidad tenga su **configuración de ejes** (de ahí salen las posiciones de las llantas).
+
+1. **Entregar unidad** (controlista, en el celular): unidad y chofer, km, combustible, motivo (reingreso, contratación…) → accesorios → **llantas** (toque cada llanta: estado, labrado, marca y serie) → daños → firmas del chofer y de la empresa. La unidad queda asignada al chofer.
+2. **Recibir unidad:** igual, pero cada paso se compara con la última entrega: accesorios que estaban OK y faltan, llantas que empeoraron o cambiaron de serie y daños nuevos. Antes de firmar se ve el resumen de **novedades del chofer**.
+   - Los accesorios perdidos quedan en **Descuentos a choferes** con su valor.
+   - Los daños y las llantas pasan como **hallazgos a la OT** de la unidad (se abre una si no hay). El supervisor ve el aviso en su Inicio.
+3. **Actas → Por unidad / Por chofer:** historial, llantas actuales, daños vigentes y novedades de cada chofer.
+4. **Actas → Descuentos a choferes:** el supervisor o el maestro marca lo que ya se descontó en el rol o lo justifica; Excel y PDF para nómina.
+5. **En la OT → Llantas:** estado de cada posición al ingreso y las novedades del trabajo con su acción (cambio, reparación, rotación, calibración), ligadas al despacho de bodega de la llanta.
+6. Cada acta tiene su **PDF** con accesorios, llantas, daños, novedades y firmas.
 
 ---
 

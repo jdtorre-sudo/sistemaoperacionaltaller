@@ -1,0 +1,279 @@
+# Entrega técnica · Sistema de Gestión del Taller Distrilógico
+
+Documento para el desarrollador que va a mantener el sistema o integrarlo al sistema de la empresa. Explica cómo está armado, dónde está cada cosa, cómo levantar una copia, cómo probar y por dónde conviene integrarlo.
+
+Documentos que acompañan a este:
+
+| Documento | Qué tiene |
+|---|---|
+| `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
+| `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
+| `docs/DICCIONARIO_DATOS.md` | Las 81 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
+
+---
+
+## 1. Qué es
+
+Es una aplicación web (PWA) para el taller de mecánica y soldadura de la flota. Funciona en PC, tablet y celular y se instala como app. Tiene estos módulos:
+
+| Módulo | Qué hace |
+|---|---|
+| **Órdenes de trabajo (OT)** | La OT se llena por segmentos: 1 recepción, 2 solicitud del chofer, 3 hallazgos, 4 mecánica, 5 soldadura, 6 repuestos, 7 terceros, 8 observaciones de técnicos. Después vienen el control de calidad, el acta de entrega con firmas y el cierre con costos. |
+| **Ambientes Mecánica / Soldadura** | Cápsulas por componente, con la secuencia elemento → intervención (tiempo estándar) → datos. Los datos son cantidad, complejidad, técnicos (con reparto de horas) y observación. Desde aquí también se registran imprevistos y trabajos no realizados. |
+| **Bodega / Inventarios** | Es el kardex completo. El despacho a la OT genera la salida sola. Incluye conteos, cierre mensual, componentes con pronóstico de preventivos (km de Hunter), compras históricas, herramientas y pérdidas. |
+| **Compras** | Flujo: solicitud → cotizaciones → aprobación → número de OC de Alpwin → recepción (entra sola al kardex) → factura. La persona de compras aprueba hasta $500; por encima aprueba solo el maestro. |
+| **Actas de unidades** | El controlista registra la entrega y la recepción de cada unidad al chofer: accesorios, llantas por posición, daños y firmas. La recepción se compara con la última entrega: los accesorios perdidos generan descuentos y los daños y llantas pasan como hallazgos a la OT. |
+| **Gestión de personal** | Turnos, feriados, asistencia diaria y novedades. Vacaciones, días libres y permisos, con sus saldos. Calendario del taller y utilización. |
+| **Tableros y reportes** | Indicadores de taller, producción por técnico, mecánica (costo por km y preventivos), soldadura (gasto por causa, zona y edad; fabricar o comprar), bodega y clientes (conciliación de unidades rentadas). |
+| **Portal del técnico** | Perfil, trabajos asignados, historial, producción estándar, calendario y licencias, y contactos. |
+| **Maestros** | Catálogos, técnicos, vehículos, choferes, clientes, proveedores, tarifas, turnos, feriados, listas, parámetros, usuarios y permisos, y exportación. |
+
+**Roles:**
+- `maestro`: puede todo.
+- `supervisor`: opera las OT y gestiona el personal.
+- `bodega`: kardex y despachos.
+- `compras`: el módulo de compras.
+- `controlista`: actas de entrega y recepción de unidades; no ve OT, bodega ni costos.
+- `tecnico`: solo lo suyo y no ve costos.
+
+**Permisos extra**, que se suman a una persona: `bodega`, `aprobar_ajustes`, `gestion_personal`, `ver_costos`, `editar_catalogos`, `compras`, `actas`.
+
+---
+
+## 2. Arquitectura
+
+```
+Navegador (React SPA, PWA)
+   │  supabase-js: login, tablas, vistas y funciones (RPC)
+   ▼
+Supabase ── Auth (usuarios) ── PostgREST (API REST automática) ── PostgreSQL 17
+   ▲                                                      │
+   │ Cloudflare Pages Functions (/api/*)                  │ GitHub Actions
+   │   usuarios.js  crear usuario / cambiar contraseña    │   respaldo-semanal.yml → pg_dump + CSV → Google Drive
+   │   respaldo.js  pide un respaldo manual a GitHub      │   mantener-activo.yml  → evita la pausa del plan gratis
+   │   fotos/[[ruta]].js  fotos en R2 (no activado)
+Cloudflare Pages (hosting del build estático `dist/`)
+```
+
+- **Frontend:** React 18, Vite 6, TypeScript 5, Tailwind 3 con la paleta “industrial” de las maquetas y vite-plugin-pwa.
+  - Excel: `xlsx`. PDF: `jspdf` y la ventana de impresión del navegador. Firmas: `signature_pad`. Caché sin conexión: `idb-keyval`.
+- **Backend:** no hay servidor propio. Toda la lógica de negocio vive en PostgreSQL:
+  - las validaciones, los estados y la numeración;
+  - el kardex y las aprobaciones;
+  - los permisos, con Row Level Security.
+
+  La app escribe casi siempre llamando funciones `security definer` (RPC), no tablas directas.
+- **Cloudflare Pages Functions:** solo para lo que necesita la clave secreta de Supabase, que es crear usuarios y cambiar contraseñas. La autorización se verifica con la sesión del propio usuario, llamando `rpc/es_maestro` con su JWT.
+
+### Cuentas y servicios
+
+Las cuentas están todas a nombre del usuario.
+
+| Servicio | Uso | Notas |
+|---|---|---|
+| GitHub `jdtorre-sudo/sistemaoperacionaltaller` (rama `main`) | Código en producción | Cloudflare publica automáticamente cada cambio en `main`. |
+| Supabase | Base de datos, Auth y API | Plan gratis. Claves nuevas: `sb_publishable_…` y `sb_secret_…`. |
+| Cloudflare Pages | Hosting y Functions | Build `npm run build`, salida `dist`. |
+| Google Drive + Apps Script (`herramientas/google_drive_respaldo.gs`) | Destino de los respaldos | Opcional. |
+
+> **Historial de desarrollo:** el sistema se construyó en otro repositorio (`juandiegotorresotomayor-dot/taller-distrilogico`, rama `claude/sweet-ride-e4l15n`), con un commit por fase. El usuario sube a producción los archivos cambiados a mano, desde el navegador. Al tomar el proyecto, conviene unificar todo en un solo repositorio con flujo normal de git (ramas y pull requests).
+
+### Variables de entorno
+
+| Dónde | Variable | Valor |
+|---|---|---|
+| Cloudflare (build) | `VITE_SUPABASE_URL` | Project URL |
+| Cloudflare (build) | `VITE_SUPABASE_ANON_KEY` | clave **publishable** (pública) |
+| Cloudflare (build) | `NODE_VERSION` | `22` |
+| Cloudflare (Functions) | `SUPABASE_URL` | Project URL |
+| Cloudflare (Functions) | `SUPABASE_SERVICE_ROLE_KEY` | clave **secret**, tipo *Secret* |
+| Cloudflare (Functions, opcional) | `GITHUB_TOKEN`, `GITHUB_REPO` | para el botón “Hacer respaldo ahora” |
+| GitHub Actions secrets | `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DRIVE_SCRIPT_URL`, `DRIVE_SCRIPT_TOKEN` | respaldos y keep-alive |
+
+---
+
+## 3. Estructura del repositorio
+
+```
+base_de_datos/   Scripts SQL numerados (001…019) + INSTALAR_TODO.sql (generado) + 900_datos_ejemplo.sql
+functions/api/   Cloudflare Pages Functions
+src/
+  lib/           Lógica sin pantalla: cliente Supabase, sesión, catálogos, OT, kardex (motor.ts), personal, tableros, compras
+  components/    Piezas reutilizables (ui.tsx, TablaKardex, Tableros, FirmaPad, Diagrama, ot/*)
+  paginas/       Una por pantalla o módulo; inventario/ con las pestañas del kardex
+pruebas/         Pruebas SQL y de navegador (Playwright) + entorno local que imita Supabase
+referencias/     Especificación y maquetas originales
+docs/            Diccionario de datos y este documento
+herramientas/    Apps Script de Google Drive (respaldos)
+.github/         Workflows de respaldo y keep-alive
+```
+
+**Archivos clave del frontend:**
+- `src/lib/sesion.tsx`: sesión y permisos (`tiene()`, `puede()`). Replica la regla de `tiene_permiso()` de la base.
+- `src/lib/menu.ts`: el menú por rol.
+- `src/App.tsx`: las rutas, con HashRouter.
+- `src/lib/catalogos.ts`: catálogos en caché (IndexedDB) con versión.
+- `src/lib/cola.ts`: cola sin conexión para la apertura de OT y las actas. Se reenvía al volver la red, sin duplicar, porque usa `id_local`.
+- `src/lib/motor.ts`: el **motor del kardex**, portado de `referencias/kardex_bodega.html`. Calcula sobre una “foto” de la base: saldos, cierres, despachos, componentes, pronóstico de preventivos y reportes. Se verificó contra el kardex original con datos reales (476 filas de pronóstico, 307 sugerencias y saldos idénticos). **No cambie sus cálculos sin volver a compararlo.**
+
+---
+
+## 4. Base de datos
+
+### Orden de los scripts
+
+| Script | Contenido |
+|---|---|
+| 001–006 | Sistema anterior (actas de entrega y recepción, OT simple). Se conservan sus datos. |
+| 007 | Unificación de la Fase 1: roles, permisos, `tiene_permiso()`, maestros y RLS de todas las tablas. |
+| 008 | Lo propio de Supabase: trigger `tg_nuevo_usuario_auth` (crea la ficha en `usuarios` al registrarse en Auth; nace inactiva). |
+| 009–011 | OT por segmentos, ambientes y tempario de mecánica. |
+| 012 | GRANTs a `authenticated`. **Los proyectos nuevos de Supabase no los traen por defecto.** |
+| 013–015 | Inventarios y kardex: importación, bodega y despacho a la OT, conteos, cierre, componentes y Hunter. |
+| 016 | Terceros, control de calidad, acta de entrega, cierre y costos. |
+| 017 | Gestión de personal. |
+| 018 | Tableros, portal del técnico, contactos y fecha de compromiso de la OT. |
+| 019 | Compras y rol `compras`. |
+| 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
+
+Sobre los scripts:
+- Todos se pueden **ejecutar más de una vez** (`if not exists`, `create or replace`, `on conflict do nothing`).
+- `INSTALAR_TODO.sql` se genera con `sh base_de_datos/generar_instalar_todo.sh`. Ese archivo se usa para una base nueva; en una base en uso se ejecuta solo el script nuevo.
+
+### Convenciones (respételas en todo lo nuevo)
+
+- **Nada se borra.** El trigger `t0_sin_borrar` impide `DELETE`. Se anula con `anulado`, `anulado_motivo` (obligatorio), `anulado_por` y `anulado_en`.
+- **Auditoría:** `creado_en`, `creado_por`, `actualizado_en` y `actualizado_por` los llena `tg_columnas_comunes`. Cada cambio queda en `bitacora_auditoria`.
+- **Tablas nuevas:** después de crear una tabla hay que ejecutar `select aplicar_reglas_comunes();`, que pone los triggers anteriores en todas las tablas.
+- **Usuario que opera:** `usuario_actual()` lee `request.jwt.claim.sub`. También existen `rol_actual()`, `tecnico_actual()`, `es_maestro()`, `tiene_permiso(p)` y `es_jefe()`.
+- **Permisos:** las tablas tienen RLS. Las escrituras de negocio van por funciones `security definer` que validan permisos y reglas, y devuelven mensajes en español listos para mostrar.
+- **Costos ocultos:** las columnas de costo en las vistas usan `case when (select tiene_permiso('ver_costos')) …`. El `(select …)` es a propósito, para que se evalúe una sola vez y no por fila.
+- **Numeración:** `siguiente_numero('OT'|'SC'|'AR'|'AE')` produce `OT-2026-00001`. Es correlativa por año.
+- **Parámetros:** tabla `configuracion`, leída con `parametro_num(clave, defecto)`. Se editan en Maestros → Parámetros.
+- **Zona horaria:** las fechas de negocio se calculan en `America/Guayaquil`.
+- **Banderas de sesión** (`set_config('taller.x','si', true)`), para que ciertas escrituras solo se hagan desde su flujo:
+  - `taller.importando`: importación del kardex;
+  - `taller.desde_ot`: despacho desde la OT;
+  - `taller.compra`: entrada por compra;
+  - `taller.ajuste` y `taller.cierre`: ajustes y cierre de mes.
+
+### Tablas por módulo
+
+El detalle de cada columna está en `docs/DICCIONARIO_DATOS.md`.
+
+| Módulo | Tablas principales |
+|---|---|
+| Seguridad | `usuarios`, `bitacora_auditoria`, `clave_aprobacion`, `configuracion`, `contadores_documento` |
+| Maestros | `tecnicos`, `tarifas_tecnico`, `turnos`, `feriados`, `vehiculos`, `tipos_vehiculo`, `configuraciones_ejes`, `conductores`, `clientes`, `centros_costo`, `proveedores`, `sistemas`, `elementos`, `intervenciones`, `complejidades`, `sistemas_preventivos`, `listas_valores`, `items_checklist` |
+| OT | `ordenes_trabajo`, `ot_solicitudes`, `ot_hallazgos`, `ot_trabajos`, `ot_trabajo_tecnicos`, `ot_imprevistos`, `ot_inspecciones`, `ot_checklist`, `danos_vehiculo`, `comentarios_ot`, `historial_estados_ot` |
+| Cierre | `ot_terceros`, `ot_cotizaciones`, `ot_control_calidad`, `ot_actas_entrega` |
+| Kardex | `articulos`, `articulos_costos`, `saldo_inicial`, `movimientos_inventario`, `ot_repuestos`, `ot_repuestos_devoluciones`, `inv_tomas`, `inv_toma_lineas`, `inv_conteos_mes`, `inv_cierres`, `cambios_componentes`, `recorrido_hunter`, `planes_preventivos`, `parametros_preventivos`, `compras` (histórico), `herramientas_prestamos`, `perdidas_insumos`, `kardex_importado`, `importaciones_kardex` |
+| Compras | `compras_solicitudes`, `compras_lineas`, `compras_cotizaciones`, `compras_cotizacion_items`, `compras_recepciones`, `compras_recepcion_items` |
+| Actas y llantas | `actas_entrega`, `actas_recepcion`, `checklist_entrega`, `checklist_recepcion`, `danos_vehiculo`, `llantas_registro`, `actas_novedades` |
+| Personal | `asistencia`, `novedades_personal`, `ausencias` |
+| Sistema anterior | `lineas_trabajo`, `repuestos*`, `registros_horas`, `archivos` (firmas de actas antiguas en Storage) |
+
+### Funciones principales (RPC)
+
+| Módulo | Funciones |
+|---|---|
+| OT | `abrir_ot`, `guardar_trabajo`, `cambiar_estado_ot` (valida las condiciones de cierre), `condiciones_cierre_ot`, `tiempos_estado_ot`, `fijar_fecha_compromiso` |
+| Bodega | `despachar_repuesto`, `editar_repuesto`, `anular_repuesto`, `devolver_repuesto` |
+| Kardex | `importar_kardex_iniciar` / `_lote` / `_finalizar`, `crear_toma`, `registrar_conteo_toma`, `aprobar_toma`, `cerrar_mes`, `reabrir_mes`, `cargar_recorrido` (Hunter), `buscar_movimientos` |
+| Cierre | `guardar_tercero`, `guardar_cotizacion`, `aprobar_cotizacion`, `seguimiento_tercero`, `registrar_control_calidad`, `registrar_acta_entrega` |
+| Personal | `guardar_asistencia`, `registrar_ausencia`, `resolver_ausencia`, `calendario_personal`, `utilizacion_personal` |
+| Tableros | `tablero_taller`, `tablero_mecanica`, `tablero_soldadura`, `tablero_clientes`, `produccion_tecnico`, `historial_tecnico`, `contactos_taller` |
+| Actas y llantas | `registrar_acta_completa` (acta + firmas + llantas + novedades + OT en una llamada, reintentable por `id_local`), `resolver_descuentos`, `corregir_valor_descuento`, `guardar_llantas_ot`, `anular_llanta` |
+| Compras | `guardar_solicitud_compra`, `guardar_cotizacion_compra`, `elegir_cotizacion_compra`, `resolver_aprobacion_compra`, `registrar_oc_compra`, `recibir_compra`, `anular_recepcion_compra`, `registrar_factura_compra`, `tablero_compras` |
+
+**Vistas útiles:** `v_ot_lista`, `v_ot_trabajos`, `v_ot_costos`, `v_costos_trabajo`, `v_ot_repuestos`, `v_saldos_articulo`, `v_movimientos_inventario`, `v_compras`, `v_compras_lineas`, `v_saldos_personal`, `v_actas`, `v_actas_novedades`, `v_llantas_actual` y `v_diccionario_datos`.
+
+---
+
+## 5. Levantar una copia y probar
+
+### Copia en Supabase (recomendado para desarrollar)
+
+1. Cree un proyecto nuevo de Supabase.
+2. En el SQL Editor ejecute `base_de_datos/INSTALAR_TODO.sql` y, si quiere datos de prueba, `900_datos_ejemplo.sql`.
+3. En local, cree `.env.local` con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, y luego ejecute `npm install` y `npm run dev`.
+4. El primer usuario se crea en Supabase → Authentication. Después se le pone `rol = 'maestro'` y `activo = true` en la tabla `usuarios`.
+5. Para trabajar con datos reales, restaure un respaldo: el `base_completa.sql` de la carpeta de Drive. Las instrucciones están en el `LEEME.md`, sección 5.
+
+### Entorno de pruebas local (sin Supabase)
+
+Las pruebas automáticas corren contra:
+- PostgreSQL local (puerto 55432, socket en `/tmp/pgtest`);
+- PostgREST 12 (`pruebas/postgrest.conf`, puerto 3001);
+- `pruebas/servidor_simulado.mjs`, que imita `/auth/v1`, `/rest/v1` y `/storage/v1` de Supabase en el puerto 54321;
+- Vite en el puerto 5173.
+
+```bash
+sh pruebas/reiniciar_bd.sh          # recrea la base: simular_supabase + INSTALAR_TODO + datos de ejemplo + usuarios de prueba
+node pruebas/servidor_simulado.mjs  # (en otra terminal)
+npx vite --port 5173                # (en otra terminal; .env.local apuntando a http://localhost:54321 y la anon del simulador)
+```
+
+Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`, `control` (controlista) y `tecnico`. Todos tienen la contraseña `prueba123`.
+
+| Prueba | Antes de correrla | Qué cubre |
+|---|---|---|
+| `prueba_maestros.sql`, `prueba_ot.sql`, `prueba_flujo.sql` | — | Fases 1 y 2 |
+| `prueba_bodega.sql`, `prueba_kardex3c.sql` | — | Kardex y bodega |
+| `prueba_cierre.sql` | — | Fase 4 |
+| `prueba_personal.sql` | — | Fase 5 |
+| `prueba_tableros.sql` | `preparar_fase6.sql` | Fase 6 |
+| `prueba_compras.sql` | — | Fase 7 |
+| `prueba_actas.sql` | — | Fase 8 |
+| `prueba_fase1.cjs` … `prueba_fase7.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+
+Notas:
+- Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.
+- Las pruebas de navegador de las entregas 3a–3c necesitan el `inventario_datos.json` real del kardex. Ese archivo **no está en el repositorio** porque tiene datos de la empresa; se carga con `pruebas/prueba_importar_kardex.mjs <json>`.
+
+---
+
+## 6. Cómo se publica hoy
+
+1. **Cambios de base de datos:** se ejecuta en el SQL Editor de Supabase el script nuevo (`0NN_….sql`). No se ejecuta `INSTALAR_TODO.sql` sobre una base en uso.
+2. **Cambios de la app:** se suben a `main` en GitHub y Cloudflare Pages compila y publica solo. Las Functions se publican en el mismo despliegue.
+3. **Variables de Cloudflare:** si cambian, hay que volver a desplegar para que se apliquen.
+
+---
+
+## 7. Puntos de integración recomendados
+
+Ordenados de menor a mayor esfuerzo:
+
+1. **API REST (PostgREST de Supabase):**
+   - Cualquier sistema puede leer las vistas y llamar las funciones con un JWT de un usuario del sistema. Conviene crear un usuario técnico con el rol y permisos justos para la integración.
+   - Todas las reglas y permisos se respetan solas, porque están en la base.
+   - Integraciones naturales:
+     - costos por OT para contabilidad: `v_ot_costos` y `v_costos_trabajo`;
+     - consumos de bodega: `v_movimientos_inventario`;
+     - compras para cruzar con Alpwin: `v_compras`, que trae `oc_numero` y la factura, y `compras_recepciones.e2`;
+     - personal y nómina: `asistencia`, `ausencias` y `v_saldos_personal`;
+     - descuentos a choferes por accesorios perdidos: `v_actas_novedades` (`tipo = 'accesorio'`);
+     - conciliación de clientes: `tablero_clientes`.
+2. **Lectura directa de la base:** crear en Postgres un rol de solo lectura sobre vistas específicas, para reportes o un data warehouse. No dé acceso de escritura directa a las tablas: saltarse las funciones rompe las reglas del kardex y de los estados.
+3. **Escritura desde otro sistema:** use las mismas funciones RPC que usa la app (por ejemplo `guardar_solicitud_compra` o `despachar_repuesto`), nunca `INSERT` directos.
+4. **Login único:** Supabase Auth admite proveedores externos (OAuth; SAML en planes pagos). La ficha de `usuarios` está ligada a `auth.users` por el mismo `id`.
+5. **Migración completa a otra plataforma:** todo es PostgreSQL estándar con UUID, y lo único propio de Supabase es el esquema `auth` y el trigger de 008.
+   - En otro servidor basta con fijar `request.jwt.claim.sub` en cada conexión para que `usuario_actual()` y los permisos funcionen.
+   - La app usa supabase-js solo para Auth, PostgREST y RPC, así que se puede reemplazar por PostgREST propio o por una API.
+
+---
+
+## 8. Pendientes y deuda técnica conocida
+
+| Tema | Detalle |
+|---|---|
+| **Corte del kardex** | Falta importar el `inventario_datos.json` final el día del cambio (Inventarios → Importar kardex). Desde ese día bodega trabaja solo en el sistema. |
+| **Fotos (R2)** | No activadas. La versión corregida de `functions/api/fotos/[[ruta]].js` está en el repositorio de desarrollo, pero no en producción, porque la carga web de GitHub no acepta los corchetes del nombre. Súbala con git cuando se active R2. |
+| **Clave secreta** | Ya se rotó una vez. Rótela de nuevo al terminar la entrega y retire los accesos temporales. |
+| **`xlsx` 0.18.5** | Es la última versión publicada en npm y tiene avisos de seguridad conocidos. Solo se usa para leer archivos que suben usuarios internos y para generar Excel. Conviene migrar a la distribución actual de SheetJS o a otra librería. |
+| **ESLint** | No está configurado. `npm run build` corre `tsc --noEmit` (TypeScript estricto). |
+| **Plan gratis** | Supabase pausa la base tras días sin uso; lo evita `mantener-activo.yml`. Revise los límites (base de 500 MB, cantidad de usuarios) al crecer. |
+| **Sección 6 del LEEME** | Menciona archivos del sistema anterior (003, 005). Para lo actual vale este documento. |
+| **Formato `anterior` de OT** | Las OT del sistema previo se conservan (`ordenes_trabajo.formato = 'anterior'`) y solo se consultan en la exportación. |

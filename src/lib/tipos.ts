@@ -1,6 +1,6 @@
-export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras'
+export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista'
 /** Permisos que se pueden sumar a una persona además de su rol. */
-export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | 'ver_costos' | 'editar_catalogos' | 'compras'
+export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | 'ver_costos' | 'editar_catalogos' | 'compras' | 'actas'
 /** Todo lo que se puede consultar con tiene(): los permisos extra + operar_ot y maestro. */
 export type Permiso = PermisoExtra | 'operar_ot' | 'maestro'
 export type Taller = 'mecanica' | 'soldadura'
@@ -16,7 +16,7 @@ export interface Vehiculo {
   cliente_id: string | null; centro_costo_id: string | null; fecha_ingreso_flota: string | null
 }
 export interface Conductor { id: string; cedula: string; nombres: string; apellidos: string; telefono: string | null; correo: string | null; activo: boolean }
-export interface ItemChecklist { id: string; nombre: string; grupo: string; tipo_vehiculo_id: string | null; orden: number; activo: boolean }
+export interface ItemChecklist { id: string; nombre: string; grupo: string; tipo_vehiculo_id: string | null; orden: number; activo: boolean; valor_reposicion?: number | null }
 export interface Sistema { id: string; nombre: string; orden: number; activo: boolean; taller: Taller; icono: string | null; descripcion: string | null; aplica_complejidad: boolean }
 export interface Elemento { id: string; sistema_id: string; nombre: string; orden: number; activo: boolean; costo_pieza_nueva?: number | null }
 export interface Intervencion {
@@ -36,7 +36,7 @@ export interface Tecnico {
 }
 export interface Turno { id: string; nombre: string; hora_inicio: string; hora_fin: string; descanso_min: number; dias: number[]; orden: number; activo: boolean }
 export interface Repuesto { id: string; codigo: string; descripcion: string; unidad: string; activo: boolean }
-export interface ConfigEjes { id: string; nombre: string }
+export interface ConfigEjes { id: string; nombre: string; numero_ejes: number; numero_llantas: number }
 
 export type Resultado = 'ok' | 'falta' | 'danado'
 export interface FilaChecklist { item_checklist_id: string; resultado?: Resultado; observacion?: string }

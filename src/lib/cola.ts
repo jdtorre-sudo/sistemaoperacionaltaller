@@ -8,7 +8,7 @@ import { invalidarCatalogos } from './catalogos'
 
 export interface ItemCola {
   id_local: string
-  tipo: 'acta_recepcion' | 'acta_entrega' | 'ot'
+  tipo: 'acta_recepcion' | 'acta_entrega' | 'ot' | 'acta_completa'
   creado: string
   descripcion: string             // "DC001 · GSA-4512"
   carpeta: string                 // placa o código, para la ruta de archivos
@@ -54,6 +54,11 @@ export async function subirArchivo(ruta: string, contenido: Blob) {
 }
 
 async function procesarItem(item: ItemCola): Promise<ItemCola> {
+  if (item.tipo === 'acta_completa') {
+    // Acta de unidades (Fase 8): todo, firmas incluidas, en una sola llamada que no duplica si se reintenta
+    const r = ok(await supabase.rpc('registrar_acta_completa', { p_tipo: item.payload.tipo, p: item.payload })) as Record<string, string>
+    return { ...item, acta_id: r.acta_id, numero: r.numero, resultado: r, error: undefined }
+  }
   if (item.tipo === 'ot') {
     const r = ok(await supabase.rpc('abrir_ot', { p: item.payload })) as Record<string, string>
     return { ...item, numero: r.ot_numero, resultado: r, error: undefined }
@@ -94,7 +99,7 @@ export function procesarCola(): Promise<void> {
           const c = await leerCola()
           await guardarCola(c.filter(x => x.id_local !== original.id_local))
           const env = await leerEnviados()
-          await set(CLAVE_ENVIADOS, [{ ...listo, firmas: undefined }, ...env].slice(0, 30))
+          await set(CLAVE_ENVIADOS, [{ ...listo, firmas: undefined, payload: listo.tipo === 'acta_completa' ? { tipo: listo.payload.tipo } : listo.payload }, ...env].slice(0, 30))
           invalidarCatalogos() // cambió la lectura o el conductor asignado del vehículo
           avisar()
         } catch (e) {

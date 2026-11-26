@@ -1,0 +1,95 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Ficha de un acta de unidad: datos, accesorios, llantas, daños, novedades, firmas y PDF.
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useSesion } from '../lib/sesion'
+import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
+import { supabase, ok } from '../lib/supabase'
+import { fechaHora, lectura, nombreDano, nombreMotivoActa, nombreResultado } from '../lib/formato'
+import { fM } from '../lib/inventario'
+import { leerActa, NOMBRE_DESCUENTO, NOMBRE_NOVEDAD } from '../lib/actas'
+import { ejesDe, nombreEstadoLlanta, nombrePosicion, todasLasPosiciones } from '../lib/llantas'
+import { svgCompleto, COLOR_MARCA, VISTAS } from '../lib/diagramas'
+import { printDoc } from '../lib/reportesKardex'
+import { Aviso, BotonAnular, Cargando, Pildora, TituloSeccion, useToast } from '../components/ui'
+import DiagramaLlantas from '../components/Llantas'
+
+type Datos = Awaited<ReturnType<typeof leerActa>>
+const esc = (v: unknown) => v == null ? '' : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c])
+
+export default function ActaFicha() {
+  const { tipo: t, id } = useParams()
+  const tipo = t === 'recepcion' ? 'recepcion' : 'entrega'
+  const { tiene, perfil } = useSesion()
+  const toast = useToast()
+  const [d, setD] = useState<Datos | null>(null)
+  const [cat, setCat] = useState<Catalogos | null>(null)
+  const [error, setError] = useState('')
+  const cargar = () => leerActa(tipo, id!).then(setD).catch(e => setError((e as Error).message))
+  useEffect(() => { void cargar(); cargarCatalogos().then(setCat).catch(() => undefined) }, [tipo, id])
+  if (error) return <Aviso tipo="mal">{error}</Aviso>
+  if (!d || !cat) return <Cargando />
+  const { a, checklist, danos, llantas, novedades } = d
+  const veh = cat.vehiculos.find(v => v.id === a.vehiculo_id), tv = cat.tipos.find(x => x.id === veh?.tipo_vehiculo_id)
+  const conf = cat.ejes.find(e => e.id === veh?.configuracion_ejes_id)
+  const ejes = ejesDe(conf?.numero_ejes || 2, conf?.numero_llantas || 6)
+  const posiciones = [...todasLasPosiciones(ejes), ...Object.keys(llantas).filter(p => !todasLasPosiciones(ejes).includes(p))]
+  const rec = tipo === 'recepcion'
+  const item = (idItem: string) => cat.items.find(i => i.id === idItem)
+
+  function pdf() {
+    const fila = (k: string, v: unknown) => `<tr><th style="width:28%">${esc(k)}</th><td>${esc(v)}</td></tr>`
+    const vistas = tv ? VISTAS.filter(v => danos.some(x => x.vista === v.k)).map(v => `<div style="display:inline-block;width:48%;margin:1%">${svgCompleto(tv.diagrama, v.k, danos.filter(x => x.vista === v.k).map(x => ({ n: x.numero_marca, x: Number(x.posicion_x), y: Number(x.posicion_y), color: rec ? COLOR_MARCA.nuevo : COLOR_MARCA.preexistente })))}<div class="mute">${esc(v.n)}</div></div>`).join('') : ''
+    const html = `<table>${fila('Unidad', `${a.codigo}${a.placa ? ' · ' + a.placa : ''}`)}${fila('Chofer', `${a.conductor} · C.I. ${a.conductor_cedula || ''}`)}${fila('Fecha', fechaHora(a.fecha_hora))}
+      ${fila('Motivo', nombreMotivoActa(a.motivo))}${fila(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km'))}${fila('Combustible', a.combustible)}
+      ${fila(rec ? 'Recibió' : 'Entregó', a.responsable)}${a.observaciones ? fila('Observaciones', a.observaciones) : ''}${rec && a.referencia ? fila('Comparada con', a.referencia) : ''}</table>
+      <h2>Accesorios y documentos</h2><table><thead><tr><th>Ítem</th><th>Estado</th><th>Observación</th></tr></thead><tbody>${checklist.map(c => `<tr><td>${esc(item(c.item_checklist_id)?.nombre)}</td><td>${esc(nombreResultado(c.resultado))}</td><td>${esc(c.observacion)}</td></tr>`).join('')}</tbody></table>
+      <h2>Llantas</h2><table><thead><tr><th>Posición</th><th>Estado</th><th>Labrado</th><th>Marca</th><th>Serie</th><th>Observación</th></tr></thead><tbody>${posiciones.filter(p => llantas[p]).map(p => { const l = llantas[p]; return `<tr><td>${esc(nombrePosicion(p))}</td><td>${esc(nombreEstadoLlanta(l.estado))}</td><td>${esc(l.labrado_mm ?? '')}</td><td>${esc(l.marca)}</td><td>${esc(l.serie)}</td><td>${esc(l.observacion)}</td></tr>` }).join('')}</tbody></table>
+      <h2>${rec ? 'Daños nuevos' : 'Daños de la unidad'}</h2>${danos.length ? `${vistas}<table><thead><tr><th>#</th><th>Vista</th><th>Tipo</th><th>Descripción</th></tr></thead><tbody>${danos.map(x => `<tr><td>${x.numero_marca}</td><td>${esc(x.vista)}</td><td>${esc(nombreDano(x.tipo_dano))}</td><td>${esc(x.descripcion)}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Sin daños marcados.</p>'}
+      ${rec ? `<h2>Novedades frente a la entrega ${esc(a.referencia || '')}</h2>${novedades.length ? `<table><thead><tr><th>Tipo</th><th>Detalle</th><th>Antes</th><th>Ahora</th><th class="n">Valor</th><th>Descuento</th></tr></thead><tbody>${novedades.map((n: any) => `<tr><td>${esc(NOMBRE_NOVEDAD[n.tipo])}</td><td>${esc(n.descripcion)}</td><td>${esc(n.antes)}</td><td>${esc(n.ahora)}</td><td class="n">${n.valor != null ? esc(fM(n.valor)) : ''}</td><td>${esc(NOMBRE_DESCUENTO[n.descuento]?.[0])}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Sin novedades.</p>'}` : ''}
+      <h2>Firmas</h2><div style="display:flex;gap:30px">${[[a.firma_conductor_png, `Chofer: ${a.conductor}`], [a.firma_responsable_png, `${rec ? 'Recibe' : 'Entrega'} por la empresa: ${a.responsable || ''}`]].map(([img, n]) => `<div style="flex:1;text-align:center">${img ? `<img src="${img}" style="height:90px;max-width:100%">` : '<div style="height:90px"></div>'}<div style="border-top:1px solid #333">${esc(n)}</div></div>`).join('')}</div>
+      ${a.anulado ? `<p class="neg"><b>ANULADA:</b> ${esc(a.anulado_motivo)}</p>` : ''}`
+    printDoc(`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`, html, perfil?.nombre_completo, 'Actas de entrega y recepción de unidades')
+  }
+
+  return (
+    <section className="space-y-5 max-w-6xl">
+      <TituloSeccion icono={rec ? 'fa-truck-ramp-box' : 'fa-key'} titulo={`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`}
+        subtitulo={`${a.codigo}${a.placa ? ' · ' + a.placa : ''} · ${a.conductor} · ${fechaHora(a.fecha_hora)}`}>
+        <div className="flex gap-2"><Link to="/actas" className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</Link>
+          <button type="button" className="btn-rojo" onClick={pdf}><i className="fa-solid fa-file-pdf" />PDF del acta</button></div>
+      </TituloSeccion>
+      {a.anulado && <Aviso tipo="mal"><b>ANULADA:</b> {a.anulado_motivo}</Aviso>}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+        {[['Motivo', nombreMotivoActa(a.motivo)], [tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km')], ['Combustible', a.combustible], [rec ? 'Recibió' : 'Entregó', a.responsable || '—']].map(([k, v]) => (
+          <div key={k} className="tarjeta p-3"><p className="text-[10px] font-bold uppercase text-slate-400">{k}</p><p className="font-bold text-slate-800">{v}</p></div>))}
+      </div>
+      {a.observaciones && <p className="text-xs"><b>Observaciones:</b> {a.observaciones}</p>}
+
+      {rec && <div className="tarjeta p-4 space-y-2" data-novedades-acta>
+        <h3 className="font-extrabold text-industrial-navy text-sm">Novedades frente a la entrega {a.referencia || '(no había entrega)'}</h3>
+        {!novedades.length ? <p className="text-xs text-slate-400">Sin novedades.</p> : novedades.map((n: any) => (
+          <div key={n.id} className={'flex flex-wrap items-center gap-2 text-xs border-b border-slate-100 pb-1 ' + (n.anulado ? 'opacity-50 line-through' : '')}>
+            <Pildora tipo={n.tipo === 'accesorio' ? 'mal' : 'alerta'}>{NOMBRE_NOVEDAD[n.tipo]}</Pildora><span className="flex-1">{n.descripcion}</span>
+            {n.valor != null && <b>{fM(n.valor)}</b>}{n.tipo === 'accesorio' && <Pildora tipo={NOMBRE_DESCUENTO[n.descuento][1]}>{NOMBRE_DESCUENTO[n.descuento][0]}</Pildora>}
+            {n.ot_numero && (tiene('operar_ot') ? <Link className="text-industrial-blue font-bold" to={`/ot/${n.orden_trabajo_id}`}>{n.ot_numero}</Link> : <span className="text-slate-500">{n.ot_numero}</span>)}
+          </div>))}
+      </div>}
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Accesorios y documentos</h3>
+          <div className="grid sm:grid-cols-2 gap-1 text-xs">{checklist.map(c => <p key={c.item_checklist_id} className={c.resultado !== 'ok' ? 'text-industrial-red font-bold' : ''}>{nombreResultado(c.resultado)} · {item(c.item_checklist_id)?.nombre}{c.observacion ? ` (${c.observacion})` : ''}</p>)}</div></div>
+        <div className="tarjeta p-4"><DiagramaLlantas ejes={ejes} valores={llantas} titulo="Llantas" /></div>
+      </div>
+      <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">{rec ? 'Daños nuevos' : 'Daños de la unidad'}</h3>
+        {!danos.length ? <p className="text-xs text-slate-400">Sin daños marcados.</p> : danos.map(x => <p key={x.numero_marca} className="text-xs"><span className="bg-red-700 text-white rounded-full px-1.5 font-bold mr-1">{x.numero_marca}</span>{nombreDano(x.tipo_dano)} · {x.vista} · {x.descripcion}</p>)}</div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        {[[a.firma_conductor_png, `Chofer · ${a.conductor}`], [a.firma_responsable_png, `${rec ? 'Recibe' : 'Entrega'} por la empresa · ${a.responsable || ''}`]].map(([img, n]) => (
+          <div key={n} className="tarjeta p-3 text-center text-xs">{img ? <img src={img} alt={`Firma ${n}`} className="h-24 mx-auto" /> : <p className="text-slate-400 py-8">Firma en el archivo del sistema anterior</p>}<p className="border-t border-slate-300 pt-1 font-bold">{n}</p></div>))}
+      </div>
+      {!a.anulado && tiene('actas') && <div className="flex justify-end"><BotonAnular texto="Anular acta" onAnular={async m => {
+        try { ok(await supabase.from(rec ? 'actas_recepcion' : 'actas_entrega').update({ anulado: true, anulado_motivo: m }).eq('id', a.id)); toast('Acta anulada'); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') }
+      }} /></div>}
+    </section>
+  )
+}

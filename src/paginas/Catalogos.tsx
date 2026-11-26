@@ -297,8 +297,10 @@ export const SistemasPreventivos = () => <PantallaCatalogo tabla="sistemas_preve
     { k: 'orden', n: 'Orden', tipo: 'numero', enLista: false }, { k: 'activo', n: 'Activo', tipo: 'si_no' }
   ]} />
 
-export const ItemsChecklist = () => <PantallaCatalogo tabla="items_checklist" titulo="Checklist de recepción" orden="orden" permiso="maestro"
+export const ItemsChecklist = () => <PantallaCatalogo tabla="items_checklist" titulo="Checklist de accesorios y documentos" orden="orden" permiso="maestro"
+  subtitulo="Se revisa al recibir la unidad en la OT y en las actas de entrega y recepción. El valor de reposición es lo que se descuenta al chofer si el accesorio se pierde."
   campos={[{ k: 'nombre', n: 'Elemento', requerido: true },
+    { k: 'valor_reposicion', n: 'Valor de reposición $ (descuento si falta)', tipo: 'numero' },
     { k: 'grupo', n: 'Grupo', tipo: 'seleccion', requerido: true, opciones: () => ['Seguridad', 'Documentos', 'Exterior', 'Carga'].map(g => ({ k: g, n: g })) },
     { k: 'tipo_vehiculo_id', n: 'Solo para tipo (vacío = todos)', tipo: 'seleccion', opciones: c => c.tipos.map(t => ({ k: t.id, n: t.nombre })) },
     { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />
