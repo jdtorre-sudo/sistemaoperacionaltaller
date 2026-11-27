@@ -59,8 +59,8 @@ Principios que se respetan en todo el sistema:
 | **Supervisor** | Asesor de servicio / jefe de patio | Abre y cierra OT, trabajos, imprevistos, terceros, asistencia, actas, parados, tablero del día | Costos (salvo permiso), nómina, cartera |
 | **Líder de taller** | Ojos del supervisor en mecánica o soldadura | Trabajos, técnicos, novedades (no las aprueba), inspección, calidad **solo de su taller**; bodega de soldadura | Abrir/cerrar OT, terceros, rescates, compras, costos |
 | **Técnico** | Mecánicos y soldadores | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates | Cambiar estados, ver costos |
-| **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura | Aprobar ajustes y cambios (salvo permiso) |
-| **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores | Aprobar más de $500 |
+| **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura, llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
+| **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
 | **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación | Ver costos; aprobar sus descuentos |
 | **Proveedor** | Talleres y proveedores externos | Su portal: cotiza lo que se le pide, proformas, avance, factura XML, estado de pagos | Ver cualquier otra cosa del sistema |
@@ -84,6 +84,8 @@ Principios que se respetan en todo el sistema:
 | Descuento de ventas | Maestro o gerente | Márgenes en Ventas → Líneas y márgenes |
 | Plan de pagos de la cartera | Maestro o gerente | — |
 | Descuento a choferes por accesorios | Supervisor o maestro | Valor de reposición en Maestros → Checklist |
+| Aplicar mínimo y máximo sugeridos al kardex | Bodega, gerente o maestro | Compras → Análisis (`compras_cobertura_dias`, `compras_seguridad_dias`) |
+| Ficha técnica de un modelo o de un carro | Bodega, supervisor, gerente o maestro | Flota → Fichas técnicas |
 
 ---
 
@@ -392,8 +394,8 @@ Todo exporta a **Excel y PDF**.
 
 ## 15. Maestros y configuración
 
-- **Catálogos:** vehículos (con tonelaje y bines), choferes, técnicos, tarifas, clientes, proveedores (con datos de retención), centros de costo, tipos de vehículo, configuraciones de ejes, checklist de accesorios (valor de reposición), catálogo de soldadura y mecánica, complejidad, intervalos preventivos, turnos, feriados, tipos de parada, listas.
-- **Plantillas de Excel:** técnicos, choferes, proveedores, clientes y **usuarios** se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica.
+- **Catálogos:** vehículos (con tonelaje y bines), choferes, técnicos, tarifas, clientes, proveedores (con datos de retención), centros de costo, tipos de vehículo, configuraciones de ejes, checklist de accesorios (valor de reposición), catálogo de soldadura y mecánica, complejidad, intervalos preventivos, turnos, feriados, tipos de parada, **componentes de la ficha técnica** (aceites y filtros, con qué mantenimiento se cambian), listas.
+- **Plantillas de Excel:** técnicos, choferes, proveedores, clientes, **usuarios** y **fichas técnicas** (en Flota → Fichas técnicas) se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica.
 - **Parámetros** (Maestros → Parámetros y clave):
 
 | Parámetro | Valor | Para qué |
@@ -416,6 +418,11 @@ Todo exporta a **Excel y PDF**.
 | `venta_validez_dias` / `venta_redondeo` | 15 / 0,05 | Ventas |
 | `agente_retencion_iva` | si | Si la empresa retiene IVA |
 | `centro_costo_clientes` | MNTOPL3RAS | Centro de las unidades rentadas |
+| `compras_meses_analisis` | 6 | Meses de consumo que promedia el análisis de compras (3, 6 o 12) |
+| `compras_cobertura_dias` | 30 | Días de consumo que cubre cada compra (y el máximo sugerido) |
+| `compras_seguridad_dias` | 7 | Stock de seguridad en días |
+| `compras_dias_entrega` | 7 | Días de entrega cuando no hay historial de compras |
+| `compras_horizonte_preventivo` | 30 | Días hacia adelante de mantenimientos que se suman a la compra |
 
 ---
 
@@ -472,6 +479,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 ## 20. Pendientes conocidos
 
 - Conectar el programa de **Google Drive** para las fotos (guía en `docs/fotos_google_drive/GUIA.md`) y luego poner `exigir_foto_repuesto_retirado = si`.
+- Llenar las **fichas técnicas** de todos los modelos (plantilla en Flota → Fichas técnicas) y revisar que la marca y el modelo estén escritos igual en todos los vehículos.
 - Conectar el **otro sistema de la compañía** (vehículos, choferes y asignaciones) en cuanto se sepa si tiene API o acceso de solo lectura.
 - **Validar con contabilidad** los porcentajes de retención.
 - Corte definitivo del kardex anterior (importación final).
