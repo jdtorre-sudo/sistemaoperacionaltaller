@@ -12,6 +12,7 @@ import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
+import { FriccionEnOT } from './Friccion'
 import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
 
@@ -233,6 +234,9 @@ export default function OrdenDetalle() {
       <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
         <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
+      </Segmento>
+      <Segmento n="FR" titulo="Taller de fricción" icono="fa-compact-disc" estado="Zapatas, tambores, embragues" tono="info" abierto={false}>
+        <FriccionEnOT ot={ot} puedeMandar={!cerrada && (opera || tiene('bodega'))} />
       </Segmento>
       <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Talleres externos" tono="info" abierto={false}>
         <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />

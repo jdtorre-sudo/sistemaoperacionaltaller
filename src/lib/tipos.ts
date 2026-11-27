@@ -5,7 +5,7 @@ export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | '
 export type Permiso = PermisoExtra | 'operar_ot' | 'maestro'
 export type Taller = 'mecanica' | 'soldadura'
 
-export interface Usuario { id: string; nombre_completo: string; correo: string; rol: Rol; telefono?: string; activo: boolean; permisos_extra: PermisoExtra[]; proveedor_id?: string | null; taller?: Taller | null }
+export interface Usuario { id: string; nombre_completo: string; correo: string; rol: Rol; telefono?: string; activo: boolean; permisos_extra: PermisoExtra[]; proveedor_id?: string | null; taller?: Taller | null; friccion?: boolean }
 export interface TipoVehiculo { id: string; prefijo_codigo: string; nombre: string; unidad_medida: 'km' | 'horas'; diagrama: Diagrama }
 export type Diagrama = 'cabezal' | 'plataforma' | 'recolector' | 'montacargas'
 export interface Vehiculo {

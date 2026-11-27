@@ -114,6 +114,28 @@ export const MANUAL: Grupo[] = [
       pasos: ['Bodega: Transferir desde bodega principal.', 'Líder de soldadura: Registrar lo usado (elija la OT o déjelo como uso general).', 'Devolver a bodega principal lo que no se usó.'] }
   ] },
 
+  { titulo: 'Taller de fricción', icono: 'fa-compact-disc', fichas: [
+    { id: 'fr_mandar', titulo: 'Mandar piezas a fricción', icono: 'fa-compact-disc', roles: [...JEFES, 'bodega'], ruta: '/friccion',
+      para: 'Zapatas, tambores, discos y embragues que se reconstruyen en casa en vez de comprarlos nuevos.',
+      flujo: ['Recibida', 'En proceso', 'Terminada', 'Entregada a la OT o a bodega'],
+      pasos: ['Desde la OT: segmento FR → Mandar pieza a fricción.', 'Para stock: Taller de fricción → Recibir pieza (deje la OT vacía).', 'Elija pieza y trabajo, la cantidad y un detalle (ej. zapatas traseras).'],
+      ojo: ['Cada envío lleva un número FR-.', 'Si viene de una OT, lo que gasta fricción en insumos suma al costo de esa OT.'] },
+    { id: 'fr_tecnico', titulo: 'Si usted es el técnico de fricción', icono: 'fa-user-gear', roles: ['tecnico'], ruta: '/friccion',
+      para: 'Al entrar ve directo su taller con las piezas que tiene que reconstruir.',
+      flujo: ['Toque la pieza', 'Iniciar', 'Terminada (horas)', 'Bodega la entrega'],
+      pasos: ['Toque la pieza de la lista.', 'Iniciar cuando empieza a trabajarla.', 'Terminada al acabar (puede anotar las horas que tomó).', 'Si no tiene arreglo: No se puede reparar y escriba por qué.'],
+      ojo: ['Los insumos (bandas, remaches) se los despacha bodega: pídalos ahí.', 'Su sueldo es fijo: las horas sirven para medir, no para pisos.'] },
+    { id: 'fr_bodega', titulo: 'Fricción: insumos y entregas', icono: 'fa-dolly', roles: ['bodega', 'maestro', 'gerente'], ruta: '/friccion',
+      para: 'Bodega despacha lo que fricción usa y recibe lo que sale reconstruido.',
+      flujo: ['Despachar insumos', 'Pieza terminada', 'Entregar', 'A la OT · o entra al kardex'],
+      pasos: ['Toque la pieza → escriba el insumo y la cantidad → Despachar (sale del kardex).', 'Cuando esté Terminada → Entregar.', 'A la OT: se entrega al carro. A bodega: entra al kardex en el artículo de la pieza reconstruida.'],
+      ojo: ['Un insumo mal despachado: ✕ y vuelve al kardex.', 'Lo que ya entró a bodega no se puede anular.'] },
+    { id: 'fr_indicadores', titulo: 'Indicadores de fricción', icono: 'fa-chart-pie', roles: JEFES, ruta: '/friccion/indicadores',
+      para: 'Cuántas piezas se reconstruyen, cuánto demoran, cuántas no tienen arreglo y cuánto se ahorra.',
+      pasos: ['Taller de fricción → Indicadores; elija las fechas.', 'En Trabajos y precios ponga el precio de la pieza nueva y el artículo del kardex de la reconstruida.'],
+      ojo: ['Ahorro = precio de la pieza nueva − insumos usados.', 'Sin precio de nueva no se calcula el ahorro de ese trabajo.'] }
+  ] },
+
   { titulo: 'Compras', icono: 'fa-cart-shopping', fichas: [
     { id: 'com_flujo', titulo: 'Una compra de principio a fin', icono: 'fa-cart-shopping', roles: ['compras', 'maestro', 'gerente'], ruta: '/compras',
       para: 'Todo lo que se compra pasa por aquí.',

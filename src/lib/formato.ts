@@ -143,7 +143,7 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k
 export const TALLERES: { k: 'mecanica' | 'soldadura'; n: string }[] = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }]
 export const nombreTaller = (k?: string | null) => TALLERES.find(e => e.k === k)?.n || (k === 'ambas' ? 'Ambas' : k || '')
-export const ESPECIALIDADES = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }, { k: 'ambas', n: 'Ambas' }]
+export const ESPECIALIDADES = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }, { k: 'ambas', n: 'Ambas' }, { k: 'friccion', n: 'Fricción (sueldo fijo)' }]
 export const ESTADOS_VEHICULO = [
   { k: 'activo', n: 'Activo' }, { k: 'disponible', n: 'Disponible para asignación' }, { k: 'parado', n: 'Parado' }, { k: 'venta', n: 'En venta' }, { k: 'tramite', n: 'En trámite' }
 ]

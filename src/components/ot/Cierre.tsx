@@ -425,6 +425,7 @@ function Costos({ k }: { k: R }) {
           {fila('Repuestos e insumos', k.repuestos_mecanica, k.repuestos_soldadura)}
           {fila('Trabajos de terceros', k.terceros_mecanica, k.terceros_soldadura)}
           {fila('Mano de obra interna (horas estándar × tarifa)', k.mano_obra_mecanica, k.mano_obra_soldadura)}
+          {Number(k.friccion) > 0 && fila('Insumos del taller de fricción', k.friccion, 0)}
           <tr className="border-t-2 border-slate-300 font-black"><td className="py-1.5">Total de la OT</td><td className="text-right">{fM(k.total_mecanica)}</td><td className="text-right">{fM(k.total_soldadura)}</td><td className="text-right text-industrial-navy">{fM(k.total)}</td></tr>
         </tbody>
       </table>
@@ -476,6 +477,7 @@ async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
     ['Repuestos e insumos', fM(costos.repuestos_mecanica), fM(costos.repuestos_soldadura), fM(Number(costos.repuestos_mecanica) + Number(costos.repuestos_soldadura))],
     ['Trabajos de terceros', fM(costos.terceros_mecanica), fM(costos.terceros_soldadura), fM(Number(costos.terceros_mecanica) + Number(costos.terceros_soldadura))],
     ['Mano de obra interna', fM(costos.mano_obra_mecanica), fM(costos.mano_obra_soldadura), fM(Number(costos.mano_obra_mecanica) + Number(costos.mano_obra_soldadura))],
+    ...(Number(costos.friccion) > 0 ? [['Insumos del taller de fricción', fM(costos.friccion), fM(0), fM(costos.friccion)]] : []),
     ['<b>Total</b>', `<b>${fM(costos.total_mecanica)}</b>`, `<b>${fM(costos.total_soldadura)}</b>`, `<b>${fM(costos.total)}</b>`]], [1, 2, 3]))
   h += `<div class="firmas"><div>Supervisor / jefe de taller</div><div>Control de calidad</div><div>Recibe la unidad</div></div>`
   const w = window.open('', '_blank')

@@ -43,7 +43,12 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   async function cargarPerfil(s: Session | null) {
     if (!s) { setPerfil(null); return }
     const r = await supabase.from('usuarios').select('*').eq('id', s.user.id).maybeSingle()
-    if (r.data) { setPerfil(r.data as Usuario); await set('perfil', r.data).catch(() => undefined) }
+    if (r.data) {
+      const u = r.data as Usuario
+      // El técnico de fricción ve su taller (no las OT)
+      if (u.rol === 'tecnico') { const f = await supabase.rpc('es_tecnico_friccion'); u.friccion = f.data === true }
+      setPerfil(u); await set('perfil', u).catch(() => undefined)
+    }
     else {
       const guardado = await get<Usuario>('perfil').catch(() => undefined)
       setPerfil(guardado && guardado.id === s.user.id ? guardado : null)

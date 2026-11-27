@@ -29,6 +29,7 @@ import ActasModulo from './paginas/ActasModulo'
 import ActaNueva from './paginas/ActaNueva'
 import ActaFicha from './paginas/ActaFicha'
 import BodegaSoldadura from './paginas/BodegaSoldadura'
+import Friccion from './paginas/Friccion'
 import Nomina from './paginas/Nomina'
 import Ventas from './paginas/Ventas'
 import Flota from './paginas/Flota'
@@ -58,9 +59,9 @@ export default function App() {
     </div>
   )
 
-  const items = MENU.filter(m => m.ver(perfil.rol, tiene, perfil.taller))
+  const items = MENU.filter(m => m.ver(perfil.rol, tiene, perfil.taller, perfil.friccion))
   const actual = items.find(m => m.ruta !== '/' && loc.pathname.startsWith(m.ruta)) || items.find(m => m.ruta === loc.pathname)
-  const inicio = perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : perfil.rol === 'proveedor' ? '/proveedor' : '/'
+  const inicio = perfil.friccion ? '/friccion' : perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : perfil.rol === 'proveedor' ? '/proveedor' : '/'
 
   return (
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
@@ -121,7 +122,7 @@ export default function App() {
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
           <Routes>
-            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : perfil.rol === 'ventas' ? <Navigate to="/ventas" replace /> : <Inicio />} />
+            <Route path="/" element={perfil.friccion ? <Navigate to="/friccion" replace /> : perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : perfil.rol === 'ventas' ? <Navigate to="/ventas" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
             <Route path="/maestros/:pestana" element={<Maestros />} />
@@ -151,6 +152,8 @@ export default function App() {
             <Route path="/actas/:pestana" element={<ActasModulo />} />
             <Route path="/rescates" element={<Rescates />} />
             <Route path="/bodega-soldadura" element={<BodegaSoldadura />} />
+            <Route path="/friccion" element={<Friccion />} />
+            <Route path="/friccion/:pestana" element={<Friccion />} />
             <Route path="/ventas" element={<Ventas />} />
             <Route path="/ventas/:pestana" element={<Ventas />} />
             <Route path="/flota" element={<Flota />} />

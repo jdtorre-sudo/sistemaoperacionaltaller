@@ -58,7 +58,7 @@ Principios que se respetan en todo el sistema:
 | **Gerente de mantenimiento** | Gerencia | Opera todo como el maestro, ve costos, aprueba descuentos de ventas y planes de pago | Cambiar Maestros, usuarios y parámetros; ver la nómina |
 | **Supervisor** | Asesor de servicio / jefe de patio | Abre y cierra OT, trabajos, imprevistos, terceros, asistencia, actas, parados, tablero del día | Costos (salvo permiso), nómina, cartera |
 | **Líder de taller** | Ojos del supervisor en mecánica o soldadura | Trabajos, técnicos, novedades (no las aprueba), inspección, calidad **solo de su taller**; bodega de soldadura | Abrir/cerrar OT, terceros, rescates, compras, costos |
-| **Técnico** | Mecánicos y soldadores | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates | Cambiar estados, ver costos |
+| **Técnico** | Mecánicos, soldadores y técnico de fricción | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates. El de fricción entra directo a su taller e inicia/termina sus piezas | Cambiar estados, ver costos; sacar insumos del kardex |
 | **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura, llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
@@ -86,6 +86,7 @@ Principios que se respetan en todo el sistema:
 | Descuento a choferes por accesorios | Supervisor o maestro | Valor de reposición en Maestros → Checklist |
 | Aplicar mínimo y máximo sugeridos al kardex | Bodega, gerente o maestro | Compras → Análisis (`compras_cobertura_dias`, `compras_seguridad_dias`) |
 | Ficha técnica de un modelo o de un carro | Bodega, supervisor, gerente o maestro | Flota → Fichas técnicas |
+| Entregar una pieza de fricción (a la OT o a bodega) | Bodega o jefes | Taller de fricción |
 
 ---
 
@@ -100,6 +101,7 @@ Principios que se respetan en todo el sistema:
 | GC- / VC- / RP- | Gasto, vale y reposición de caja chica |
 | CV- | Cotización de venta |
 | PP- | Plan de pagos de la cartera |
+| FR- | Orden del taller de fricción (pieza a reconstruir) |
 
 Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir ni saltar).
 
@@ -143,6 +145,7 @@ Dos pestañas: **Trabajos** (cápsulas: elemento → intervención → datos →
 ```
 Repuestos = cantidad neta (despachado − devuelto) × costo del kardex (solo artículos CONTABLES)
           + insumos de la bodega de soldadura usados en la OT
+          + insumos que el taller de fricción gastó en piezas de esa OT (van a mecánica)
 Terceros  = valor de la factura (o lo aprobado si aún no hay factura)
 Mano de obra interna = horas de cada técnico × su tarifa vigente (Maestros → Tarifas)
 Total = repuestos + terceros + mano de obra, separado por mecánica y soldadura
@@ -173,6 +176,29 @@ Bodega principal ──transferencia──► Bodega soldadura ──uso (OT o g
                   ◄────devolución────
 ```
 La transferencia sale del kardex; la devolución vuelve al kardex. El uso para una OT suma al costo de repuestos de soldadura de esa OT. Lo registran el líder de soldadura o el supervisor.
+
+### Taller de fricción
+
+Reconstruye piezas de frenos y embragues (zapatas: remachado o pegado de banda; tambores, discos y volantes: rectificado; discos y platos de embrague: reconstrucción). No trabaja en cápsulas de la OT: cada pieza (o lote igual) es una **orden FR**.
+
+```
+Recibida ──► En proceso ──► Terminada ──► Entregada a la OT
+   (desde la OT o para stock)        └──► Entregada a bodega (ENTRA al kardex)
+          └──────────────► No reparable (con motivo)
+```
+
+| Quién | Qué hace |
+|---|---|
+| Supervisor / jefes | Mandan piezas desde la OT (segmento **FR**), reabren órdenes |
+| Bodega | Recibe piezas para stock, **despacha los insumos** (salen del kardex con origen *fricción*), **entrega** lo terminado, anula insumos u órdenes (los insumos vuelven al kardex) |
+| Técnico de fricción | Ve directo su taller; inicia, termina (con horas reales) o marca *no reparable* |
+| Compras | Solo ve |
+
+- **Técnico de fricción:** en Maestros → Técnicos, especialidad **Fricción (sueldo fijo)**. Al ponerla, su esquema de nómina queda en *sin bono* (solo base). No aparece para asignar trabajos de mecánica o soldadura.
+- **Catálogo** (Taller de fricción → Trabajos y precios): pieza, trabajo, horas estándar por pieza, **precio de la pieza nueva** y **artículo del kardex** donde entra la pieza reconstruida.
+- **Costo:** si la pieza viene de una OT, los insumos suman al costo de mecánica de esa OT (columna *fricción*).
+- **Indicadores:** piezas recibidas, reconstruidas y no reparables (con motivos), días promedio, horas estándar producidas, costo de insumos y **ahorro = precio de nueva × piezas − insumos**.
+- Un movimiento del kardex con origen *fricción* solo se corrige desde el taller de fricción.
 
 ---
 
@@ -331,7 +357,7 @@ Total = base + variable + horas extras + incentivo nocturno + ajuste
 Costo hora hombre = total de la nómina ÷ horas presentes
 Valor referencial in-house = horas estándar × costo hora hombre
 ```
-- Esquema por técnico (base, bonos, incentivo, acta de herramientas) en *Esquema de pago*.
+- Esquema por técnico (base, bonos, incentivo, acta de herramientas) en *Esquema de pago*. El **técnico de fricción** tiene sueldo fijo (esquema *sin bono*, se pone solo al darle esa especialidad).
 - Se puede marcar un piso a mano o un ajuste, **siempre con motivo**.
 - **Cerrar nómina** la deja fija (no se puede con horas extras sin validar). Excel para RRHH con hojas *Variables* y *HE*.
 
@@ -473,12 +499,14 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
 | — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |
 | 13 | Análisis de compras y ficha técnica de mantenimiento | Comprar por consumo real + tiempo de entrega + mantenimientos próximos; ficha por modelo con excepción por carro |
+| 14 | Taller de fricción | Reconstruye piezas (no trabaja en cápsulas); insumos salen de bodega principal; técnico con sueldo fijo; ahorro contra la pieza nueva |
 
 ---
 
 ## 20. Pendientes conocidos
 
 - Conectar el programa de **Google Drive** para las fotos (guía en `docs/fotos_google_drive/GUIA.md`) y luego poner `exigir_foto_repuesto_retirado = si`.
+- Poner la especialidad **Fricción** al técnico de fricción, y en el catálogo de fricción el **precio de la pieza nueva** y el **artículo de la pieza reconstruida**.
 - Llenar las **fichas técnicas** de todos los modelos (plantilla en Flota → Fichas técnicas) y revisar que la marca y el modelo estén escritos igual en todos los vehículos.
 - Conectar el **otro sistema de la compañía** (vehículos, choferes y asignaciones) en cuanto se sepa si tiene API o acceso de solo lectura.
 - **Validar con contabilidad** los porcentajes de retención.

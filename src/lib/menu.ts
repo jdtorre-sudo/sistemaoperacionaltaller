@@ -7,7 +7,7 @@ export interface ItemMenu {
   k: string; n: string; icono: string; ruta: string
   fase?: number | string     // si existe, todavía no está construido
   descripcion?: string        // qué traerá (pantalla "próximamente")
-  ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null) => boolean
+  ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null, friccion?: boolean) => boolean
 }
 
 const operan = (r: Rol) => r === 'maestro' || r === 'gerente' || r === 'supervisor'
@@ -32,6 +32,8 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Sus trabajos activos en las OT donde está asignado, y el espacio para escribir su observación de técnico.' },
   { k: 'bodega', n: 'Bodega · OT abiertas', icono: 'fa-boxes-stacked', ruta: '/bodega', ver: (r, t) => r === 'maestro' || t('bodega'),
     descripcion: 'Tablero de OT abiertas para asignar repuestos: cada línea genera la salida en el kardex con la OT, el móvil y el km.' },
+  { k: 'friccion', n: 'Taller de fricción', icono: 'fa-compact-disc', ruta: '/friccion', ver: (r, t, _tl, fr) => operan(r) || t('bodega') || t('compras') || !!fr,
+    descripcion: 'Reconstrucción de zapatas, tambores, discos y embragues.' },
   { k: 'bodega_soldadura', n: 'Bodega de soldadura', icono: 'fa-fire-burner', ruta: '/bodega-soldadura', ver: (r, t, tl) => operan(r) || t('bodega') || (r === 'lider_taller' && tl === 'soldadura'),
     descripcion: 'Insumos que bodega principal transfiere a soldadura, lo que soldadura usa (por OT o general) y lo que devuelve.' },
   { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/inventarios', ver: (r, t) => r === 'maestro' || t('bodega'),

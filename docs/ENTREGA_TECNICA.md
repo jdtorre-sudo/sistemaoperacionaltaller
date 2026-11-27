@@ -8,7 +8,7 @@ Documentos que acompañan a este:
 |---|---|
 | `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
 | `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
-| `docs/DICCIONARIO_DATOS.md` | Las 113 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `docs/DICCIONARIO_DATOS.md` | Las 116 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
 | `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
 
 ---
@@ -144,6 +144,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 024 | Fase 12: roles `gerente` y `ventas`; ventas (`lineas_venta`, `ventas_cotizaciones`, precio = costo ÷ (1 − margen)); flota (`parados`, `parados_seguimiento`, estado `disponible`, `ficha_vehiculo`); cuadrilla (`cuadrilla_recorridos`, `cuadrilla_revisiones`); tablero del día (`tablero_dia`, `llamados_taller`); cartera (`cartera_documentos`, `cartera_planes`, `retenciones_config`, `sincronizar_cartera`). |
 | 025 | Fotos: cualquier usuario interno registra y corrige sus fotos en `archivos`. |
 | 026 | Fase 13: ficha técnica (`componentes_ficha`, `fichas_mantenimiento`, `fichas_mantenimiento_items` con excepción por vehículo, vistas `v_ficha_tecnica` y `v_fichas_modelos`, `cargar_fichas_mantenimiento`); análisis de compras (`analisis_compras`, `historial_precios_articulo`, `gasto_compras`, `aplicar_minmax`); `ve_kardex()` incluye a compras (solo lectura). El cálculo de cuánto pedir está en `src/lib/analisisCompras.ts`. |
+| 027 | Taller de fricción: `friccion_trabajos`, `friccion_ordenes` (FR), `friccion_insumos`; especialidad `friccion` (trigger deja la nómina sin bono); kardex `origen = 'friccion'`; `v_ot_costos` suma la columna `friccion`; `tablero_friccion`. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -244,8 +245,9 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_caja.sql` | — | Fase 10 (caja chica) |
 | `prueba_fase11.sql` | — | Fase 11 (líder, bodega de soldadura, horas extras, nómina) |
 | `prueba_fase12.sql` | — | Fase 12 (gerente, ventas, parados, cuadrilla, tablero del día, cartera) |
+| `prueba_friccion.sql` | — | Taller de fricción (permisos, insumos, entregas, costo a la OT, ahorro) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
-| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_plantillas.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

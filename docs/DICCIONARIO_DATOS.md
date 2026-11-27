@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 026. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 027. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -54,6 +54,9 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
 - [`fichas_mantenimiento`](#fichas_mantenimiento) — Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
 - [`fichas_mantenimiento_items`](#fichas_mantenimiento_items) — Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
+- [`friccion_insumos`](#friccion_insumos) — Insumos (bandas, remaches, pegamento…) que bodega principal despacha a una orden de fricción. Salen del kardex.
+- [`friccion_ordenes`](#friccion_ordenes) — Cada pieza (o lote de piezas iguales) que entra al taller de fricción para reconstruir.
+- [`friccion_trabajos`](#friccion_trabajos) — Trabajos que hace el taller de fricción (pieza + trabajo).
 - [`herramientas_prestamos`](#herramientas_prestamos) — Préstamos de herramientas a técnicos (PENDIENTE / RECIBIDO).
 - [`historial_estados_ot`](#historial_estados_ot) — Cada cambio de estado de la OT. Sirve para medir el tiempo en cada estado.
 - [`historial_estados_vehiculo`](#historial_estados_vehiculo) — Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fechas. Lo llena el sistema.
@@ -1174,6 +1177,81 @@ Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (veh
 | `anulado_motivo` | text | no |  |
 | `anulado_por` | uuid | no |  |
 | `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## friccion_insumos
+
+Insumos (bandas, remaches, pegamento…) que bodega principal despacha a una orden de fricción. Salen del kardex.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_id` | uuid | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `costo_unitario` | numeric | sí |  |
+| `movimiento_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## friccion_ordenes
+
+Cada pieza (o lote de piezas iguales) que entra al taller de fricción para reconstruir.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `fecha_recibido` | date | sí |  |
+| `trabajo_id` | uuid | sí |  |
+| `cantidad` | integer | sí |  |
+| `descripcion` | text | no |  |
+| `origen` | text | sí |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `vehiculo_id` | uuid | no |  |
+| `tecnico_id` | uuid | no |  |
+| `estado` | text | sí |  |
+| `iniciado_en` | timestamptz | no |  |
+| `terminado_en` | timestamptz | no |  |
+| `horas_reales` | numeric(6,2) | no |  |
+| `entregado_en` | timestamptz | no |  |
+| `destino` | text | no |  |
+| `articulo_destino_id` | uuid | no |  |
+| `movimiento_entrada_id` | uuid | no |  |
+| `motivo_no_reparable` | text | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## friccion_trabajos
+
+Trabajos que hace el taller de fricción (pieza + trabajo).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `pieza` | text | sí |  |
+| `nombre` | text | sí |  |
+| `horas_estandar` | numeric(6,2) | no |  |
+| `precio_nuevo` | numeric(12,2) | no | Precio de referencia de la pieza NUEVA: sirve para calcular cuánto se ahorra reconstruyendo. |
+| `articulo_reconstruido_id` | uuid | no | Artículo del kardex donde entra la pieza reconstruida cuando se entrega a bodega. |
+| `orden` | integer | sí |  |
+| `activo` | boolean | sí |  |
 | `creado_en` | timestamptz | sí |  |
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
