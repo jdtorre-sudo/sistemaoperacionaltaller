@@ -90,6 +90,13 @@ Principios que se respetan en todo el sistema:
 
 ---
 
+### Navegación
+
+- **Inicio = pantalla de cápsulas:** todos los usuarios (menos el proveedor, que va a su portal) entran a un Inicio con un **botón grande por cápsula**, agrupados (operación, flota, bodega y compras, personal, gestión, sistema) y con buscador. Cada usuario ve solo las cápsulas de su rol y permisos (la misma regla que el menú lateral, `menuDe()` en `src/lib/menu.ts`).
+- Arriba, el botón **⠿ Inicio** vuelve a esa pantalla desde cualquier lugar.
+- El **menú lateral** sigue disponible: tiene su propio desplazamiento y en computadora se puede **ocultar** («) para trabajar a pantalla completa (☰ lo muestra de nuevo; se recuerda en ese equipo).
+- Los jefes ven además, debajo de las cápsulas, los indicadores generales y el plan de construcción.
+
 ## 4. Numeración de documentos
 
 | Prefijo | Documento |
@@ -497,6 +504,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 10 | Caja chica | $300 de fondo, $40 de tope, insumos entran al kardex, vales con rendición |
 | 11 | Líder de taller, bodega de soldadura, horas extras, nómina, formato 1:20 | Indicador por tiempo estándar (sin hora inicio/fin); horas extras al 50 % |
 | 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
+| — | Inicio con botones de cápsulas | Todos entran al Inicio de cápsulas; el menú lateral se puede ocultar |
 | — | Plantilla de vehículos y “Plantilla con los datos actuales” en todos los catálogos | Carga y corrección de la flota en bloque |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
 | — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |

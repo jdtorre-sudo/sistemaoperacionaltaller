@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSesion } from './lib/sesion'
 import { useCola } from './lib/cola'
 import { configurado } from './lib/supabase'
 import { nombreRol } from './lib/formato'
-import { MENU } from './lib/menu'
+import { menuDe } from './lib/menu'
 import { Aviso, Cargando } from './components/ui'
 import Ingreso from './paginas/Ingreso'
 import Inicio from './paginas/Inicio'
@@ -45,6 +45,9 @@ export default function App() {
   const { cargando, sesion, perfil, salir, tiene } = useSesion()
   const { pendientes, enLinea } = useCola()
   const [menuAbierto, setMenuAbierto] = useState(false)
+  // En computadora el menú lateral se puede ocultar para tener más espacio (se recuerda en este equipo)
+  const [lateralOculto, setLateralOculto] = useState(() => { try { return localStorage.getItem('menu_oculto') === 'si' } catch { return false } })
+  const cambiarLateral = (v: boolean) => { setLateralOculto(v); try { localStorage.setItem('menu_oculto', v ? 'si' : 'no') } catch { /* sin almacenamiento */ } }
   const loc = useLocation()
 
   if (!configurado) return <div className="p-6"><Aviso tipo="mal">Falta configurar la conexión con Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY). Vea el LEEME.</Aviso></div>
@@ -59,9 +62,9 @@ export default function App() {
     </div>
   )
 
-  const items = MENU.filter(m => m.ver(perfil.rol, tiene, perfil.taller, perfil.friccion))
+  const items = menuDe(perfil, tiene)
   const actual = items.find(m => m.ruta !== '/' && loc.pathname.startsWith(m.ruta)) || items.find(m => m.ruta === loc.pathname)
-  const inicio = perfil.friccion ? '/friccion' : perfil.rol === 'tecnico' ? '/perfil' : perfil.rol === 'controlista' ? '/actas' : perfil.rol === 'proveedor' ? '/proveedor' : '/'
+  const inicio = perfil.rol === 'proveedor' ? '/proveedor' : '/'
 
   return (
     <div className="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
@@ -72,6 +75,12 @@ export default function App() {
             <button className="md:hidden bg-slate-800/90 border border-slate-700 rounded-xl w-10 h-10 flex items-center justify-center" aria-label="Menú" onClick={() => setMenuAbierto(!menuAbierto)}>
               <i className={`fa-solid ${menuAbierto ? 'fa-xmark' : 'fa-bars'}`} />
             </button>
+            {lateralOculto && <button className="hidden md:flex bg-slate-800/90 border border-slate-700 rounded-xl w-10 h-10 items-center justify-center" aria-label="Mostrar el menú" title="Mostrar el menú de cápsulas" onClick={() => cambiarLateral(false)}>
+              <i className="fa-solid fa-bars" />
+            </button>}
+            {inicio === '/' && <Link to="/" className="bg-slate-800/90 border border-slate-700 rounded-xl h-10 px-3 flex items-center justify-center gap-2 text-xs font-bold hover:bg-industrial-red transition" aria-label="Inicio" title="Inicio: todas las cápsulas">
+              <i className="fa-solid fa-grip" /><span className="hidden lg:inline">Inicio</span>
+            </Link>}
             <div className="bg-industrial-red p-2.5 rounded-2xl shadow-md flex items-center justify-center w-11 h-11 shrink-0">
               <i className={`fa-solid ${actual?.icono || 'fa-truck-front'} text-white text-lg`} />
             </div>
@@ -100,9 +109,10 @@ export default function App() {
 
       <div className="max-w-[1920px] mx-auto px-4 lg:px-6 py-6 flex-1 w-full flex flex-col md:flex-row gap-6">
         {/* MENÚ LATERAL DE CÁPSULAS */}
-        <aside className={'w-full md:w-64 shrink-0 ' + (menuAbierto ? '' : 'hidden md:block')}>
-          <div className="bg-industrial-navy text-white rounded-3xl p-4 shadow-xl border border-slate-800 md:sticky md:top-24">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">Cápsulas de navegación</p>
+        <aside className={'w-full md:w-64 shrink-0 ' + (menuAbierto ? '' : 'hidden ' + (lateralOculto ? '' : 'md:block'))}>
+          <div className="bg-industrial-navy text-white rounded-3xl p-4 shadow-xl border border-slate-800 md:sticky md:top-24 md:max-h-[calc(100vh-7.5rem)] md:overflow-y-auto custom-scrollbar">
+            <div className="flex items-center justify-between mb-4 px-2"><p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Cápsulas de navegación</p>
+              <button type="button" className="hidden md:block text-slate-400 hover:text-white text-xs" title="Ocultar el menú (más espacio para trabajar)" aria-label="Ocultar el menú" onClick={() => cambiarLateral(true)}><i className="fa-solid fa-angles-left" /></button></div>
             <nav className="space-y-2" onClick={() => setMenuAbierto(false)}>
               {items.map(m => (
                 <NavLink key={m.k} to={m.ruta} end={m.ruta === '/'}
@@ -122,7 +132,7 @@ export default function App() {
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
           <Routes>
-            <Route path="/" element={perfil.friccion ? <Navigate to="/friccion" replace /> : perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : perfil.rol === 'ventas' ? <Navigate to="/ventas" replace /> : <Inicio />} />
+            <Route path="/" element={perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
             <Route path="/maestros/:pestana" element={<Maestros />} />

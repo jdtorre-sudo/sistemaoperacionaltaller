@@ -16,9 +16,9 @@ export const MANUAL: Grupo[] = [
   { titulo: 'Lo básico', icono: 'fa-graduation-cap', fichas: [
     { id: 'ingreso', titulo: 'Entrar al sistema', icono: 'fa-right-to-bracket', roles: 'todos',
       para: 'Cada persona entra con su usuario y su contraseña. El menú muestra solo lo que usted puede usar.',
-      flujo: ['Abrir la app', 'Usuario y contraseña', 'Ingresar', 'Su menú'],
-      pasos: ['Abra la dirección del sistema (o el ícono instalado en su celular).', 'Escriba su usuario (ej. cmora) y su contraseña.', 'Toque Ingresar.', 'Use el menú de la izquierda (en celular, el botón ☰).'],
-      ojo: ['Si olvidó la contraseña, pídale al maestro que la cambie.', 'Para instalarlo en el celular: menú del navegador → “Agregar a pantalla de inicio”.'] },
+      flujo: ['Abrir la app', 'Usuario y contraseña', 'Ingresar', 'Inicio: botones de cápsulas'],
+      pasos: ['Abra la dirección del sistema (o el ícono instalado en su celular).', 'Escriba su usuario (ej. cmora) y su contraseña.', 'Toque Ingresar.', 'En el Inicio toque el botón de la cápsula a la que quiere ir (o búsquela).', 'Para volver: botón ⠿ Inicio de arriba. También está el menú de la izquierda (en celular, ☰).'],
+      ojo: ['Si olvidó la contraseña, pídale al maestro que la cambie.', 'En computadora, « oculta el menú de la izquierda para tener más espacio; ☰ lo vuelve a mostrar.', 'Para instalarlo en el celular: menú del navegador → “Agregar a pantalla de inicio”.'] },
     { id: 'reglas', titulo: 'Tres reglas de oro', icono: 'fa-star', roles: 'todos',
       para: 'Así funciona todo el sistema.',
       flujo: ['Nada se borra', 'Se anula con motivo', 'Queda registrado quién lo hizo'],

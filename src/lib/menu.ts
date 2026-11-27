@@ -10,10 +10,13 @@ export interface ItemMenu {
   ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null, friccion?: boolean) => boolean
 }
 
+/** Cápsulas que ve un usuario (las mismas en el menú lateral y en la pantalla de inicio). */
+export const menuDe = (u: { rol: Rol; taller?: Taller | null; friccion?: boolean }, tiene: (p: Permiso) => boolean) => MENU.filter(m => m.ver(u.rol, tiene, u.taller, u.friccion))
+
 const operan = (r: Rol) => r === 'maestro' || r === 'gerente' || r === 'supervisor'
 
 export const MENU: ItemMenu[] = [
-  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => !['tecnico', 'controlista', 'proveedor', 'ventas'].includes(r) },
+  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => r !== 'proveedor' },
   { k: 'portal', n: 'Portal de proveedores', icono: 'fa-handshake', ruta: '/proveedor', ver: r => r === 'proveedor' },
   { k: 'perfil', n: 'Perfil profesional', icono: 'fa-id-card', ruta: '/perfil', ver: r => r === 'tecnico' },
   { k: 'actas', n: 'Actas de unidades', icono: 'fa-file-signature', ruta: '/actas', ver: (r, t) => t('actas') || t('gestion_personal'),

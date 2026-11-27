@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { PERMISOS_EXTRA, ROLES, nombrePermiso } from '../lib/formato'
 import { Kpi, Pildora, TituloSeccion } from '../components/ui'
+import Lanzador from '../components/Lanzador'
+import { menuDe } from '../lib/menu'
 
 const FASES = [
   { n: 1, t: 'Login, roles y permisos + Maestros', d: 'Técnicos, vehículos, choferes, catálogos de mecánica y soldadura, listas y parámetros.' },
@@ -40,7 +42,7 @@ export default function Inicio() {
         .gt('novedades', 0).gte('fecha_hora', desde).order('fecha_hora', { ascending: false }).limit(8).then(r => setActasNov(r.data || []))
       contar('actas_novedades', q => q.eq('tipo', 'accesorio').eq('descuento', 'pendiente').eq('anulado', false)).then(setDescPend).catch(() => undefined)
     }
-    Promise.all([
+    if (['maestro', 'gerente', 'supervisor'].includes(perfil?.rol || '')) Promise.all([
       contar('tecnicos', q => q.eq('activo', true)), contar('vehiculos', q => q.eq('estado', 'activo')),
       contar('sistemas', q => q.eq('activo', true).eq('taller', 'soldadura')), contar('sistemas', q => q.eq('activo', true).eq('taller', 'mecanica')),
       contar('intervenciones', q => q.eq('activo', true))
@@ -48,6 +50,7 @@ export default function Inicio() {
   }, [])
   if (!perfil) return null
   const extras = perfil.permisos_extra || []
+  const jefe = ['maestro', 'gerente', 'supervisor'].includes(perfil.rol)
   return (
     <section className="space-y-6">
       <TituloSeccion icono="fa-house" titulo={`Bienvenido, ${perfil.nombre_completo.split(' ')[0]}`}
@@ -67,15 +70,17 @@ export default function Inicio() {
             </div>))}
         </div>)}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <Lanzador items={menuDe(perfil, tiene)} />
+
+      {jefe && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi titulo="Técnicos activos" valor={n.tec ?? '—'} icono="fa-user-gear" />
         <Kpi titulo="Vehículos activos" valor={n.veh ?? '—'} icono="fa-truck-front" tono="verde" />
         <Kpi titulo="Cápsulas sold. / mec." valor={n.sol === undefined ? '—' : `${n.sol} / ${n.mec}`} icono="fa-cubes" tono="rojo" />
         <Kpi titulo="Intervenciones en catálogo" valor={n.int ?? '—'} icono="fa-clock" tono="ambar" />
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 bg-slate-50 p-5 rounded-3xl border border-slate-200 space-y-3">
+        {jefe && <div className="md:col-span-2 bg-slate-50 p-5 rounded-3xl border border-slate-200 space-y-3">
           <h4 className="text-xs font-extrabold text-slate-700 uppercase">Plan de construcción</h4>
           {FASES.map(f => (
             <div key={f.n} className="bg-white p-3.5 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-xs">
@@ -83,7 +88,7 @@ export default function Inicio() {
               {f.n <= 6 ? <Pildora tipo="ok">LISTA</Pildora> : f.n >= 7 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
             </div>
           ))}
-        </div>
+        </div>}
         <div className="bg-blue-50/60 p-5 rounded-3xl border border-blue-200 space-y-3 text-xs">
           <h4 className="text-xs font-extrabold text-industrial-blue uppercase">Sus permisos</h4>
           <p><b>Rol:</b> {ROLES.find(r => r.k === perfil.rol)?.n}</p>
