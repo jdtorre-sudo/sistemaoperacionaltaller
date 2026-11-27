@@ -245,8 +245,8 @@ export const MANUAL: Grupo[] = [
     { id: 'maestros', titulo: 'Maestros y plantillas de Excel', icono: 'fa-database', roles: ['maestro'], ruta: '/maestros',
       para: 'Los catálogos del sistema: vehículos, choferes, técnicos, proveedores, clientes, listas y parámetros.',
       flujo: ['Descargar plantilla', 'Llenar en Excel', 'Cargar plantilla', 'Revisar', 'Guardar'],
-      pasos: ['Maestros → elija el catálogo.', 'Uno por uno: Nuevo. Muchos: Descargar plantilla y Cargar plantilla.', 'Usuarios: también con plantilla; con el código de técnico quedan vinculados.', 'Componentes de ficha técnica: qué aceites y filtros se anotan y con qué mantenimiento se cambian.', 'Parámetros compras_…: meses de promedio, días de cobertura, seguridad y entrega.'],
-      ojo: ['Lo que ya existe se actualiza, no se duplica.'] },
+      pasos: ['Maestros → elija el catálogo.', 'Uno por uno: Nuevo. Muchos: Descargar plantilla y Cargar plantilla.', 'Vehículos: también con plantilla (se reconocen por el código).', 'Corregir muchos a la vez: Plantilla con los datos actuales → corregir en Excel → Cargar plantilla.', 'Usuarios: también con plantilla; con el código de técnico quedan vinculados.', 'Componentes de ficha técnica: qué aceites y filtros se anotan y con qué mantenimiento se cambian.', 'Parámetros compras_…: meses de promedio, días de cobertura, seguridad y entrega.'],
+      ojo: ['Lo que ya existe se actualiza, no se duplica.', 'Las celdas vacías no borran lo guardado.', 'Unidad rentada: la columna Cliente es obligatoria; propia: Centro de costo.'] },
     { id: 'tableros', titulo: 'Tableros y reportes', icono: 'fa-chart-pie', roles: JEFES, ruta: '/tableros',
       para: 'Indicadores del taller, producción, mecánica, soldadura, bodega y clientes.',
       pasos: ['Menú Tableros y reportes → pestaña.', 'Elija el período.', 'Botones Excel y PDF.'] }

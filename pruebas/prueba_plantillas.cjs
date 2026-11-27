@@ -1,4 +1,4 @@
-// Prueba de la carga con plantilla de Excel (choferes, técnicos, proveedores y clientes). Antes: reiniciar_bd.sh.
+// Prueba de la carga con plantilla de Excel (choferes, técnicos, proveedores, clientes, vehículos y usuarios). Antes: reiniciar_bd.sh.
 let chromium
 try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('/opt/node-tools/node_modules/playwright')) }
 const XLSX = require('xlsx')
@@ -62,6 +62,27 @@ const dlg = p => p.locator('[role=dialog]').last()
   r = await cargar('clientes', [{ 'Nombre o razón social': 'Cliente Plantilla S.A.', 'RUC': '0990000000001', 'Contacto': 'Ana' }], 'clientes')
   ok(r.includes('1 nuevo'), 'clientes: 1 nuevo')
   await dlg(pc).locator('button:has-text("Guardar 1")').click(); await pc.waitForSelector('text=Plantilla cargada')
+
+  // Vehículos: uno nuevo, uno rentado sin cliente (error) y uno que ya existe (se actualiza)
+  r = await cargar('vehiculos', [
+    { 'Código': 'dp999', 'Placa': 'gba-9999', 'Tipo': 'DP', 'Marca': 'HINO', 'Modelo': '500 FC', 'Año modelo': 2023, 'Tonelaje (t)': '8,5', 'Ingreso a la flota (mes y año)': '03/2023', 'Propiedad': 'Propio', 'Estado': 'Activo', 'Km / horómetro actual': 15000 },
+    { 'Código': 'DP998', 'Tipo': 'DP · Plataforma', 'Propiedad': 'Rentado a cliente', 'Estado': 'Activo' },
+    { 'Código': 'DC014', 'Modelo': '500 FM', 'Capacidad de bines': 12 }], 'vehiculos')
+  ok(r.includes('1 nuevo') && r.includes('1 se actualiza') && r.includes('1 con error'), 'vehículos: 1 nuevo, 1 se actualiza y 1 con error (rentado sin cliente)')
+  await pc.screenshot({ path: `${SALIDA}/03_vehiculos.png` })
+  await dlg(pc).locator('button:has-text("Guardar 2")').click(); await pc.waitForSelector('text=Plantilla cargada')
+  await pc.fill('input[placeholder="Buscar…"]', 'DP999'); await pc.waitForSelector('td:has-text("GBA-9999")'); ok(true, 'vehículo DP999 creado (código y placa en mayúsculas)')
+  // Plantilla con los datos actuales: trae toda la flota y se vuelve a cargar sin errores
+  await pc.fill('input[placeholder="Buscar…"]', '')
+  const [dv] = await Promise.all([pc.waitForEvent('download'), pc.click('button:has-text("Plantilla con los datos actuales")')])
+  const rv = `${SALIDA}/vehiculos_actuales.xlsx`; await dv.saveAs(rv)
+  const filasV = XLSX.utils.sheet_to_json(XLSX.readFile(rv).Sheets.Plantilla, { header: 1 })
+  const cabV = filasV[0], dc = filasV.find(f => f[0] === 'DC014')
+  ok(filasV.length >= 13 && dc && dc[cabV.indexOf('Modelo')] === '500 FM' && dc[cabV.indexOf('Capacidad de bines')] === 12 && String(dc[cabV.indexOf('Tipo *')]).startsWith('DC ·'), 'la plantilla con datos actuales trae la flota con lo guardado')
+  await pc.locator('input[aria-label="Cargar plantilla"]').setInputFiles(rv)
+  r = await dlg(pc).locator('[data-resumen-carga]').innerText()
+  ok(r.includes('0 nuevo') && !r.includes('con error'), 'volver a cargarla sin cambios no da errores: ' + r.replace(/\n/g, ' '))
+  await dlg(pc).locator('button:has-text("Cancelar")').click()
 
   // Usuarios con plantilla (crea, pone el rol y vincula al técnico)
   await pc.goto(BASE + '#/maestros/usuarios'); await pc.waitForSelector('button:has-text("Descargar plantilla")')

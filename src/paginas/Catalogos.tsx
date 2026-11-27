@@ -112,6 +112,7 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
           <button className="btn-gris" onClick={exportar}><i className="fa-solid fa-file-excel" />Exportar a Excel</button>
           {puedeEditar && plantilla && <>
             <button className="btn-gris" onClick={() => descargarPlantilla(tabla, titulo, campos, cat, campoActivo)}><i className="fa-solid fa-file-arrow-down" />Descargar plantilla</button>
+            <button className="btn-gris" title="La plantilla ya llena con lo que hay guardado: corrija en Excel y vuelva a cargarla" onClick={() => descargarPlantilla(tabla, titulo, campos, cat, campoActivo, filas)}><i className="fa-solid fa-file-pen" />Plantilla con los datos actuales</button>
             <label className="btn-gris cursor-pointer"><i className="fa-solid fa-file-arrow-up" />Cargar plantilla
               <input type="file" accept=".xlsx,.xls,.csv" className="hidden" aria-label="Cargar plantilla" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
                 try { setCarga(await leerPlantilla(f, campos, cat, filas, plantilla, campoActivo, nuevo, filtro, validar)) } catch (x) { toast('No se pudo leer el archivo', (x as Error).message, 'alerta') } }} /></label></>}
@@ -184,7 +185,7 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
 // ======================================================================= Carga masiva con plantilla de Excel
 interface FilaCarga { n: number; id?: string; datos: Fila; clave: string; error?: string }
 const nrm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase()
-const encabezado = (c: DefCampo) => c.n + (c.requerido ? ' *' : '')
+const encabezado = (c: DefCampo) => c.n + (c.requerido && !c.si ? ' *' : '')
 const camposPlantilla = (campos: DefCampo[]) => campos.filter(c => !c.k.startsWith('_') && c.k !== 'usuario_id')
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -197,17 +198,30 @@ function comoLlenar(c: DefCampo, cat: Catalogos): string {
   return c.mayusculas ? 'Texto (se pasa a mayúsculas)' : 'Texto'
 }
 
-function descargarPlantilla(tabla: string, titulo: string, campos: DefCampo[], cat: Catalogos, campoActivo: string) {
+/** Valor de un registro tal como se escribe en la plantilla (para volver a cargarlo igual). */
+function valorPlantilla(c: DefCampo, v: unknown, cat: Catalogos): unknown {
+  if (v === null || v === undefined || v === '') return ''
+  if (c.tipo === 'seleccion') return c.opciones!(cat).find(o => o.k === v)?.n ?? ''
+  if (c.tipo === 'si_no') return v ? 'SI' : 'NO'
+  if (c.tipo === 'fecha') { const t = String(v).slice(0, 10).split('-'); return t.length === 3 ? `${t[2]}/${t[1]}/${t[0]}` : '' }
+  if (c.tipo === 'mes') { const t = String(v).slice(0, 7).split('-'); return t.length === 2 ? `${t[1]}/${t[0]}` : '' }
+  return typeof v === 'number' ? v : String(v)
+}
+
+function descargarPlantilla(tabla: string, titulo: string, campos: DefCampo[], cat: Catalogos, campoActivo: string, filas?: Fila[]) {
   const cs = camposPlantilla(campos)
   const libro = XLSX.utils.book_new()
-  const ws = XLSX.utils.aoa_to_sheet([cs.map(encabezado)])
+  const ws = XLSX.utils.aoa_to_sheet([cs.map(encabezado), ...(filas || []).map(f => cs.map(c => valorPlantilla(c, f[c.k], cat)))])
+  // Texto para que Excel no le quite el cero inicial a cédulas, RUC ni códigos
+  for (const [i, c] of cs.entries()) if (!c.tipo || c.tipo === 'texto') for (let r = 1; r <= (filas || []).length; r++) { const ref = XLSX.utils.encode_cell({ r, c: i }); if (ws[ref]) ws[ref].t = 's' }
   ws['!cols'] = cs.map(c => ({ wch: Math.max(14, c.n.length + 4) }))
   XLSX.utils.book_append_sheet(libro, ws, 'Plantilla')
   const ins = XLSX.utils.aoa_to_sheet([
     [`PLANTILLA DE ${titulo.toUpperCase()}`], ['Llene una fila por registro en la hoja “Plantilla”, sin cambiar los títulos. Las columnas con * son obligatorias.'],
     ['Si el registro ya existe (se reconoce por su código, cédula, RUC o nombre), se actualiza en vez de duplicarse. Las celdas vacías no borran lo que ya está guardado.'],
+    [filas ? 'Esta plantilla viene con lo que hay guardado: corrija lo que necesite (puede borrar las filas que no cambia) y vuelva a cargarla.' : 'Para corregir muchos registros a la vez use “Plantilla con los datos actuales”.'],
     [`Si no llena “${cs.find(c => c.k === campoActivo)?.n || 'Activo'}”, los registros nuevos quedan activos. Escriba cédulas y RUC como texto para no perder el cero inicial.`], [],
-    ['COLUMNA', 'OBLIGATORIA', 'CÓMO LLENARLA', 'AYUDA'], ...cs.map(c => [c.n, c.requerido ? 'SÍ' : '', comoLlenar(c, cat), c.ayuda || ''])])
+    ['COLUMNA', 'OBLIGATORIA', 'CÓMO LLENARLA', 'AYUDA'], ...cs.map(c => [c.n, c.requerido ? (c.si ? 'SOLO EN ALGUNOS CASOS' : 'SÍ') : '', comoLlenar(c, cat), c.ayuda || ''])])
   ins['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 70 }, { wch: 60 }]
   XLSX.utils.book_append_sheet(libro, ins, 'Instrucciones')
   XLSX.writeFile(libro, `plantilla_${tabla}.xlsx`)
@@ -279,7 +293,7 @@ async function leerPlantilla(f: File, campos: DefCampo[], cat: Catalogos, filas:
     if (existe) fila.id = existe.id
     else {
       Object.assign(fila.datos, { ...(nuevo || {}), ...fila.datos, ...(filtro || {}) })
-      for (const c of cs) if (c.requerido && (fila.datos[c.k] === undefined || fila.datos[c.k] === '')) errores.push(`Falta ${c.n}`)
+      for (const c of cs) if (c.requerido && (!c.si || c.si(fila.datos)) && (fila.datos[c.k] === undefined || fila.datos[c.k] === '')) errores.push(`Falta ${c.n}`)
       if (fila.datos[campoActivo] === undefined && cs.some(c => c.k === campoActivo)) fila.datos[campoActivo] = true
     }
     const err = validar?.({ ...(existe || {}), ...fila.datos })
@@ -338,7 +352,7 @@ const opcionesCentros = (c: Catalogos) => c.centros.filter(x => x.activo).map(x 
 const opcionesTecnicos = (c: Catalogos) => c.tecnicos.map(x => ({ k: x.id, n: `${x.codigo} · ${x.nombres}` }))
 const opcionesFijas = (l: { k: string; n: string }[]) => () => l
 
-export const Vehiculos = () => <PantallaCatalogo tabla="vehiculos" titulo="Vehículos (flota)" orden="codigo" campoActivo="__"
+export const Vehiculos = () => <PantallaCatalogo tabla="vehiculos" titulo="Vehículos (flota)" orden="codigo" campoActivo="__" plantilla={['codigo']}
   subtitulo="La flota la usan todos los módulos: OT, bodega, preventivos y reportes."
   nuevo={{ propiedad: 'propio', estado: 'activo' }}
   validar={f => f.propiedad === 'rentado' && !f.cliente_id ? 'Una unidad rentada debe tener su cliente.' : null}

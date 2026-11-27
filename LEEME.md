@@ -528,9 +528,10 @@ Está en **Compras → Caja chica** (la usan compras y el maestro).
    - **Excel para RRHH** con las hojas *Variables* y *HE*. Al terminar, **Cerrar nómina**.
 7. **Observaciones de técnicos:** si el usuario del técnico no está vinculado a su ficha, ahora aparece el aviso. Se vincula en **Maestros → Técnicos → Usuario vinculado**.
 8. **Imprimir la OT:** cada segmento sale en su propio recuadro numerado, con espacio para firmas.
-9. **Carga con plantilla de Excel** (Maestros → Técnicos, Choferes, Proveedores y Clientes):
+9. **Carga con plantilla de Excel** (Maestros → Técnicos, Choferes, Proveedores, Clientes y **Vehículos**):
    - **Descargar plantilla** baja un Excel con las columnas y una hoja de instrucciones.
    - Llénelo y pulse **Cargar plantilla**. El sistema muestra qué es nuevo, qué se actualiza y qué tiene error, y guarda solo cuando usted confirma.
+   - **Plantilla con los datos actuales** baja el Excel ya lleno con lo guardado: corrija lo que necesite y vuelva a cargarlo (sirve para arreglar muchos carros a la vez).
    - Un registro que ya existe (mismo código o cédula del técnico, cédula del chofer, RUC o nombre del proveedor o cliente) se actualiza, no se duplica.
 10. **Usuarios con plantilla** (Maestros → Usuarios y roles → *Descargar plantilla* / *Cargar plantilla*): crea varios usuarios a la vez con su rol y contraseña inicial; para técnicos, con el código de su ficha quedan vinculados. Los que ya existen no se tocan.
 11. **Identidad de Distrilógico:** logo en el ingreso, el encabezado, los PDF y las impresiones; ícono propio de la aplicación.

@@ -421,7 +421,8 @@ Todo exporta a **Excel y PDF**.
 ## 15. Maestros y configuración
 
 - **Catálogos:** vehículos (con tonelaje y bines), choferes, técnicos, tarifas, clientes, proveedores (con datos de retención), centros de costo, tipos de vehículo, configuraciones de ejes, checklist de accesorios (valor de reposición), catálogo de soldadura y mecánica, complejidad, intervalos preventivos, turnos, feriados, tipos de parada, **componentes de la ficha técnica** (aceites y filtros, con qué mantenimiento se cambian), listas.
-- **Plantillas de Excel:** técnicos, choferes, proveedores, clientes, **usuarios** y **fichas técnicas** (en Flota → Fichas técnicas) se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica.
+- **Plantillas de Excel:** técnicos, choferes, proveedores, clientes, **vehículos**, **usuarios** y **fichas técnicas** (en Flota → Fichas técnicas) se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica (los vehículos se reconocen por el **código**); las celdas vacías no borran lo guardado.
+- **Plantilla con los datos actuales:** la misma plantilla ya llena con lo guardado, para corregir muchos registros a la vez (por ejemplo, escribir igual la marca y el modelo de todos los carros para que hereden su ficha técnica). Tipo, propiedad, estado, cliente, centro de costo y chofer se escriben como en la lista (o el prefijo del tipo, ej. *DC*); el ingreso a la flota como mm/aaaa. Una unidad rentada exige cliente.
 - **Parámetros** (Maestros → Parámetros y clave):
 
 | Parámetro | Valor | Para qué |
@@ -496,6 +497,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 10 | Caja chica | $300 de fondo, $40 de tope, insumos entran al kardex, vales con rendición |
 | 11 | Líder de taller, bodega de soldadura, horas extras, nómina, formato 1:20 | Indicador por tiempo estándar (sin hora inicio/fin); horas extras al 50 % |
 | 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
+| — | Plantilla de vehículos y “Plantilla con los datos actuales” en todos los catálogos | Carga y corrección de la flota en bloque |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
 | — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |
 | 13 | Análisis de compras y ficha técnica de mantenimiento | Comprar por consumo real + tiempo de entrega + mantenimientos próximos; ficha por modelo con excepción por carro |
