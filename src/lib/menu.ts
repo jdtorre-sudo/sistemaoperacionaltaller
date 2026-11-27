@@ -1,11 +1,8 @@
 // Menú principal (cápsulas del menú lateral). Cada rol ve solo lo suyo.
-// Los módulos de fases futuras se muestran con la marca "Fase N" y abren una
-// pantalla que explica qué traerán.
 import type { Permiso, Rol, Taller } from './tipos'
 
 export interface ItemMenu {
   k: string; n: string; icono: string; ruta: string
-  fase?: number | string     // si existe, todavía no está construido
   descripcion?: string        // qué traerá (pantalla "próximamente")
   ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null, friccion?: boolean) => boolean
 }

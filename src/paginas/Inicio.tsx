@@ -7,23 +7,6 @@ import { Kpi, Pildora, TituloSeccion } from '../components/ui'
 import Lanzador from '../components/Lanzador'
 import { menuDe } from '../lib/menu'
 
-const FASES = [
-  { n: 1, t: 'Login, roles y permisos + Maestros', d: 'Técnicos, vehículos, choferes, catálogos de mecánica y soldadura, listas y parámetros.' },
-  { n: 2, t: 'OT por segmentos + ambientes Mecánica y Soldadura', d: 'Cápsulas, novedades y observaciones de técnicos.' },
-  { n: 3, t: 'Inventarios', d: 'Importar el kardex, verificar saldos, pantalla de bodega, salida automática desde la OT y costos.' },
-  { n: 4, t: 'Terceros, control de calidad y cierre', d: 'Cotizaciones, acta de entrega y cierre de OT.' },
-  { n: 5, t: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
-  { n: 6, t: 'Tableros, reportes y portal del técnico', d: 'Producción, indicadores y directorio de contactos.' },
-  { n: 7, t: 'Compras', d: 'Solicitudes, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
-  { n: 8, t: 'Actas de unidades y llantas', d: 'Controlista: entrega y recepción con accesorios, llantas y daños; descuentos a choferes; llantas en la OT.' },
-  { n: 9, t: 'Rescates, proveedores y ajustes', d: 'Rescates en ruta, portal de proveedores y pendiente por facturar, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo.' },
-  { n: 10, t: 'Caja chica', d: 'Dentro de Compras: fondo de $300, tope de $40 por gasto, vales con rendición, repuestos e insumos que entran al kardex y reposición aprobada por el maestro.' },
-  { n: 11, t: 'Líder de taller, bodega de soldadura y nómina', d: 'Pestañas en Mecánica y Soldadura, horas en formato 1:20, rol Líder de taller, bodega de soldadura, horas extras, nómina con pisos y costo de la hora hombre, e impresión de la OT por segmentos.' },
-  { n: 12, t: 'Ventas, flota, cuadrilla y cartera', d: 'Gerente de mantenimiento, ventas de servicios con márgenes, ficha del vehículo, tabla de parados, cuadrilla y listas para asignación, tablero de atención del día y cartera por pagar con retenciones y plan de pagos.' },
-  { n: 13, t: 'Cuánto comprar y ficha técnica', d: 'Análisis de compras (consumo, tendencia, tiempo de entrega real, lo ya pedido, ABC, precios y gasto) con “Pedir lo sugerido”, y ficha técnica de aceite y filtros por modelo con excepción por carro y plantilla de Excel.' },
-  { n: 14, t: 'Taller de fricción', d: 'Reconstrucción de zapatas, tambores, discos y embragues: órdenes FR desde la OT o para stock, insumos desde bodega, entrega a la OT o al kardex, técnico con sueldo fijo e indicadores con el ahorro frente a la pieza nueva.' }
-]
-
 const contar = async (tabla: string, filtro?: (q: any) => any) => {
   let q = supabase.from(tabla).select('id', { count: 'exact', head: true })
   if (filtro) q = filtro(q)
@@ -80,16 +63,7 @@ export default function Inicio() {
       </div>}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {jefe && <div className="md:col-span-2 bg-slate-50 p-5 rounded-3xl border border-slate-200 space-y-3">
-          <h4 className="text-xs font-extrabold text-slate-700 uppercase">Plan de construcción</h4>
-          {FASES.map(f => (
-            <div key={f.n} className="bg-white p-3.5 rounded-2xl border border-slate-200 flex justify-between items-center gap-3 text-xs">
-              <div><p className="font-bold text-slate-800">Fase {f.n}. {f.t}</p><p className="text-[11px] text-slate-500">{f.d}</p></div>
-              {f.n <= 6 ? <Pildora tipo="ok">LISTA</Pildora> : f.n >= 7 ? <Pildora tipo="info">EN REVISIÓN</Pildora> : <Pildora tipo="neutro">PENDIENTE</Pildora>}
-            </div>
-          ))}
-        </div>}
-        <div className="bg-blue-50/60 p-5 rounded-3xl border border-blue-200 space-y-3 text-xs">
+        <div className="md:col-span-3 bg-blue-50/60 p-5 rounded-3xl border border-blue-200 space-y-3 text-xs">
           <h4 className="text-xs font-extrabold text-industrial-blue uppercase">Sus permisos</h4>
           <p><b>Rol:</b> {ROLES.find(r => r.k === perfil.rol)?.n}</p>
           <p className="font-bold text-slate-600">Permisos extra:</p>

@@ -95,7 +95,7 @@ Principios que se respetan en todo el sistema:
 - **Inicio = pantalla de cápsulas:** todos los usuarios (menos el proveedor, que va a su portal) entran a un Inicio con un **botón grande por cápsula**, agrupados (operación, flota, bodega y compras, personal, gestión, sistema) y con buscador. Cada usuario ve solo las cápsulas de su rol y permisos (la misma regla que el menú lateral, `menuDe()` en `src/lib/menu.ts`).
 - Arriba, el botón **⠿ Inicio** vuelve a esa pantalla desde cualquier lugar.
 - El **menú lateral** sigue disponible: tiene su propio desplazamiento y en computadora se puede **ocultar** («) para trabajar a pantalla completa (☰ lo muestra de nuevo; se recuerda en ese equipo).
-- Los jefes ven además, debajo de las cápsulas, los indicadores generales y el plan de construcción.
+- Los jefes ven además, debajo de las cápsulas, los indicadores generales (técnicos, vehículos, cápsulas y trabajos del catálogo).
 
 ## 4. Numeración de documentos
 

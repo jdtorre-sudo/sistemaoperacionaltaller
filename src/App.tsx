@@ -10,7 +10,6 @@ import Ingreso from './paginas/Ingreso'
 import Inicio from './paginas/Inicio'
 import Maestros from './paginas/Maestros'
 import MiPerfil from './paginas/MiPerfil'
-import Proximamente from './paginas/Proximamente'
 import Ordenes from './paginas/Ordenes'
 import NuevaOrden from './paginas/NuevaOrden'
 import OrdenDetalle from './paginas/OrdenDetalle'
@@ -118,7 +117,6 @@ export default function App() {
                 <NavLink key={m.k} to={m.ruta} end={m.ruta === '/'}
                   className={({ isActive }) => 'dock-nav w-full flex items-center justify-between p-3.5 text-xs font-bold text-left ' + (isActive ? 'active' : 'text-slate-300 hover:bg-slate-800')}>
                   <span className="flex items-center gap-3"><i className={`fa-solid ${m.icono} text-base w-5 text-center text-slate-300`} /><span>{m.n}</span></span>
-                  {m.fase && <span className="bg-slate-700 text-slate-300 text-[9px] font-black px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">FASE {m.fase}</span>}
                 </NavLink>
               ))}
             </nav>
@@ -177,7 +175,6 @@ export default function App() {
             <Route path="/nomina/:pestana" element={<Nomina />} />
             <Route path="/rescates/:id" element={<Rescates />} />
             <Route path="/proveedor" element={<PortalProveedor />} />
-            <Route path="/proximamente/:modulo" element={<Proximamente />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
         </main>
