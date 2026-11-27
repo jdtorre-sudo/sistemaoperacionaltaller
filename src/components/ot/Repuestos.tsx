@@ -9,6 +9,8 @@ import type { Trabajo } from '../../lib/ot'
 import type { SistemaPreventivo, Taller, Tecnico } from '../../lib/tipos'
 import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from '../ui'
 import { PildoraTipo } from '../TablaKardex'
+import Fotos from '../Fotos'
+import { subirFoto } from '../../lib/fotos'
 
 export interface LineaRepuesto {
   id: string; numero_linea: number; articulo_id: string; codigo: string | null; articulo: string; tipo: string
@@ -123,6 +125,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
           <span className="tarjeta px-3 py-2 border-industrial-navy">Total repuestos: <b>{fM(total())}</b></span>
         </div>
       )}
+      {vivas.length > 0 && <Fotos key={vivas.length} titulo="Fotos de los repuestos retirados" tabla="ordenes_trabajo" registro={ot} categoria="retirado" carpeta={otNumero} modulo="ot" puedeSubir={puede} />}
       {form !== undefined && <FormRepuesto ot={ot} otNumero={otNumero} linea={form} trabajos={trabajos.filter(t => !t.anulado)} tecnicos={tecnicos} preventivos={preventivos}
         onCerrar={() => setForm(undefined)} onGuardado={async (t, m, alerta) => { toast(t, m, alerta ? 'alerta' : 'ok'); await recargar() }} />}
       {devolver && <ModalDevolucion linea={devolver} onCerrar={() => setDevolver(null)} onGuardado={async m => { toast('Devolución registrada', m); await recargar() }} />}
@@ -196,6 +199,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
   const { tiene } = useSesion()
   const aprueba = tiene('aprobar_cambios_bodega')
   const [motivoCambio, setMotivoCambio] = useState('')
+  const [fotoRet, setFotoRet] = useState<File | null>(null)
 
   async function guardar() {
     msg.limpiar()
@@ -209,9 +213,11 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       ...Object.fromEntries(CAMPOS_COMP.map(k => [k, v[k] || null])) }
     setOcupado(true)
     try {
+      let foto: string | null = null
+      if (!linea && fotoRet) foto = await subirFoto(fotoRet, { modulo: 'ot', carpeta: otNumero, categoria: 'retirado', tabla: 'ordenes_trabajo', registro: ot })
       const r = linea
         ? await supabase.rpc('editar_repuesto', { p_id: linea.id, p: datos })
-        : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id } })
+        : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id, foto_retirado: foto } })
       if (r.error) throw new Error(mensajeError(r.error))
       if ((r.data as { pendiente?: boolean }).pendiente) { await onGuardado('Corrección enviada', 'Queda esperando la aprobación del maestro; el kardex no cambia hasta entonces.'); onCerrar(); return }
       const saldo = Number((r.data as { saldo: number }).saldo)
@@ -305,8 +311,9 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         </div>
       </div>
       <Campo etiqueta="Observación (opcional)"><input className="campo-texto" value={v.observacion} onChange={set('observacion')} /></Campo>
-      {!linea && <div className="border-2 border-dashed border-slate-200 rounded-xl p-3 text-xs text-slate-400 flex items-center gap-2" data-foto-retirado>
-        <i className="fa-solid fa-camera text-lg" /><span><b>Foto del repuesto retirado</b> · se habilita cuando se active el almacenamiento de fotos. Entonces será obligatoria para entregar el nuevo.</span></div>}
+      {!linea && <label className={'border-2 border-dashed rounded-xl p-3 text-xs flex items-center gap-2 cursor-pointer ' + (fotoRet ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 text-slate-500 hover:border-industrial-red')} data-foto-retirado>
+        <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del repuesto retirado</b> · {fotoRet ? `lista (${fotoRet.name})` : 'tome la foto de la pieza vieja antes de entregar la nueva'}</span>
+        <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Foto del repuesto retirado" onChange={e => setFotoRet(e.target.files?.[0] || null)} /></label>}
       {linea && !aprueba && <Campo etiqueta="Motivo de la corrección (la aprueba el maestro)"><input className="campo-texto" value={motivoCambio} onChange={e => setMotivoCambio(e.target.value)} /></Campo>}
       {msg.vista}
     </Modal>

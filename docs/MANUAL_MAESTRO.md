@@ -38,7 +38,7 @@ Principios que se respetan en todo el sistema:
 | Usuarios | Inicio de sesión de Supabase; usuario sin “@” = `usuario@taller.local` | Supabase Auth |
 | Funciones del servidor | Crear usuarios, cambiar contraseñas, respaldo, fotos | `functions/api` en Cloudflare |
 | Firmas | Imágenes PNG guardadas dentro de la base (actas) | Base de datos |
-| Fotos | Preparadas para Cloudflare R2 (se activan cuando se configure) | `functions/api/fotos` |
+| Fotos | Google Drive del Gmail del taller (gratis) a través de un programa de Google Apps Script; R2 queda como alternativa | `functions/api/fotos` + `docs/fotos_google_drive` |
 | Respaldos | Semanal, a Google Drive | GitHub Actions |
 
 **Claves:** la clave pública (*publishable*) va en Cloudflare como variable normal; la **clave secreta** (*secret / service_role*) va **solo** en Cloudflare como **Secret**. Nunca se manda por chat ni por correo.
@@ -389,7 +389,18 @@ Todo exporta a **Excel y PDF**.
 
 ---
 
-## 16. Funcionamiento sin señal
+## 16. Fotos
+
+```
+Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare verifica la sesión)
+   → programa de Google (clave secreta) → Google Drive: Fotos Taller Distrilogico / módulo / año / mes / documento / categoría
+   → la base guarda solo el índice (tabla archivos: ruta, registro, quién la subió)
+```
+- **Dónde hay fotos:** recepción de la OT, antes y después de cada trabajo (mecánica y soldadura), repuesto retirado (al despachar), llantas de la OT y de las actas, daños y unidad en actas, compras (y envío/retorno de reparaciones), comprobantes de caja chica, parados, rescates, ficha de la unidad y revisión de cuadrilla.
+- Las suben todos los usuarios internos; los proveedores no. Se configura con `FOTOS_DRIVE_URL` y `FOTOS_DRIVE_CLAVE` en Cloudflare (guía en `docs/fotos_google_drive/GUIA.md`).
+- `exigir_foto_repuesto_retirado = si` obliga a bodega a tomar la foto de la pieza vieja antes de entregar la nueva.
+
+## 17. Funcionamiento sin señal
 
 - Los catálogos y borradores se guardan en el equipo.
 - Las **actas** y la apertura de **OT** desde el celular entran a una cola: arriba se ve “N por enviar” y se envían solas con señal. Cada registro tiene un identificador propio: reenviar no duplica.
@@ -397,7 +408,7 @@ Todo exporta a **Excel y PDF**.
 
 ---
 
-## 17. Seguridad y respaldos
+## 18. Seguridad y respaldos
 
 - Reglas por rol en cada tabla (RLS) y funciones con validación propia.
 - Bitácora de auditoría de cada cambio.
@@ -406,7 +417,7 @@ Todo exporta a **Excel y PDF**.
 
 ---
 
-## 18. Historia de decisiones (para no perder la línea)
+## 19. Historia de decisiones (para no perder la línea)
 
 | Fase | Qué se construyó | Decisiones del dueño |
 |---|---|---|
@@ -423,12 +434,13 @@ Todo exporta a **Excel y PDF**.
 | 11 | Líder de taller, bodega de soldadura, horas extras, nómina, formato 1:20 | Indicador por tiempo estándar (sin hora inicio/fin); horas extras al 50 % |
 | 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
+| — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |
 
 ---
 
-## 19. Pendientes conocidos
+## 20. Pendientes conocidos
 
-- Activar las **fotos** (Cloudflare R2) y luego el parámetro `exigir_foto_repuesto_retirado`.
+- Conectar el programa de **Google Drive** para las fotos (guía en `docs/fotos_google_drive/GUIA.md`) y luego poner `exigir_foto_repuesto_retirado = si`.
 - Conectar el **otro sistema de la compañía** (vehículos, choferes y asignaciones) en cuanto se sepa si tiene API o acceso de solo lectura.
 - **Validar con contabilidad** los porcentajes de retención.
 - Corte definitivo del kardex anterior (importación final).

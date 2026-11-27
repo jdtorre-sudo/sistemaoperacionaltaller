@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Cuadrilla de controlistas: unidades por atacar (sin chofer y no paradas), recorridos, revisión en sitio
 // (la misma del acta: accesorios, llantas, daños) y listado de unidades listas para asignación.
+import Fotos from '../components/Fotos'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
@@ -184,7 +185,8 @@ function RevisionCuadrilla({ vehiculo_id, codigo, recorrido_id, onCerrar, onList
       {paso === 1 && <Checklist items={items} valores={b.checklist} onChange={v => cambiar({ checklist: v })} />}
       {paso === 2 && <DiagramaLlantas ejes={ejes} valores={b.llantas} previos={Object.keys(actuales).length ? actuales : undefined} onChange={v => cambiar({ llantas: v })} titulo="Estado de las llantas" />}
       {paso === 3 && tv && <><p className="text-xs text-slate-500">{vigentes.length ? `En gris, los ${vigentes.length} daños que ya tenía. ` : ''}Toque el dibujo para marcar daños nuevos.</p>
-        <DiagramaDanos diagrama={tv.diagrama} danos={b.danos} previos={vigentes} onChange={d => cambiar({ danos: d })} numeroInicial={vigentes.length + 1} /></>}
+        <DiagramaDanos diagrama={tv.diagrama} danos={b.danos} previos={vigentes} onChange={d => cambiar({ danos: d })} numeroInicial={vigentes.length + 1} />
+        <Fotos titulo="Fotos de la revisión (llantas, daños, accesorios)" tabla="vehiculos" registro={vehiculo_id} categoria="revision" carpeta={codigo} modulo="flota" puedeSubir={true} /></>}
       {paso === 4 && <div className="space-y-3">
         <Campo etiqueta="Resultado de la revisión"><Segmentado opciones={[{ k: 'lista', n: '✓ Lista para asignación' }, { k: 'observaciones', n: '⚠ Con observaciones' }, { k: 'no_apta', n: '✗ No apta' }]} valor={b.resultado} onChange={k => cambiar({ resultado: k })} /></Campo>
         <Campo etiqueta={b.resultado === 'lista' ? 'Observación (opcional)' : 'Novedades de la unidad'}><textarea aria-label="Observación de la revisión" className="campo-texto" rows={2} value={b.observacion || ''} onChange={e => cambiar({ observacion: e.target.value })} /></Campo>

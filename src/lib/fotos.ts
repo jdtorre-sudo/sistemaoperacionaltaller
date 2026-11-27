@@ -10,28 +10,30 @@ async function token() {
   return data.session?.access_token || ''
 }
 
-/** Achica la foto (máx. 1600 px, JPEG) para que suba rápido desde el patio. */
+/** Achica la foto (máx. 1280 px, JPEG ~150 KB) para que suba rápido desde el patio y ocupe poco. */
 async function comprimir(archivo: File): Promise<Blob> {
   if (!archivo.type.startsWith('image/')) throw new Error('Solo se aceptan fotos.')
   const img = await createImageBitmap(archivo).catch(() => null)
   if (!img) return archivo
-  const escala = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const escala = Math.min(1, 1280 / Math.max(img.width, img.height))
   const c = document.createElement('canvas'); c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala)
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-  return await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('No se pudo procesar la foto.'))), 'image/jpeg', 0.8))
+  return await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('No se pudo procesar la foto.'))), 'image/jpeg', 0.72))
 }
 
-/** Sube una foto y la registra en "archivos". carpeta: ej. "OT-2026-00001". */
-export async function subirFoto(archivo: File, o: { carpeta: string; categoria: string; tabla: string; registro: string }): Promise<void> {
+/** Sube una foto y la registra en "archivos". modulo: ot, compras, actas, flota, rescates… carpeta: ej. "OT-2026-00001". Devuelve la ruta. */
+export async function subirFoto(archivo: File, o: { carpeta: string; categoria: string; tabla: string; registro: string; modulo?: string }): Promise<string> {
   const blob = await comprimir(archivo)
   const [a, m] = anioMes()
-  const ruta = `ot/${a}/${m}/${o.carpeta}/${o.categoria}/${uuid()}.jpg`
+  const limpio = (x: string) => x.replace(/[^\w.\- ]+/g, '-').slice(0, 60) || 'general'
+  const ruta = `${o.modulo || 'ot'}/${a}/${m}/${limpio(o.carpeta)}/${limpio(o.categoria).replace(/[. ]/g, '-')}/${uuid()}.jpg`
   let r: Response
   try {
     r = await fetch(`/api/fotos/${ruta}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${await token()}` }, body: blob })
   } catch (e) { throw new Error(mensajeError(e)) }
-  if (!r.ok) throw new Error((await r.json().catch(() => null))?.mensaje || 'No se pudo subir la foto. ¿Está configurado el almacenamiento de fotos (R2) en Cloudflare?')
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.mensaje || 'No se pudo subir la foto. ¿Está configurado el almacenamiento de fotos (Google Drive) en Cloudflare?')
   ok(await supabase.from('archivos').insert({ tipo: 'foto', categoria: o.categoria, ruta, tipo_mime: 'image/jpeg', bytes: blob.size, tabla_origen: o.tabla, registro_origen_id: o.registro }))
+  return ruta
 }
 
 const cache = new Map<string, string>()

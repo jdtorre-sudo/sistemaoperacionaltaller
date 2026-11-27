@@ -207,14 +207,14 @@ export default function OrdenDetalle() {
                 onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)} />
             </div>
             {puede && <Link to={`/ambiente/${tl}?ot=${ot.id}`} className="btn-azul"><i className="fa-solid fa-cubes" />Abrir ambiente {nombreTaller(tl)}</Link>}
-            {tl === 'soldadura' && porTaller('soldadura').length > 0 && (
+            {porTaller(tl).length > 0 && (
               <div className="space-y-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Fotos de antes y después</p>
-                {porTaller('soldadura').map(t => (
+                {porTaller(tl).map(t => (
                   <div key={t.id} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
                     <p className="text-xs font-bold text-slate-700">#{t.numero_linea} {t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Fotos titulo="Antes" tabla="ot_trabajos" registro={t.id} categoria="antes" carpeta={ot.numero} puedeSubir={puede} />
-                      <Fotos titulo="Después" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={ot.numero} puedeSubir={puede} />
+                      <Fotos titulo="Antes" tabla="ot_trabajos" registro={t.id} categoria="antes" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
+                      <Fotos titulo="Después" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
                     </div>
                   </div>
                 ))}

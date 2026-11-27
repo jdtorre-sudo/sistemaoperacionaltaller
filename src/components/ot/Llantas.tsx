@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Llantas en la OT: estado de cada posición al ingreso y novedades del trabajo (con su acción y el despacho de bodega).
+import Fotos from '../Fotos'
 import { useEffect, useState } from 'react'
 import { supabase, ok } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
@@ -57,6 +58,7 @@ export function SegmentoLlantas({ ot, cerrada, cat }: { ot: R; cerrada: boolean;
             {puede && <BotonAnular onAnular={async m => { const r = await supabase.rpc('anular_llanta', { p_id: n.id, p_motivo: m }); if (r.error) toast('No se pudo', r.error.message, 'alerta'); else { toast('Novedad anulada'); await cargar() } }} />}
           </div>))}
       </div>
+      <Fotos titulo="Fotos de las llantas" tabla="ordenes_trabajo" registro={ot.id} categoria="llantas" carpeta={ot.numero} modulo="ot" puedeSubir={!cerrada} />
       {modal === 'ingreso' && <ModalIngreso ot={ot.id} ejes={ejes} inicial={ingreso.length ? aMapa(ingreso) : d.actuales} previos={d.actuales} onCerrar={() => setModal('')} onGuardado={async () => { toast('Estado al ingreso guardado'); await cargar() }} />}
       {modal === 'novedad' && <ModalNovedad ot={ot.id} posiciones={todasLasPosiciones(ejes)} actuales={ingreso.length ? aMapa(ingreso) : d.actuales} despachos={d.despachos} onCerrar={() => setModal('')} onGuardado={async () => { toast('Novedad de llanta registrada'); await cargar() }} />}
     </div>

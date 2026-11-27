@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Ficha de una solicitud de compra: líneas, cuadro comparativo, aprobación, OC de Alpwin, recepciones y factura.
+import Fotos from '../components/Fotos'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
@@ -116,9 +117,13 @@ export default function CompraDetalle() {
           : <p className="text-xs text-slate-400 italic">El repuesto dañado todavía no sale hacia el proveedor. No sale del kardex: entra cuando vuelve reparado.</p>}
       </Bloque>}
 
-      {/* FOTOS (se activan cuando se habilite el almacenamiento) */}
-      <div className="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-xs text-slate-400 flex items-center gap-3" data-fotos-compra>
-        <i className="fa-solid fa-camera text-2xl" /><span><b>Fotos</b> {c.tipo === 'reparacion' ? 'del repuesto que se envía y de cómo vuelve' : 'de lo que se compra'} · se habilitan cuando se active el almacenamiento de fotos.</span></div>
+      {/* FOTOS */}
+      <div className="tarjeta p-4 grid sm:grid-cols-2 gap-4" data-fotos-compra>
+        {c.tipo === 'reparacion' ? <>
+          <Fotos titulo="Repuesto que se envía a reparar" tabla="compras_solicitudes" registro={c.id} categoria="envio" carpeta={c.numero} modulo="compras" puedeSubir={P.compras || P.bodega} />
+          <Fotos titulo="Cómo vuelve reparado" tabla="compras_solicitudes" registro={c.id} categoria="retorno" carpeta={c.numero} modulo="compras" puedeSubir={P.compras || P.bodega} />
+        </> : <Fotos titulo="Fotos de lo comprado (recepción, guía, factura)" tabla="compras_solicitudes" registro={c.id} categoria="compra" carpeta={c.numero} modulo="compras" puedeSubir={P.compras || P.bodega} />}
+      </div>
 
       {/* RECEPCIONES */}
       <Bloque n={5} titulo="Recepción" extra={(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}>

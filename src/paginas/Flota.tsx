@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Flota: unidades con su estado, ficha del vehículo y tabla de parados dinámica (con seguimiento, atraso y lucro cesante).
+import Fotos from '../components/Fotos'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
@@ -90,6 +91,8 @@ function FichaVehiculo({ id }: { id: string }) {
         {dato('Chofer', v.conductor)}{dato('Teléfono del chofer', v.conductor_telefono)}{dato('Propiedad', v.propiedad === 'rentado' ? `Rentado a ${v.cliente}` : 'Propio')}{dato('Centro de costo', v.centro_costo)}
         {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
       </div>
+      <div className="tarjeta p-4 grid sm:grid-cols-2 gap-4"><Fotos titulo="Fotos de la unidad" tabla="vehiculos" registro={v.id} categoria="unidad" carpeta={v.codigo} modulo="flota" puedeSubir={true} />
+        <Fotos titulo="Fotos de las revisiones de cuadrilla" tabla="vehiculos" registro={v.id} categoria="revision" carpeta={v.codigo} modulo="flota" puedeSubir={false} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <Tarjeta k="Órdenes de trabajo" v={d.resumen.ot_total} tono="azul" />
         <Tarjeta k="Días parado (12 meses)" v={d.resumen.dias_parado_12m} tono={d.resumen.dias_parado_12m > 30 ? 'mal' : undefined} />
@@ -249,6 +252,7 @@ function ModalSeguimiento({ p, edita, onCerrar, onCambio }: { p: R; edita: boole
     <Modal titulo={`Seguimiento · ${p.codigo}`} icono="fa-clock-rotate-left" onCerrar={onCerrar}>
       {edita && <div className="flex gap-2"><input aria-label="Seguimiento" className="campo-texto" placeholder="Novedad de hoy…" value={t} onChange={e => setT(e.target.value)} />
         <button type="button" className="btn-rojo" disabled={!t.trim()} onClick={async () => { await rpc('seguimiento_parado', { p_id: p.id, p_texto: t }); setT(''); await cargar(); await onCambio() }}>Agregar</button></div>}
+      <Fotos titulo="Fotos del parado" tabla="parados" registro={p.id} categoria="parado" carpeta={p.codigo} modulo="flota" puedeSubir={edita} />
       {!l ? <Cargando /> : <div className="space-y-1 max-h-[50vh] overflow-auto">{l.map(x => <div key={x.id} className={'text-xs border-l-4 pl-2 py-1 ' + (x.automatico ? 'border-slate-300 text-slate-500' : 'border-industrial-blue')}><span className="text-slate-400">{fechaHora(x.fecha_hora)} · {x.usuarios?.nombre_completo || ''}</span><div>{x.texto}</div></div>)}</div>}
     </Modal>
   )

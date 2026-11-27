@@ -559,6 +559,10 @@ Para crear usuarios con los roles nuevos (Gerente y Ventas) hay que volver a sub
 - **Menú → Manual:** cada usuario ve fichas cortas de su rol (para qué sirve, flujo en dibujo, pasos y consejos) y las puede imprimir o guardar en PDF.
 - El maestro puede ver el manual de cualquier rol y el **Manual maestro** (toda la lógica del sistema), que también está en `docs/MANUAL_MAESTRO.md`.
 - Para cambiar el manual de usuarios: `src/lib/manual.ts`. Para el manual maestro: `docs/MANUAL_MAESTRO.md` (se muestra solo en la app).
+
+## 3p. Fotos (Google Drive)
+
+Ejecute `base_de_datos/025_fotos.sql` y siga **`docs/fotos_google_drive/GUIA.md`** (programa de Google en el Gmail del taller + dos variables en Cloudflare). Hay fotos en la recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, cuadrilla y caja chica.
 ---
 
 ## 4. Uso diario

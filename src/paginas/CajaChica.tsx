@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Caja chica (pestaña de Compras): fondo fijo, gastos con comprobante, vales con rendición y reposición aprobada por el maestro.
 // Los repuestos e insumos comprados con caja chica entran al kardex y después bodega los despacha.
+import Fotos from '../components/Fotos'
 import { useEffect, useMemo, useState } from 'react'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
@@ -32,6 +33,7 @@ export default function CajaChica() {
   const [ver, setVer] = useState('sin_reponer')
   const [modal, setModal] = useState<null | { t: 'gasto'; vale?: R } | { t: 'vale' } | { t: 'liquidar'; vale: R } | { t: 'config' }>(null)
   const [error, setError] = useState('')
+  const [fotoGasto, setFotoGasto] = useState<R | null>(null)
 
   async function cargar() {
     try {
@@ -106,6 +108,7 @@ export default function CajaChica() {
             <td className="whitespace-nowrap space-x-1">
               {g.estado === 'por_aprobar' && maestro && <><button type="button" className="btn-rojo !py-0.5 !px-2" onClick={() => void hacer('resolver_gasto_caja', { p_id: g.id, p_aprobar: true, p_comentario: null }, 'Gasto aprobado')}>Aprobar</button>
                 <button type="button" className="btn-gris !py-0.5 !px-2" onClick={() => { const m = prompt('Motivo del rechazo (el responsable lo devuelve o justifica):'); if (m) void hacer('resolver_gasto_caja', { p_id: g.id, p_aprobar: false, p_comentario: m }, 'Gasto rechazado') }}>Rechazar</button></>}
+              <button type="button" className="btn-gris !py-0.5 !px-2" title="Foto del comprobante" aria-label={`Foto ${g.numero}`} onClick={() => setFotoGasto(g)}><i className="fa-solid fa-camera" /></button>
               {!g.reposicion_id && <button type="button" className="btn-gris !py-0.5 !px-2" title="Anular" onClick={() => { const m = prompt('Motivo para anular el gasto:'); if (m) void hacer('anular_gasto_caja', { p_id: g.id, p_motivo: m }, 'Gasto anulado') }}><i className="fa-solid fa-ban" /></button>}
             </td></tr>)}</tbody></table></div>}
       </div>
@@ -115,6 +118,9 @@ export default function CajaChica() {
           <b className="font-mono">{r.numero}</b><span>{fecha(r.fecha)}</span><b>{fM(r.total)}</b><span className="flex-1 text-slate-500">Comprobante {r.comprobante}</span>
           <button type="button" className="btn-gris !py-0.5" onClick={() => liquidacion(r, gastos.filter(g => g.reposicion_id === r.id), perfil?.nombre_completo, 'pdf')}><i className="fa-solid fa-file-pdf" /></button></div>)}</div>}
 
+      {fotoGasto && <Modal titulo={`Comprobante ${fotoGasto.numero}`} icono="fa-camera" onCerrar={() => setFotoGasto(null)}>
+        <p className="text-xs text-slate-500">{fotoGasto.descripcion} · {fM(fotoGasto.total)}</p>
+        <Fotos titulo="Foto del comprobante (recibo, nota de venta, factura)" tabla="caja_gastos" registro={fotoGasto.id} categoria="comprobante" carpeta={fotoGasto.numero} modulo="caja" puedeSubir={true} /></Modal>}
       {modal?.t === 'gasto' && cat && <ModalGasto caja={caja} saldo={saldo} vale={modal.vale} cat={cat} onCerrar={() => setModal(null)} onGuardado={async m => { toast('Gasto registrado', m); await cargar() }} />}
       {modal?.t === 'vale' && cat && <ModalVale caja={caja} saldo={saldo} cat={cat} onCerrar={() => setModal(null)} onGuardado={async m => { toast('Vale entregado', m); await cargar() }} />}
       {modal?.t === 'liquidar' && <ModalRendir vale={modal.vale} gastos={gastos.filter(g => g.vale_id === modal.vale.id)} onCerrar={() => setModal(null)}

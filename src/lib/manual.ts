@@ -31,6 +31,11 @@ export const MANUAL: Grupo[] = [
       para: 'Las horas se muestran como un reloj.',
       flujo: ['1:20 h', '= 1 hora y 20 minutos'],
       pasos: ['0:30 = media hora. 1:30 = una hora y media.', 'Al escribir horas extras puede poner 1,5 y el sistema muestra 1:30.'] },
+    { id: 'fotos', titulo: 'Tomar fotos', icono: 'fa-camera', roles: ['maestro', 'gerente', 'supervisor', 'lider_taller', 'tecnico', 'bodega', 'compras', 'controlista'],
+      para: 'Las fotos quedan guardadas con la OT, la compra, el acta o la unidad, para tener evidencia.',
+      flujo: ['Agregar foto', 'Cámara del celular', 'Se sube sola', 'Miniatura en pantalla'],
+      pasos: ['Toque el recuadro “Agregar foto” (ícono de cámara).', 'Tome la foto o elíjala de la galería (puede elegir varias).', 'Espere la miniatura: ya quedó guardada.', 'Toque una miniatura para verla en grande.'],
+      ojo: ['Dónde hay fotos: recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, revisión de cuadrilla y comprobantes de caja chica.', 'Bodega: tome la foto de la pieza vieja antes de entregar la nueva.', 'Las fotos necesitan internet para subir.'] },
     { id: 'manual', titulo: 'Este manual', icono: 'fa-book-open', roles: 'todos',
       para: 'Siempre está en el menú “Manual”. Lo puede imprimir o guardar en PDF.',
       pasos: ['Menú → Manual.', 'Botón “Imprimir / PDF” para tenerlo en papel.'] }

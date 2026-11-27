@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Rescates de unidades en ruta: orden de rescate, técnicos, bitácora, repuestos (despacho y liquidación) y cierre.
+import Fotos from '../components/Fotos'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
@@ -146,6 +147,8 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
           <div className="flex justify-end"><button type="button" className="btn-rojo" disabled={!b.texto.trim()} onClick={() => void escribir()}><i className="fa-solid fa-plus" />Agregar a la bitácora</button></div>
         </div>}
       </div>
+
+      <div className="tarjeta p-4"><Fotos titulo="Fotos del rescate (falla, repuesto retirado, solución)" tabla="rescates" registro={r.id} categoria="rescate" carpeta={r.numero} modulo="rescates" puedeSubir={abierto && (asignado || P.supervisor || P.bodega)} /></div>
 
       <div className="tarjeta p-4 space-y-3" data-repuestos-rescate>
         <div className="flex flex-wrap items-center gap-2"><h3 className="font-extrabold text-industrial-navy text-sm flex-1"><i className="fa-solid fa-boxes-stacked mr-1 text-industrial-red" />Repuestos llevados</h3>

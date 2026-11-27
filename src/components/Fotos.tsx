@@ -14,8 +14,8 @@ function Miniatura({ f }: { f: Foto }) {
 }
 
 /** Fotos de un registro (recepción de la OT, o antes/después de un trabajo de soldadura). */
-export default function Fotos({ tabla, registro, categoria, carpeta, puedeSubir, titulo }: {
-  tabla: string; registro: string; categoria: string; carpeta: string; puedeSubir: boolean; titulo?: string
+export default function Fotos({ tabla, registro, categoria, carpeta, puedeSubir, titulo, modulo }: {
+  tabla: string; registro: string; categoria: string; carpeta: string; puedeSubir: boolean; titulo?: string; modulo?: string
 }) {
   const toast = useToast()
   const [fotos, setFotos] = useState<Foto[] | null>(null)
@@ -25,7 +25,7 @@ export default function Fotos({ tabla, registro, categoria, carpeta, puedeSubir,
   useEffect(() => { cargar() }, [registro, categoria])
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-fotos={categoria}>
       {titulo && <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{titulo}</p>}
       <div className="flex flex-wrap gap-2 items-center">
         {fotos?.map(f => <Miniatura key={f.id} f={f} />)}
@@ -41,7 +41,7 @@ export default function Fotos({ tabla, registro, categoria, carpeta, puedeSubir,
         const archivos = [...(e.target.files || [])]; e.target.value = ''
         if (!archivos.length) return
         setSubiendo(true)
-        try { for (const a of archivos) await subirFoto(a, { carpeta, categoria, tabla, registro }); toast('Foto guardada', `${archivos.length} foto(s) subidas.`); cargar() }
+        try { for (const a of archivos) await subirFoto(a, { carpeta, categoria, tabla, registro, modulo }); toast('Foto guardada', `${archivos.length} foto(s) subidas.`); cargar() }
         catch (err) { toast('No se pudo subir', (err as Error).message, 'alerta') }
         finally { setSubiendo(false) }
       }} />

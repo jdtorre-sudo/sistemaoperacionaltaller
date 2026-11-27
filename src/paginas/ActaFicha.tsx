@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Ficha de un acta de unidad: datos, accesorios, llantas, daños, novedades, firmas y PDF.
+import Fotos from '../components/Fotos'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
@@ -86,6 +87,10 @@ export default function ActaFicha() {
       <div className="grid sm:grid-cols-2 gap-4">
         {[[a.firma_conductor_png, `Chofer · ${a.conductor}`], [a.firma_responsable_png, `${rec ? 'Recibe' : 'Entrega'} por la empresa · ${a.responsable || ''}`]].map(([img, n]) => (
           <div key={n} className="tarjeta p-3 text-center text-xs">{img ? <img src={img} alt={`Firma ${n}`} className="h-24 mx-auto" /> : <p className="text-slate-400 py-8">Firma en el archivo del sistema anterior</p>}<p className="border-t border-slate-300 pt-1 font-bold">{n}</p></div>))}
+      </div>
+      <div className="tarjeta p-4 grid sm:grid-cols-2 gap-4" data-fotos-acta>
+        <Fotos titulo="Fotos de las llantas" tabla={rec ? 'actas_recepcion' : 'actas_entrega'} registro={a.id} categoria="llantas" carpeta={a.numero} modulo="actas" puedeSubir={!a.anulado && tiene('actas')} />
+        <Fotos titulo="Fotos de daños y de la unidad" tabla={rec ? 'actas_recepcion' : 'actas_entrega'} registro={a.id} categoria="unidad" carpeta={a.numero} modulo="actas" puedeSubir={!a.anulado && tiene('actas')} />
       </div>
       {!a.anulado && tiene('actas') && <div className="flex justify-end"><BotonAnular texto="Anular acta" onAnular={async m => {
         try { ok(await supabase.from(rec ? 'actas_recepcion' : 'actas_entrega').update({ anulado: true, anulado_motivo: m }).eq('id', a.id)); toast('Acta anulada'); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') }
