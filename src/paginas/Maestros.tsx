@@ -2,7 +2,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import type { Permiso } from '../lib/tipos'
 import { Aviso, TituloSeccion } from '../components/ui'
-import { Clientes, Complejidades, Conductores, ConfiguracionesEjes, CentrosCosto, Feriados, ItemsChecklist, Proveedores, SistemasPreventivos, Tarifas, Tecnicos, TiposVehiculo, Vehiculos } from './Catalogos'
+import { TiposParado, Clientes, Complejidades, Conductores, ConfiguracionesEjes, CentrosCosto, Feriados, ItemsChecklist, Proveedores, SistemasPreventivos, Tarifas, Tecnicos, TiposVehiculo, Vehiculos } from './Catalogos'
 import Turnos from './Turnos'
 import CatalogoTrabajos from './CatalogoTrabajos'
 import Usuarios from './Usuarios'
@@ -21,6 +21,7 @@ const PESTANAS: Pestana[] = [
   { k: 'feriados', n: 'Feriados', icono: 'fa-calendar-xmark', grupo: 'Personas', c: Feriados },
   { k: 'vehiculos', n: 'Vehículos', icono: 'fa-truck-front', grupo: 'Flota', c: Vehiculos },
   { k: 'clientes', n: 'Clientes', icono: 'fa-handshake', grupo: 'Flota', c: Clientes },
+  { k: 'tipos_parado', n: 'Tipos de parada', icono: 'fa-triangle-exclamation', grupo: 'Flota', c: TiposParado },
   { k: 'centros', n: 'Centros de costo', icono: 'fa-sitemap', grupo: 'Flota', c: CentrosCosto },
   { k: 'tipos', n: 'Tipos de vehículo', icono: 'fa-shapes', grupo: 'Flota', c: TiposVehiculo },
   { k: 'configuraciones', n: 'Configuraciones', icono: 'fa-diagram-project', grupo: 'Flota', c: ConfiguracionesEjes },

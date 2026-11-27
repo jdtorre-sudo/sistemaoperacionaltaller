@@ -18,7 +18,7 @@ const TIPOS: Record<string, [string, 'info' | 'alerta' | 'ok']> = { transferenci
 export default function BodegaSoldadura() {
   const { perfil, tiene } = useSesion()
   const toast = useToast()
-  const jefe = !!perfil && ['maestro', 'supervisor'].includes(perfil.rol)
+  const jefe = !!perfil && ['maestro', 'gerente', 'supervisor'].includes(perfil.rol)
   const lider = perfil?.rol === 'lider_taller' && perfil.taller === 'soldadura'
   const bodega = tiene('bodega')
   const [saldos, setSaldos] = useState<R[] | null>(null)

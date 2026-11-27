@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica) · [Fase 11](#3m-probar-la-fase-11-líder-de-taller-bodega-de-soldadura-y-nómina)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica) · [Fase 11](#3m-probar-la-fase-11-líder-de-taller-bodega-de-soldadura-y-nómina) · [Fase 12](#3n-probar-la-fase-12-ventas-flota-cuadrilla-y-cartera)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -270,6 +270,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/021_fase9.sql` → **Run** (rescates, portal de proveedores, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo).
    Y otra con `base_de_datos/022_fase10_caja_chica.sql` → **Run** (caja chica dentro de Compras).
    Y otra con `base_de_datos/023_fase11.sql` → **Run** (líder de taller, bodega de soldadura, horas extras y nómina).
+   Y otra con `base_de_datos/024_fase12.sql` → **Run** (gerente, ventas, flota y parados, cuadrilla, tablero del día y cartera por pagar).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -531,6 +532,27 @@ Está en **Compras → Caja chica** (la usan compras y el maestro).
 10. **Usuarios con plantilla** (Maestros → Usuarios y roles → *Descargar plantilla* / *Cargar plantilla*): crea varios usuarios a la vez con su rol y contraseña inicial; para técnicos, con el código de su ficha quedan vinculados. Los que ya existen no se tocan.
 11. **Identidad de Distrilógico:** logo en el ingreso, el encabezado, los PDF y las impresiones; ícono propio de la aplicación.
 12. **Turnos de día y de noche:** cada turno muestra ☀ DÍA (diurno y sábados) o 🌙 NOCHE (nocturno y domingos) en Maestros → Turnos, en la asistencia y en la ficha del técnico.
+
+## 3n. Probar la Fase 12 (ventas, flota, cuadrilla y cartera)
+
+Para crear usuarios con los roles nuevos (Gerente y Ventas) hay que volver a subir `functions/api/usuarios.js`.
+
+1. **Gerente de mantenimiento** (rol nuevo): ve y opera todo como el maestro, aprueba descuentos de ventas y planes de pago; no cambia Maestros, usuarios ni parámetros, ni ve la nómina.
+2. **Ventas** (menú *Ventas*, rol nuevo *Ventas*):
+   - **Nueva cotización:** cliente (se puede crear ahí mismo), unidad de la flota o del cliente, y líneas: repuestos del kardex, trabajos del catálogo o líneas libres.
+   - **Precio = costo ÷ (1 − margen de la línea).** Los márgenes por línea (repuestos, llantas, lubricantes, filtros, insumos, mano de obra…) están en *Líneas y márgenes*; los cambia el maestro.
+   - El descuento no puede bajar del **margen mínimo** (el sistema muestra el máximo). Con descuento, al enviar queda **por aprobar** del maestro o el gerente.
+   - Ventas no ve costos. Cuando el cliente acepta, se imprime el **Formato para facturación**, facturación emite en Alpwin y se registra el número.
+3. **Flota y parados** (menú *Flota y parados*):
+   - **Unidades** con su estado y la **ficha** de cada vehículo (datos, tonelaje, bines, chofer, OT, paradas, revisiones, actas, costo de 12 meses). Tonelaje y bines se ponen en Maestros → Vehículos.
+   - **Tabla de parados:** días, atraso frente a los días estándar del tipo de daño y lucro cesante se calculan solos; el pronóstico, responsable, repuestos y la revisión del jefe se editan; cada cambio queda en el seguimiento. Excel con el formato de siempre.
+   - **Cuadrilla:** *Por atacar* (unidades sin chofer y no paradas) → el supervisor arma el recorrido → el controlista revisa en sitio (accesorios, llantas, daños) → **Lista** = Disponible para asignación; **No apta** = entra a parados. Al hacer el acta de entrega a un chofer, la unidad pasa a activa.
+4. **Atención del día** (menú): se arma solo con las OT del día (programa, ingreso, unidad, trabajos, técnicos, estado), los **llamados** a taller y los parados con sus repuestos. Se actualiza cada minuto; *Pantalla completa* para el televisor. El supervisor cambia la locación, el programa y la prioridad ahí mismo.
+5. **Cartera por pagar** (maestro y gerente):
+   - Las facturas de compras y de terceros de OT entran solas (con su XML). También se puede cargar una factura manual con XML.
+   - La **retención** sale del tipo de proveedor (Maestros → Proveedores: tipo de contribuyente, bienes o servicios, días de crédito y criticidad A/B/C). **Valide los porcentajes con contabilidad** en *Retenciones*.
+   - **Programar pago** → plan de la semana → el maestro o gerente lo **aprueba** → cuando el otro departamento paga, se registra la referencia. *Calendario* con colores por criticidad.
+   - El proveedor ve en su portal el estado de sus facturas.
 ---
 
 ## 4. Uso diario

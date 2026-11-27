@@ -118,12 +118,14 @@ export const COMBUSTIBLE = ['E', '1/4', '1/2', '3/4', 'F']
 
 export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'maestro', n: 'Maestro', d: 'Todo: crea, edita y anula en todos los módulos; usuarios, maestros y parámetros.' },
+  { k: 'gerente', n: 'Gerente de mantenimiento', d: 'Ve y opera todo como el maestro (OT, personal, costos, compras, bodega, ventas, cartera, tableros) y aprueba descuentos de ventas y planes de pago, pero no cambia Maestros, usuarios ni parámetros, ni ve la nómina.' },
   { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia.' },
   { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
   { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },
   { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
+  { k: 'ventas', n: 'Ventas', d: 'Cotizaciones de servicios de mantenimiento a clientes externos con repuestos del kardex y trabajos del catálogo; descuentos hasta el margen mínimo (los aprueba el maestro o el gerente); formato para facturación. No ve costos.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
@@ -134,6 +136,8 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'editar_catalogos', n: 'Editar catálogos', d: 'Editar vehículos, choferes, clientes, proveedores, listas y el catálogo de trabajos.' },
   { k: 'actas', n: 'Actas de unidades', d: 'Hacer actas de entrega y recepción de unidades (como el controlista).' },
   { k: 'aprobar_cambios_bodega', n: 'Aprobar cambios de bodega', d: 'Aprobar las correcciones y anulaciones de repuestos ya despachados a una OT o a un rescate (el maestro siempre puede).' },
+  { k: 'ventas', n: 'Ventas', d: 'Hacer cotizaciones de venta sin tener ese rol.' },
+  { k: 'cartera', n: 'Cartera por pagar', d: 'Ver la cartera de proveedores y programar pagos (el maestro y el gerente siempre pueden).' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k
@@ -141,7 +145,7 @@ export const TALLERES: { k: 'mecanica' | 'soldadura'; n: string }[] = [{ k: 'mec
 export const nombreTaller = (k?: string | null) => TALLERES.find(e => e.k === k)?.n || (k === 'ambas' ? 'Ambas' : k || '')
 export const ESPECIALIDADES = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }, { k: 'ambas', n: 'Ambas' }]
 export const ESTADOS_VEHICULO = [
-  { k: 'activo', n: 'Activo' }, { k: 'parado', n: 'Parado' }, { k: 'venta', n: 'En venta' }, { k: 'tramite', n: 'En trámite' }
+  { k: 'activo', n: 'Activo' }, { k: 'disponible', n: 'Disponible para asignación' }, { k: 'parado', n: 'Parado' }, { k: 'venta', n: 'En venta' }, { k: 'tramite', n: 'En trámite' }
 ]
 export const LISTAS: { k: string; n: string; porTaller?: boolean; grupo?: 'kardex'; d: string }[] = [
   { k: 'causa_dano', n: 'Causas de daño', d: 'Se eligen en cada trabajo de soldadura.' },
@@ -150,6 +154,10 @@ export const LISTAS: { k: string; n: string; porTaller?: boolean; grupo?: 'karde
   { k: 'motivo_descarte', n: 'Motivos de descarte', d: 'Al descartar una solicitud del chofer o un hallazgo.' },
   { k: 'tipo_novedad_personal', n: 'Tipos de novedad de personal', d: 'Permiso, capacitación, calamidad, llamado de atención, reconocimiento…' },
   { k: 'categoria_caja_chica', n: 'Categorías de caja chica', d: 'Se eligen en cada gasto de caja chica (Compras → Caja chica).' },
+  { k: 'categoria_parado', n: 'Categorías de parados', d: 'Sistema afectado de una unidad parada (motor, frenos, siniestros…).' },
+  { k: 'area_parado', n: 'Áreas de parados', d: 'Área de la unidad parada (PL propias, bodega…).' },
+  { k: 'locacion_taller', n: 'Locaciones del tablero del día', d: 'Dónde se atiende la unidad: Distrilógico, soldadura, lavadora, taller externo…' },
+  { k: 'prioridad_flota', n: 'Prioridades de flota propia', d: 'Prioridad que se marca en el tablero de atención del día.' },
   { k: 'checklist_calidad', n: 'Checklist de control de calidad', porTaller: true, d: 'Puntos que revisa quien aprueba el control de calidad, por taller.' },
   { k: 'motivo_llanta', n: 'Motivo cambio de llanta', grupo: 'kardex', d: 'Lista del kardex. Alimenta el registro de componentes (llantas).' },
   { k: 'kit_embrague', n: 'Cambio de kit de embrague', grupo: 'kardex', d: 'Lista del kardex (embrague).' },

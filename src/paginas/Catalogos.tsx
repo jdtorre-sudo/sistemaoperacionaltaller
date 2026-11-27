@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TIPOS_CONTRIBUYENTE } from './Cartera'
 import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, type Catalogos } from '../lib/catalogos'
@@ -276,8 +277,8 @@ async function leerPlantilla(f: File, campos: DefCampo[], cat: Catalogos, filas:
     const existe = claves.map(k => fila.datos[k] !== undefined && fila.datos[k] !== '' ? filas.find(x => nrm(x[k]) === nrm(fila.datos[k])) : undefined).find(Boolean)
     if (existe) fila.id = existe.id
     else {
-      for (const c of cs) if (c.requerido && (fila.datos[c.k] === undefined || fila.datos[c.k] === '')) errores.push(`Falta ${c.n}`)
       Object.assign(fila.datos, { ...(nuevo || {}), ...fila.datos, ...(filtro || {}) })
+      for (const c of cs) if (c.requerido && (fila.datos[c.k] === undefined || fila.datos[c.k] === '')) errores.push(`Falta ${c.n}`)
       if (fila.datos[campoActivo] === undefined && cs.some(c => c.k === campoActivo)) fila.datos[campoActivo] = true
     }
     const err = validar?.({ ...(existe || {}), ...fila.datos })
@@ -346,6 +347,7 @@ export const Vehiculos = () => <PantallaCatalogo tabla="vehiculos" titulo="Vehí
     { k: 'tipo_vehiculo_id', n: 'Tipo', tipo: 'seleccion', opciones: opcionesTipos, requerido: true },
     { k: 'configuracion_ejes_id', n: 'Configuración', tipo: 'seleccion', opciones: opcionesEjes, enLista: false },
     { k: 'marca', n: 'Marca' }, { k: 'modelo', n: 'Modelo' }, { k: 'anio', n: 'Año modelo', tipo: 'numero', enLista: false },
+    { k: 'tonelaje', n: 'Tonelaje (t)', tipo: 'numero', enLista: false }, { k: 'capacidad_bines', n: 'Capacidad de bines', tipo: 'numero', enLista: false },
     { k: 'fecha_ingreso_flota', n: 'Ingreso a la flota (mes y año)', tipo: 'mes', ayuda: 'Sirve para calcular la edad de la unidad.' },
     { k: '_edad', n: 'Edad', si: () => false, mostrar: f => edad(f.fecha_ingreso_flota) },
     { k: 'propiedad', n: 'Propiedad', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'propio', n: 'Propio' }, { k: 'rentado', n: 'Rentado a cliente' }]) },
@@ -399,11 +401,12 @@ export const Tarifas = () => <PantallaCatalogo tabla="tarifas_tecnico" titulo="T
   ]}
   ayuda="Cada cambio de tarifa es un registro nuevo con su fecha: así la mano de obra de OT anteriores no cambia. Los técnicos no ven esta pantalla." />
 
-export const Clientes = () => <PantallaCatalogo tabla="clientes" titulo="Clientes" orden="nombre" plantilla={['ruc', 'nombre']}
+export const Clientes = () => <PantallaCatalogo tabla="clientes" titulo="Clientes" orden="nombre" plantilla={['ruc', 'nombre']} nuevo={{ tipo: 'empresa' }}
   subtitulo="Clientes a los que se rentan unidades. Sus OT salen en el reporte por cliente para conciliar y cobrar."
   campos={[
-    { k: 'nombre', n: 'Nombre o razón social', requerido: true }, { k: 'ruc', n: 'RUC' }, { k: 'contacto', n: 'Contacto' },
-    { k: 'telefono', n: 'Teléfono' }, { k: 'correo', n: 'Correo', enLista: false }, { k: 'observaciones', n: 'Observaciones', tipo: 'parrafo', enLista: false },
+    { k: 'nombre', n: 'Nombre o razón social', requerido: true }, { k: 'ruc', n: 'RUC o cédula' },
+    { k: 'tipo', n: 'Tipo', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'empresa', n: 'Empresa' }, { k: 'particular', n: 'Persona particular' }]) }, { k: 'contacto', n: 'Contacto' },
+    { k: 'telefono', n: 'Teléfono' }, { k: 'correo', n: 'Correo', enLista: false }, { k: 'direccion', n: 'Dirección', enLista: false }, { k: 'observaciones', n: 'Observaciones', tipo: 'parrafo', enLista: false },
     { k: 'activo', n: 'Activo', tipo: 'si_no' }
   ]} />
 
@@ -417,13 +420,17 @@ export const CentrosCosto = () => <PantallaCatalogo tabla="centros_costo" titulo
   ]} />
 
 export const Proveedores = () => <PantallaCatalogo tabla="proveedores" titulo="Proveedores y talleres externos" orden="nombre" plantilla={['ruc', 'nombre']}
-  nuevo={{ tipo: 'repuestos' }}
+  nuevo={{ tipo: 'repuestos', tipo_contribuyente: 'sociedad', concepto_retencion: 'bienes', dias_credito: '30', criticidad: 'B' }}
   campos={[
     { k: 'nombre', n: 'Razón social', requerido: true }, { k: 'ruc', n: 'RUC' },
     { k: 'tipo', n: 'Tipo', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'repuestos', n: 'Repuestos' }, { k: 'taller_externo', n: 'Taller externo' }, { k: 'ambos', n: 'Ambos' }]) },
     { k: 'especialidad', n: 'Especialidad', tipo: 'seleccion', opciones: opcionesFijas(ESPECIALIDADES), si: f => f.tipo !== 'repuestos', mostrar: f => nombreTaller(f.especialidad) },
     { k: 'contacto', n: 'Contacto' }, { k: 'telefono', n: 'Teléfono' }, { k: 'correo', n: 'Correo', enLista: false },
     { k: 'direccion', n: 'Dirección', enLista: false }, { k: 'observaciones', n: 'Observaciones', tipo: 'parrafo', enLista: false },
+    { k: 'tipo_contribuyente', n: 'Tipo de contribuyente (retención)', tipo: 'seleccion', requerido: true, enLista: false, opciones: opcionesFijas(TIPOS_CONTRIBUYENTE), ayuda: 'Define el % de retención en la cartera por pagar.' },
+    { k: 'concepto_retencion', n: 'Factura normalmente', tipo: 'seleccion', requerido: true, enLista: false, opciones: opcionesFijas([{ k: 'bienes', n: 'Bienes' }, { k: 'servicios', n: 'Servicios' }]) },
+    { k: 'dias_credito', n: 'Días de crédito', tipo: 'numero', enLista: false },
+    { k: 'criticidad', n: 'Criticidad de pago', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'A', n: 'A · crítico' }, { k: 'B', n: 'B · normal' }, { k: 'C', n: 'C · puede esperar' }]) },
     { k: 'activo', n: 'Activo', tipo: 'si_no' }
   ]} />
 
@@ -475,3 +482,7 @@ export const ConfiguracionesEjes = () => <PantallaCatalogo tabla="configuracione
 export const Feriados = () => <PantallaCatalogo tabla="feriados" titulo="Feriados" orden="fecha" permiso="maestro"
   subtitulo="El taller trabaja los feriados; a quien trabaja un feriado se le suma un día libre para devolvérselo entre semana."
   campos={[{ k: 'fecha', n: 'Fecha', tipo: 'fecha', requerido: true }, { k: 'nombre', n: 'Feriado', requerido: true }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />
+
+export const TiposParado = () => <PantallaCatalogo tabla="parados_tipos" titulo="Tipos de daño de parados" orden="orden" permiso="maestro"
+  subtitulo="Cada tipo tiene sus días estándar de reparación: con ellos se calcula el atraso en la tabla de parados."
+  campos={[{ k: 'nombre', n: 'Tipo de daño', requerido: true, mayusculas: true }, { k: 'dias_estandar', n: 'Días estándar', tipo: 'numero', requerido: true }, { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />

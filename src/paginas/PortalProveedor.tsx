@@ -71,6 +71,7 @@ export default function PortalProveedor() {
       {modal && typeof modal === 'object' && 'cotizar' in modal && <ModalCotizar i={modal.cotizar} iva={d.iva_pct} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Cotización enviada'); await cargar() }} />}
       {modal && typeof modal === 'object' && 'avance' in modal && <ModalAvance i={modal.avance} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Avance informado'); await cargar() }} />}
       {modal && typeof modal === 'object' && 'factura' in modal && <ModalFacturaPortal i={modal.factura} ruc={d.proveedor?.ruc} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Factura enviada', 'Compras la revisará.'); await cargar() }} />}
+      <MisPagos />
       {modal === 'proforma' && <ModalProforma iva={d.iva_pct} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Proforma enviada', 'Compras la revisará.'); setVer('proformas'); await cargar() }} />}
     </section>
   )
@@ -176,5 +177,19 @@ function ModalProforma({ iva, onCerrar, onGuardado }: { iva: number; onCerrar: (
       <p className="text-xs">Subtotal {fM(sub)} · Total con IVA <b>{fM(sub * (1 + (pNum(v.iva_pct) || 0) / 100))}</b></p>
       {msg.vista}
     </Modal>
+  )
+}
+
+// Estado de pago de las facturas del proveedor (cartera por pagar del taller).
+function MisPagos() {
+  const [l, setL] = useState<R[] | null>(null)
+  useEffect(() => { rpc('portal_cartera', {}).then(x => setL(x as R[])).catch(() => setL([])) }, [])
+  if (!l || !l.length) return null
+  const EST: Record<string, [string, 'alerta' | 'info' | 'ok']> = { pendiente: ['Pendiente', 'alerta'], programada: ['Pago programado', 'info'], pagada: ['Pagada', 'ok'] }
+  return (
+    <div className="tarjeta p-4 space-y-2" data-mis-pagos><h3 className="font-extrabold text-industrial-navy text-sm">Mis facturas y pagos</h3>
+      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left">Factura</th><th className="text-left">Fecha</th><th className="text-right">Total</th><th className="text-right">Retención</th><th className="text-right">A pagar</th><th className="text-left">Vence</th><th className="text-left">Estado</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{l.map(x => <tr key={x.numero}><td className="py-1 font-mono">{x.numero}</td><td>{fecha(x.fecha)}</td><td className="text-right">{fM(x.total)}</td><td className="text-right">{fM(x.retencion)}</td><td className="text-right font-bold">{fM(x.a_pagar)}</td><td>{fecha(x.vencimiento)}</td>
+          <td><Pildora tipo={EST[x.estado][1]}>{EST[x.estado][0]}</Pildora>{x.estado === 'programada' && <span className="text-slate-500"> {fecha(x.fecha_programada)}</span>}{x.estado === 'pagada' && <span className="text-slate-500"> {fecha(x.pago_fecha)}</span>}</td></tr>)}</tbody></table></div>
   )
 }

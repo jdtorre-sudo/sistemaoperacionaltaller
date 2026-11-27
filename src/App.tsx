@@ -30,6 +30,10 @@ import ActaNueva from './paginas/ActaNueva'
 import ActaFicha from './paginas/ActaFicha'
 import BodegaSoldadura from './paginas/BodegaSoldadura'
 import Nomina from './paginas/Nomina'
+import Ventas from './paginas/Ventas'
+import Flota from './paginas/Flota'
+import TableroDia from './paginas/TableroDia'
+import Cartera from './paginas/Cartera'
 import Rescates from './paginas/Rescates'
 import PortalProveedor from './paginas/PortalProveedor'
 
@@ -116,7 +120,7 @@ export default function App() {
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
           <Routes>
-            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : <Inicio />} />
+            <Route path="/" element={perfil.rol === 'tecnico' ? <Navigate to="/perfil" replace /> : perfil.rol === 'controlista' ? <Navigate to="/actas" replace /> : perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : perfil.rol === 'ventas' ? <Navigate to="/ventas" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
             <Route path="/maestros/:pestana" element={<Maestros />} />
@@ -146,6 +150,14 @@ export default function App() {
             <Route path="/actas/:pestana" element={<ActasModulo />} />
             <Route path="/rescates" element={<Rescates />} />
             <Route path="/bodega-soldadura" element={<BodegaSoldadura />} />
+            <Route path="/ventas" element={<Ventas />} />
+            <Route path="/ventas/:pestana" element={<Ventas />} />
+            <Route path="/flota" element={<Flota />} />
+            <Route path="/flota/v/:pestana" element={<Flota />} />
+            <Route path="/flota/:id" element={<Flota />} />
+            <Route path="/tablero-dia" element={<TableroDia />} />
+            <Route path="/cartera" element={<Cartera />} />
+            <Route path="/cartera/:pestana" element={<Cartera />} />
             <Route path="/nomina" element={<Nomina />} />
             <Route path="/nomina/:pestana" element={<Nomina />} />
             <Route path="/rescates/:id" element={<Rescates />} />

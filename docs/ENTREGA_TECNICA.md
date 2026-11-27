@@ -8,7 +8,7 @@ Documentos que acompañan a este:
 |---|---|
 | `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
 | `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
-| `docs/DICCIONARIO_DATOS.md` | Las 97 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `docs/DICCIONARIO_DATOS.md` | Las 110 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
 | `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
 
 ---
@@ -141,6 +141,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 021 | Fase 9: servicio de reparación, factura con XML y OC de Alpwin, aprobación de cambios de bodega, control de saldo, rescates, portal de proveedores y pendiente por facturar. Configura el pre-request de PostgREST para el rol proveedor. |
 | 022 | Fase 10: caja chica (fondo, tope por gasto, gastos con XML, vales con rendición, reposición aprobada por el maestro). Los repuestos e insumos entran al kardex con `origen = 'caja'`. |
 | 023 | Fase 11: rol `lider_taller` con `usuarios.taller` (reglas por trigger `t6_lider_taller` en las tablas de la OT), bodega de soldadura (`bodega_soldadura`, kardex `origen = 'transferencia'`, consumos al costo de la OT), horas extras (`horas_extras`, validación del maestro) y nómina (`tecnicos_nomina`, `nominas`, `nomina_lineas`; solo el maestro). |
+| 024 | Fase 12: roles `gerente` y `ventas`; ventas (`lineas_venta`, `ventas_cotizaciones`, precio = costo ÷ (1 − margen)); flota (`parados`, `parados_seguimiento`, estado `disponible`, `ficha_vehiculo`); cuadrilla (`cuadrilla_recorridos`, `cuadrilla_revisiones`); tablero del día (`tablero_dia`, `llamados_taller`); cartera (`cartera_documentos`, `cartera_planes`, `retenciones_config`, `sincronizar_cartera`). |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -240,7 +241,8 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_fase9.sql` | — | Fase 9 |
 | `prueba_caja.sql` | — | Fase 10 (caja chica) |
 | `prueba_fase11.sql` | — | Fase 11 (líder, bodega de soldadura, horas extras, nómina) |
-| `prueba_fase1.cjs` … `prueba_fase11.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase12.sql` | — | Fase 12 (gerente, ventas, parados, cuadrilla, tablero del día, cartera) |
+| `prueba_fase1.cjs` … `prueba_fase12.cjs`, `prueba_plantillas.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

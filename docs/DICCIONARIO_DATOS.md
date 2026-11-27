@@ -1,10 +1,10 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 023. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 024. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor, líder de taller) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor, líder de taller, gerente, ventas) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
@@ -24,6 +24,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`caja_vales`](#caja_vales) — Efectivo entregado a un técnico o chofer para comprar algo; rinde cuentas con los comprobantes (gastos) y el vuelto.
 - [`cajas_chicas`](#cajas_chicas) — Caja chica: fondo fijo, tope por gasto (lo que pase queda por aprobar del maestro) y responsable.
 - [`cambios_componentes`](#cambios_componentes) — Cambios de componentes registrados a mano o confirmados desde el kardex (aceite, caja, embrague, frenos, llantas, radiador, inyección, baterías). DESCARTADO = despacho que no era cambio.
+- [`cartera_documentos`](#cartera_documentos) — Cartera por pagar del taller: facturas de proveedores (de compras y terceros de OT, o manuales con XML), con retención, vencimiento, criticidad y plan de pagos. El pago lo hace otro departamento: aquí se planifica y se registra.
+- [`cartera_planes`](#cartera_planes) — Plan de pagos semanal: facturas programadas para pagar en la semana; lo aprueba el maestro o el gerente.
 - [`categorias_gasto`](#categorias_gasto) — Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
 - [`centros_costo`](#centros_costo) — Centros de costo a los que se carga el gasto de los vehículos.
 - [`checklist_entrega`](#checklist_entrega) — Resultado de cada ítem del checklist en el acta de entrega.
@@ -43,6 +45,9 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`configuracion`](#configuracion) — Parámetros ajustables sin tocar el programa.
 - [`configuraciones_ejes`](#configuraciones_ejes) — Distribución de ejes y llantas.
 - [`contadores_documento`](#contadores_documento) — Lleva la numeración correlativa por tipo y año.
+- [`cuadrilla_recorrido_unidades`](#cuadrilla_recorrido_unidades) — 
+- [`cuadrilla_recorridos`](#cuadrilla_recorridos) — Recorrido de la cuadrilla de controlistas para revisar en sitio las unidades sin chofer y no paradas.
+- [`cuadrilla_revisiones`](#cuadrilla_revisiones) — Revisión en sitio (la misma del acta: accesorios, llantas, daños). Lista → la unidad queda Disponible para asignación; No apta → entra a la tabla de parados.
 - [`danos_vehiculo`](#danos_vehiculo) — Marcas del diagrama de daños registradas en un acta de entrega o de recepción.
 - [`elementos`](#elementos) — Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
 - [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
@@ -59,7 +64,9 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`items_checklist`](#items_checklist) — Elementos y documentos del checklist de ingreso y salida.
 - [`kardex_importado`](#kardex_importado) — Colecciones del kardex anterior guardadas completas (compras, herramientas, conteos, cambios, Hunter…) hasta que su pantalla esté construida.
 - [`lineas_trabajo`](#lineas_trabajo) — Cada trabajo dentro de una OT.
+- [`lineas_venta`](#lineas_venta) — Líneas de venta (repuestos, llantas, lubricantes, mano de obra…) con su margen objetivo y su margen mínimo sobre el precio de venta.
 - [`listas_valores`](#listas_valores) — Listas editables: causas de daño, motivos de imprevisto, de no realizado y de descarte, tipos de novedad de personal y checklists de control de calidad.
+- [`llamados_taller`](#llamados_taller) — Unidades llamadas a taller que todavía no llegan (1er llamado, 2do llamado…). Cuando llega y se abre la OT, el llamado se cierra solo.
 - [`llantas_registro`](#llantas_registro) — Estado de cada llanta por posición: en el acta de entrega, en la de recepción, al ingresar a la OT y las novedades de la OT con su acción.
 - [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
 - [`nomina_lineas`](#nomina_lineas) — Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
@@ -80,6 +87,9 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`ot_terceros`](#ot_terceros) — Segmento 7: trabajos enviados a talleres externos. Estados: cotizando → aprobado → en_taller → retornado → facturado.
 - [`ot_trabajo_tecnicos`](#ot_trabajo_tecnicos) — Técnicos de cada trabajo y reparto de las horas-hombre (por defecto en partes iguales).
 - [`ot_trabajos`](#ot_trabajos) — Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cápsulas del ambiente.
+- [`parados`](#parados) — Tabla de parados: una fila por cada vez que una unidad queda parada, hasta que se libera. Días, atraso y lucro cesante se calculan solos.
+- [`parados_seguimiento`](#parados_seguimiento) — Bitácora del parado: novedades, cambios de pronóstico y revisiones del jefe.
+- [`parados_tipos`](#parados_tipos) — Tipo de daño de una unidad parada y sus días estándar de reparación (para calcular el atraso).
 - [`parametros_preventivos`](#parametros_preventivos) — Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
 - [`perdidas_insumos`](#perdidas_insumos) — Registro de pérdida de insumos por unidad y chofer.
 - [`planes_preventivos`](#planes_preventivos) — Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
@@ -95,6 +105,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`rescate_tecnicos`](#rescate_tecnicos) — Técnicos asignados al rescate y sus horas reales (no suman a la producción estándar).
 - [`rescates`](#rescates) — Orden de rescate de una unidad en ruta (RC-año-número): técnicos asignados, bitácora, repuestos llevados y liquidación.
 - [`respaldos`](#respaldos) — Historial de respaldos semanales y manuales.
+- [`retenciones_config`](#retenciones_config) — Porcentajes de retención en la fuente (renta, sobre la base) y de IVA (sobre el IVA) por tipo de proveedor y concepto. VALIDAR CON CONTABILIDAD.
 - [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
@@ -105,6 +116,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`turnos`](#turnos) — Turnos de trabajo: hora de inicio y fin (si termina antes de empezar, cruza la medianoche), descanso y días de la semana (1 = lunes … 7 = domingo).
 - [`usuarios`](#usuarios) — Personas que ingresan al sistema (unas 15).
 - [`vehiculos`](#vehiculos) — La flota.
+- [`ventas_cotizacion_lineas`](#ventas_cotizacion_lineas) — Líneas: repuesto del kardex, trabajo del catálogo (horas × costo hora) o línea libre. El costo queda fijo al cotizar.
+- [`ventas_cotizaciones`](#ventas_cotizaciones) — Cotizaciones de servicios de mantenimiento a clientes externos. borrador → (si hay descuento) por_aprobar → enviada → aceptada / rechazada → facturada (en Alpwin).
 
 ## actas_entrega
 
@@ -274,6 +287,7 @@ Artículos de bodega (kardex). CONTABLE = tiene código en el sistema contable y
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `linea_venta_id` | uuid | no | Línea de venta del artículo (define su margen). Vacío = se asigna por palabras del nombre o Repuestos. |
 
 ## articulos_costos
 
@@ -528,6 +542,71 @@ Cambios de componentes registrados a mano o confirmados desde el kardex (aceite,
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 
+## cartera_documentos
+
+Cartera por pagar del taller: facturas de proveedores (de compras y terceros de OT, o manuales con XML), con retención, vencimiento, criticidad y plan de pagos. El pago lo hace otro departamento: aquí se planifica y se registra.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `proveedor_id` | uuid | sí |  |
+| `origen` | text | sí |  |
+| `origen_id` | uuid | no |  |
+| `referencia` | text | no |  |
+| `numero_factura` | text | sí |  |
+| `clave_acceso` | text | no |  |
+| `fecha_emision` | date | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `iva` | numeric(12,2) | sí |  |
+| `total` | numeric(12,2) | sí |  |
+| `concepto` | text | sí |  |
+| `ret_renta_pct` | numeric(5,2) | sí |  |
+| `ret_iva_pct` | numeric(5,2) | sí |  |
+| `ret_renta` | numeric(12,2) | sí |  |
+| `ret_iva` | numeric(12,2) | sí |  |
+| `valor_pagar` | numeric(12,2) | sí | Total − retención de renta − retención de IVA. |
+| `dias_credito` | integer | sí |  |
+| `vencimiento` | date | sí |  |
+| `criticidad` | text | sí |  |
+| `estado` | text | sí | pendiente → programada (en un plan de pagos) → pagada (registrado por el maestro o gerente). |
+| `fecha_programada` | date | no |  |
+| `plan_id` | uuid | no |  |
+| `pago_fecha` | date | no |  |
+| `pago_referencia` | text | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## cartera_planes
+
+Plan de pagos semanal: facturas programadas para pagar en la semana; lo aprueba el maestro o el gerente.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `semana_desde` | date | sí |  |
+| `semana_hasta` | date | sí |  |
+| `estado` | text | sí |  |
+| `total` | numeric(12,2) | sí |  |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## categorias_gasto
 
 Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
@@ -623,6 +702,8 @@ Clientes a quienes se renta unidades o se atiende en el taller; se les factura c
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `tipo` | text | sí | empresa (ej. renta de unidades) / particular (persona natural). |
+| `direccion` | text | no |  |
 
 ## comentarios_ot
 
@@ -912,6 +993,69 @@ Lleva la numeración correlativa por tipo y año.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## cuadrilla_recorrido_unidades
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `recorrido_id` | uuid | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `orden` | integer | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## cuadrilla_recorridos
+
+Recorrido de la cuadrilla de controlistas para revisar en sitio las unidades sin chofer y no paradas.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `lugar` | text | no |  |
+| `integrantes` | text | no |  |
+| `observacion` | text | no |  |
+| `estado` | text | sí |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## cuadrilla_revisiones
+
+Revisión en sitio (la misma del acta: accesorios, llantas, daños). Lista → la unidad queda Disponible para asignación; No apta → entra a la tabla de parados.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `id_local` | uuid | no |  |
+| `recorrido_id` | uuid | no |  |
+| `vehiculo_id` | uuid | sí |  |
+| `fecha_hora` | timestamptz | sí |  |
+| `lugar` | text | no |  |
+| `lectura` | numeric(10,1) | no |  |
+| `combustible` | text | no |  |
+| `checklist` | jsonb | sí |  |
+| `llantas` | jsonb | sí |  |
+| `danos` | jsonb | sí |  |
+| `resultado` | text | sí | lista (para asignación) / observaciones (se puede asignar, con novedades) / no_apta (entra a parados). |
+| `observacion` | text | no |  |
+| `parado_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## danos_vehiculo
 
@@ -1244,6 +1388,26 @@ Cada trabajo dentro de una OT.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## lineas_venta
+
+Líneas de venta (repuestos, llantas, lubricantes, mano de obra…) con su margen objetivo y su margen mínimo sobre el precio de venta.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `codigo` | text | sí |  |
+| `nombre` | text | sí |  |
+| `tipo` | text | sí |  |
+| `margen_objetivo` | numeric(5,2) | sí | Margen sobre el PRECIO de venta: precio = costo ÷ (1 − margen). Con 30 %, un costo de $100 se vende a $142,86 (no a $130). |
+| `margen_minimo` | numeric(5,2) | sí | Por debajo de este margen el descuento no se permite (dejaría de ser rentable). |
+| `palabras` | text | no | Palabras del nombre del artículo para asignarlo solo a esta línea (separadas por coma). |
+| `orden` | integer | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## listas_valores
 
 Listas editables: causas de daño, motivos de imprevisto, de no realizado y de descarte, tipos de novedad de personal y checklists de control de calidad.
@@ -1261,6 +1425,26 @@ Listas editables: causas de daño, motivos de imprevisto, de no realizado y de d
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## llamados_taller
+
+Unidades llamadas a taller que todavía no llegan (1er llamado, 2do llamado…). Cuando llega y se abre la OT, el llamado se cierra solo.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `descripcion` | text | no |  |
+| `llamados` | integer | sí |  |
+| `ultimo_llamado` | timestamptz | sí |  |
+| `estado` | text | sí |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `observacion` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## llantas_registro
 
@@ -1461,6 +1645,10 @@ Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no d
 | `obs_supervisor_mecanica` | text | no | Observación del supervisor en el segmento 4 (trabajos de mecánica). |
 | `obs_supervisor_soldadura` | text | no | Observación del supervisor en el segmento 5 (trabajos de soldadura). |
 | `fecha_compromiso` | date | no | Fecha prometida de entrega. Si está vacía se usa apertura + dias_objetivo_ot. Sirve para OT atrasadas y cumplimiento de fecha. |
+| `locacion` | text | no | Dónde se atiende la unidad (lista locacion_taller): Distrilógico, soldadura, lavadora, taller externo… |
+| `programa` | text | no | programado / fuera_programa / unidad_parada. Vacío = se deduce (preventivo = programado; unidad en parados = unidad parada). |
+| `prioridad_flota` | text | no | Prioridad de flota propia (lista prioridad_flota). |
+| `observacion_tablero` | text | no |  |
 
 ## ot_actas_entrega
 
@@ -1821,6 +2009,78 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## parados
+
+Tabla de parados: una fila por cada vez que una unidad queda parada, hasta que se libera. Días, atraso y lucro cesante se calculan solos.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `area` | text | no |  |
+| `tipo_id` | uuid | sí |  |
+| `categoria` | text | no |  |
+| `turno` | text | sí |  |
+| `fecha_parada` | date | sí |  |
+| `pronostico_inicial` | date | no |  |
+| `pronostico_actual` | date | no | Pronóstico de salida vigente; cada cambio queda en el seguimiento. |
+| `dias_estandar` | integer | sí |  |
+| `responsable` | text | no |  |
+| `observacion` | text | no |  |
+| `repuestos_faltantes` | text | no |  |
+| `estimacion` | numeric(12,2) | no |  |
+| `taller_externo` | text | no |  |
+| `lucro_dia` | numeric(10,2) | no | Lucro cesante por día de esta unidad (vacío = parámetro lucro_cesante_dia). |
+| `proyecto_lucro` | boolean | sí | Unidad en proyecto de lucro cesante (sección aparte en la tabla). |
+| `revision_jd_1` | date | no |  |
+| `revision_jd_2` | date | no |  |
+| `observacion_jd` | text | no |  |
+| `estado` | text | sí |  |
+| `fecha_salida` | date | no |  |
+| `comentario_salida` | text | no |  |
+| `origen` | text | sí |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## parados_seguimiento
+
+Bitácora del parado: novedades, cambios de pronóstico y revisiones del jefe.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `parado_id` | uuid | sí |  |
+| `fecha_hora` | timestamptz | sí |  |
+| `texto` | text | sí |  |
+| `automatico` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## parados_tipos
+
+Tipo de daño de una unidad parada y sus días estándar de reparación (para calcular el atraso).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nombre` | text | sí |  |
+| `dias_estandar` | integer | sí |  |
+| `orden` | integer | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## parametros_preventivos
 
 Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
@@ -1966,6 +2226,10 @@ Proveedores de repuestos y talleres externos (terceros).
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `tipo_contribuyente` | text | sí | Tipo de negocio para calcular la retención: sociedad, contribuyente especial, persona natural (obligada o no a llevar contabilidad), RIMPE emprendedor o negocio popular. |
+| `concepto_retencion` | text | sí | Lo que normalmente factura: bienes o servicios (define el % de retención). |
+| `dias_credito` | integer | sí | Días de crédito: la factura vence a la fecha de emisión + estos días. |
+| `criticidad` | text | sí | A = crítico (pagar primero), B = normal, C = puede esperar. Se copia a sus facturas. |
 
 ## recorrido_hunter
 
@@ -2154,6 +2418,22 @@ Historial de respaldos semanales y manuales.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## retenciones_config
+
+Porcentajes de retención en la fuente (renta, sobre la base) y de IVA (sobre el IVA) por tipo de proveedor y concepto. VALIDAR CON CONTABILIDAD.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tipo_contribuyente` | text | sí |  |
+| `concepto` | text | sí |  |
+| `renta_pct` | numeric(5,2) | sí |  |
+| `iva_pct` | numeric(5,2) | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## saldo_inicial
 
@@ -2347,7 +2627,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller (los ojos del supervisor en su taller). |
+| `rol` | text | sí | maestro / gerente (gerente de mantenimiento: todo menos cambiar Maestros, usuarios y parámetros) / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller / ventas. |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |
@@ -2378,7 +2658,7 @@ La flota.
 | `conductor_asignado_id` | uuid | no | Conductor habitual. |
 | `lectura_actual` | numeric(10,1) | sí | Último km u horómetro confirmado. |
 | `lectura_actual_fecha` | timestamptz | no | Fecha de esa lectura. |
-| `estado` | text | sí | activo / parado / venta / tramite (los mismos estados de la flota del kardex). |
+| `estado` | text | sí | activo (con chofer, en operación) / disponible (revisada por la cuadrilla, lista para asignación) / parado / venta / tramite. |
 | `observaciones` | text | no | Notas. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |
 | `creado_por` | uuid | no | Usuario que creó el registro. |
@@ -2390,3 +2670,76 @@ La flota.
 | `cliente_id` | uuid | no | Cliente al que está rentada la unidad (obligatorio si es rentada). |
 | `centro_costo_id` | uuid | no | Centro de costo del gasto. Las rentadas van siempre al centro de clientes (MNTOPL3RAS). |
 | `fecha_ingreso_flota` | date | no | Mes y año en que la unidad ingresó a la flota (día 1). Sirve para calcular la edad. |
+| `tonelaje` | numeric(6,2) | no | Capacidad de carga en toneladas. |
+| `capacidad_bines` | integer | no | Capacidad en bines (contenedores). |
+
+## ventas_cotizacion_lineas
+
+Líneas: repuesto del kardex, trabajo del catálogo (horas × costo hora) o línea libre. El costo queda fijo al cotizar.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `cotizacion_id` | uuid | sí |  |
+| `orden` | integer | sí |  |
+| `tipo` | text | sí |  |
+| `articulo_id` | uuid | no |  |
+| `intervencion_id` | uuid | no |  |
+| `linea_venta_id` | uuid | no |  |
+| `descripcion` | text | sí |  |
+| `cantidad` | numeric(12,3) | sí |  |
+| `horas` | numeric(8,2) | no |  |
+| `costo_unitario` | numeric(12,4) | sí |  |
+| `precio_lista` | numeric(12,2) | sí |  |
+| `precio_minimo` | numeric(12,2) | sí | Precio con el margen mínimo de la línea: el descuento no puede bajar de aquí. |
+| `descuento_pct` | numeric(5,2) | sí |  |
+| `precio_unitario` | numeric(12,2) | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## ventas_cotizaciones
+
+Cotizaciones de servicios de mantenimiento a clientes externos. borrador → (si hay descuento) por_aprobar → enviada → aceptada / rechazada → facturada (en Alpwin).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `fecha` | date | sí |  |
+| `cliente_id` | uuid | sí |  |
+| `vehiculo_id` | uuid | no |  |
+| `vehiculo_texto` | text | no |  |
+| `contacto` | text | no |  |
+| `validez_hasta` | date | no |  |
+| `estado` | text | sí |  |
+| `condiciones` | text | no |  |
+| `observacion` | text | no |  |
+| `iva_pct` | numeric(5,2) | sí |  |
+| `subtotal_lista` | numeric(12,2) | sí |  |
+| `descuento` | numeric(12,2) | sí |  |
+| `subtotal` | numeric(12,2) | sí |  |
+| `iva` | numeric(12,2) | sí |  |
+| `total` | numeric(12,2) | sí |  |
+| `costo` | numeric(12,2) | sí | Costo total de la cotización (solo lo ven quienes ven costos). |
+| `con_descuento` | boolean | sí |  |
+| `aprobado_por` | uuid | no |  |
+| `aprobado_en` | timestamptz | no |  |
+| `comentario_aprobacion` | text | no |  |
+| `enviada_en` | timestamptz | no |  |
+| `respuesta_en` | timestamptz | no |  |
+| `motivo_rechazo` | text | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `factura_numero` | text | no |  |
+| `factura_fecha` | date | no |  |
+| `vendedor_id` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |

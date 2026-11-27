@@ -1,0 +1,119 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Tablero de atención del día (para exponer a flota propia): se arma solo con las OT, los llamados a taller y la tabla de parados.
+// Se actualiza cada minuto; se puede poner en pantalla completa en un televisor.
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useSesion } from '../lib/sesion'
+import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
+import { fecha, hoyISO, nombreEstado } from '../lib/formato'
+import { rpc } from '../lib/personal'
+import { leerLista } from '../lib/ot'
+import { exportarExcel } from '../lib/tableros'
+import { esc, imprimirDocumento, seccionHtml, tablaHtml } from '../lib/imprimir'
+import { Aviso, Cargando, Modal, Pildora, useToast } from '../components/ui'
+import BuscadorVehiculo from '../components/BuscadorVehiculo'
+
+type R = any
+const PROG: Record<string, [string, string]> = { programado: ['PROGRAMADO', 'bg-emerald-600'], fuera_programa: ['FUERA DE PROGRAMA', 'bg-amber-500'], unidad_parada: ['UNIDAD PARADA', 'bg-industrial-red'] }
+const EST: Record<string, string> = { 'EN ATENCIÓN': 'bg-amber-100 text-amber-800', OPERATIVO: 'bg-emerald-100 text-emerald-800', PARADO: 'bg-red-100 text-industrial-red', 'EN VIAJE': 'bg-blue-100 text-blue-800' }
+const hora = (t?: string | null) => t ? String(t).slice(11, 16) : ''
+
+export default function TableroDia() {
+  const toast = useToast()
+  const { perfil } = useSesion()
+  const jefe = !!perfil && ['maestro', 'gerente', 'supervisor'].includes(perfil.rol)
+  const [dia, setDia] = useState(hoyISO())
+  const [turno, setTurno] = useState<'todos' | 'dia' | 'noche'>('todos')
+  const [d, setD] = useState<R | null>(null)
+  const [error, setError] = useState('')
+  const [locs, setLocs] = useState<string[]>([]), [prios, setPrios] = useState<string[]>([])
+  const [llamar, setLlamar] = useState(false)
+  const [act, setAct] = useState(new Date())
+  const cargar = () => rpc('tablero_dia', { p_fecha: dia }).then(x => { setD(x); setAct(new Date()) }).catch(e => setError((e as Error).message))
+  useEffect(() => { void cargar(); const t = setInterval(() => void cargar(), 60000); return () => clearInterval(t) }, [dia])
+  useEffect(() => { leerLista('locacion_taller').then(setLocs); leerLista('prioridad_flota').then(setPrios) }, [])
+  if (error) return <Aviso tipo="mal">{error}</Aviso>
+  if (!d) return <Cargando />
+  const filas = (d.filas as R[]).filter(f => turno === 'todos' || f.turno === turno)
+  const poner = async (f: R, c: R) => { try { await rpc('datos_tablero_ot', { p_ot: f.id, p: c }); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
+  const pantalla = () => { const el = document.getElementById('tablero-dia'); if (el?.requestFullscreen) void el.requestFullscreen() }
+  const cab = ['Programa', 'Hora ingreso', 'Turno', 'N°', 'Unidad', 'Descripción de trabajos', 'Locación', 'Técnico asignado', 'Estado taller', 'Hora salida', 'Observaciones', 'Prioridad flota propia', 'OT']
+  const fx = filas.map((f, i) => [PROG[f.programa][0], hora(f.ingreso) + (f.de_dias_anteriores ? ` (${fecha(f.ingreso)})` : ''), f.turno === 'noche' ? 'NOCHE' : 'DÍA', i + 1, f.codigo || 'Fabricación', f.descripcion, f.locacion, f.tecnicos || '', f.estado_taller,
+    f.salida ? hora(f.salida) : f.compromiso ? `Comp. ${hora(f.compromiso)}` : '', f.observacion_tablero || '', f.prioridad_flota || '', f.numero])
+  const excel = () => exportarExcel(`atencion_dia_${dia}`, 'ATENCIÓN DEL DÍA', fecha(dia), [['Ingresos del día', d.ingresos_hoy], ['En atención', d.en_atencion], ['Atendidas (entregadas)', d.atendidas_hoy], ['Unidades paradas', d.parados_total], ['Llamados pendientes', d.llamados_pendientes]],
+    [{ titulo: 'Atención del día', cab, num: [3], filas: fx }, { titulo: 'Llamados', cab: ['Unidad', 'Trabajo', 'Llamados', 'Último llamado'], filas: d.llamados.map((l: R) => [l.codigo, l.descripcion || '', l.llamados, hora(l.ultimo_llamado)]) },
+      { titulo: 'Unidades paradas', cab: ['Unidad', 'Tipo', 'Categoría', 'Días', 'Atraso', 'Responsable', 'Observación', 'Repuestos que faltan'], num: [3, 4], filas: d.parados.map((p: R) => [p.codigo, p.tipo_dano, p.categoria || '', p.dias_parado, p.atraso, p.responsable || '', p.observacion || '', [p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · ')]) }])
+  const imprimir = () => imprimirDocumento('Atención del día', fecha(dia), seccionHtml('Atención del día', tablaHtml(cab.slice(0, 12), fx.map(f => f.slice(0, 12).map(x => esc(x))), [3]))
+    + seccionHtml('Llamados pendientes', tablaHtml(['Unidad', 'Trabajo', 'Llamados'], d.llamados.map((l: R) => [esc(l.codigo), esc(l.descripcion || ''), `${l.llamados}° llamado`])))
+    + seccionHtml('Unidades paradas', tablaHtml(['Unidad', 'Tipo', 'Días', 'Observación', 'Repuestos que faltan'], d.parados.map((p: R) => [esc(p.codigo), esc(p.tipo_dano), p.dias_parado, esc(p.observacion || ''), esc([p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · '))]))), { horizontal: true })
+  const tiposParado = [...new Set((d.parados as R[]).map(p => p.tipo_dano))]
+  return (
+    <section id="tablero-dia" className="space-y-4 bg-slate-100 p-1 min-h-full overflow-auto">
+      <div className="bg-marca-azul text-white rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 border-b-4 border-industrial-red">
+        <img src="/logo-blanco-marca.png" alt="Distrilógico" className="h-6" />
+        <h1 className="text-lg md:text-xl font-extrabold tracking-tight">ATENCIÓN DEL DÍA · TALLER</h1>
+        <input type="date" aria-label="Día" className="bg-white/10 border border-white/30 rounded-xl px-2 py-1 text-sm" value={dia} onChange={e => e.target.value && setDia(e.target.value)} />
+        <div className="flex bg-white/10 rounded-xl p-0.5">{([['todos', 'Todos'], ['dia', '☀ Día'], ['noche', '🌙 Noche']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setTurno(k)} className={'px-3 py-1 rounded-lg text-xs font-bold ' + (turno === k ? 'bg-white text-industrial-navy' : '')}>{n}</button>)}</div>
+        <span className="flex-1" /><span className="text-xs text-slate-200">Actualizado {act.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })} · se actualiza solo cada minuto</span>
+        <button type="button" className="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={pantalla}><i className="fa-solid fa-expand" /> Pantalla completa</button>
+        <button type="button" className="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={excel}><i className="fa-solid fa-file-excel" /></button>
+        <button type="button" className="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={imprimir}><i className="fa-solid fa-print" /></button>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2" data-kpis-dia>
+        {[['Ingresos del día', d.ingresos_hoy, 'text-industrial-navy'], ['En atención', d.en_atencion, 'text-amber-600'], ['Atendidas hoy', d.atendidas_hoy, 'text-emerald-600'], ['Unidades paradas', d.parados_total, 'text-industrial-red'], ['Disponibles para asignar', d.disponibles, 'text-industrial-blue']].map(([k, v, c]) =>
+          <div key={k as string} className="bg-white rounded-2xl p-3 border border-slate-200 text-center"><p className="text-[11px] uppercase font-bold text-slate-500">{k}</p><p className={'text-4xl font-black ' + c}>{v}</p></div>)}
+      </div>
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+        <table className="w-full text-xs md:text-sm" data-tablero-dia>
+          <thead className="bg-industrial-navy text-white text-[10px] md:text-xs uppercase"><tr><th className="p-2 text-left">Programa</th><th className="p-2">Ingreso</th><th className="p-2">N°</th><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Descripción de trabajos</th><th className="p-2 text-left">Locación</th><th className="p-2 text-left">Técnico</th><th className="p-2">Estado taller</th><th className="p-2">Salida</th><th className="p-2 text-left">Observaciones</th><th className="p-2 text-left">Prioridad flota</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">{filas.map((f, i) => <tr key={f.id} data-fila-ot={f.codigo} className={f.inmovilizado ? 'bg-red-50/60' : ''}>
+            <td className="p-2">{jefe ? <select aria-label={`Programa ${f.codigo}`} className={'text-white text-[10px] font-bold rounded px-1 py-0.5 ' + PROG[f.programa][1]} value={f.programa} onChange={e => void poner(f, { programa: e.target.value })}>{Object.entries(PROG).map(([k, [n]]) => <option key={k} value={k} className="bg-white text-black">{n}</option>)}</select>
+              : <span className={'text-white text-[10px] font-bold rounded px-1.5 py-0.5 ' + PROG[f.programa][1]}>{PROG[f.programa][0]}</span>}</td>
+            <td className="p-2 text-center font-mono">{hora(f.ingreso)}{f.de_dias_anteriores && <div className="text-[10px] text-slate-400">{fecha(f.ingreso)}</div>}<div className="text-[10px]">{f.turno === 'noche' ? '🌙' : '☀'}</div></td>
+            <td className="p-2 text-center font-bold">{i + 1}</td>
+            <td className="p-2"><Link to={`/ot/${f.id}`} className="font-black text-base text-industrial-navy hover:underline">{f.codigo || 'FABRIC.'}</Link><div className="text-[10px] text-slate-400">{f.numero}</div></td>
+            <td className="p-2 max-w-xs">{f.descripcion}<div className="text-[10px] text-slate-400">{f.terminados}/{f.trabajos} trabajos · {nombreEstado(f.estado)}</div></td>
+            <td className="p-2">{jefe ? <select aria-label={`Locación ${f.codigo}`} className="border border-slate-200 rounded px-1 py-0.5 text-xs" value={f.locacion} onChange={e => void poner(f, { locacion: e.target.value })}>{[...new Set([f.locacion, ...locs])].map(l => <option key={l}>{l}</option>)}</select> : f.locacion}</td>
+            <td className="p-2">{f.tecnicos || <span className="text-slate-400">sin asignar</span>}</td>
+            <td className="p-2 text-center"><span className={'px-2 py-1 rounded-full text-[10px] font-extrabold ' + (EST[f.estado_taller] || '')}>{f.estado_taller}</span></td>
+            <td className="p-2 text-center font-mono">{f.salida ? hora(f.salida) : f.compromiso ? <span className="text-slate-500">comp. {hora(f.compromiso)}</span> : ''}</td>
+            <td className="p-2">{jefe ? <input aria-label={`Observación ${f.codigo}`} className="border border-slate-200 rounded px-1 py-0.5 text-xs w-full min-w-[8rem]" defaultValue={f.observacion_tablero || ''} onBlur={e => { if (e.target.value !== (f.observacion_tablero || '')) void poner(f, { observacion_tablero: e.target.value }) }} /> : f.observacion_tablero}</td>
+            <td className="p-2">{jefe ? <select className="border border-slate-200 rounded px-1 py-0.5 text-xs" value={f.prioridad_flota || ''} onChange={e => void poner(f, { prioridad_flota: e.target.value })}><option value="">—</option>{prios.map(p => <option key={p}>{p}</option>)}</select> : f.prioridad_flota}</td>
+          </tr>)}{!filas.length && <tr><td colSpan={11} className="p-6 text-center text-slate-400">Sin unidades en atención.</td></tr>}</tbody>
+        </table>
+      </div>
+      <div className="grid lg:grid-cols-3 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2"><div className="flex items-center"><h3 className="font-extrabold text-industrial-navy text-sm flex-1">Unidades llamadas que no llegan</h3>{jefe && <button type="button" className="btn-gris !py-1" onClick={() => setLlamar(true)}><i className="fa-solid fa-phone" />Llamado</button>}</div>
+          {d.llamados.map((l: R) => <div key={l.id} className="flex items-center gap-2 text-xs border-t border-slate-100 pt-1" data-llamado={l.codigo}><b className="text-base">{l.codigo}</b><span className="flex-1 text-slate-500">{l.descripcion}</span>
+            <Pildora tipo={l.llamados > 1 ? 'mal' : 'alerta'}>{l.llamados}° LLAMADO</Pildora>
+            {jefe && <><button type="button" className="btn-gris !py-0.5 !px-2" title="Otro llamado" onClick={async () => { await rpc('registrar_llamado', { p_vehiculo: (await idVehiculo(l.codigo)), p_descripcion: null }); await cargar() }}>+1</button>
+              <button type="button" className="btn-gris !py-0.5 !px-2" title="Cancelar" onClick={async () => { await rpc('cerrar_llamado', { p_id: l.id, p_estado: 'cancelado', p_observacion: null }); await cargar() }}><i className="fa-solid fa-xmark" /></button></>}</div>)}
+          {!d.llamados.length && <p className="text-xs text-slate-400">Sin llamados pendientes. Al abrir la OT de una unidad llamada, sale sola de esta lista.</p>}</div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2 lg:col-span-2"><div className="flex items-center"><h3 className="font-extrabold text-industrial-navy text-sm flex-1">Unidades paradas y repuestos que faltan</h3><Link to="/flota/v/parados" className="text-xs text-industrial-blue underline">Tabla de parados</Link></div>
+          {tiposParado.map(t => <div key={t}><p className="text-[10px] font-extrabold uppercase text-slate-500">{t}</p>
+            {(d.parados as R[]).filter(p => p.tipo_dano === t).map(p => <div key={p.id} className="flex flex-wrap gap-2 text-xs border-t border-slate-100 py-1"><b className="w-16">{p.codigo}</b><span className={p.atraso > 0 ? 'text-industrial-red font-bold' : ''}>{p.dias_parado} días{p.atraso > 0 ? ` (+${p.atraso})` : ''}</span>
+              <span className="flex-1">{p.observacion}</span>{(p.repuestos_faltantes || p.compras_pendientes) && <span className="text-amber-700"><i className="fa-solid fa-box-open" /> {[p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · ')}</span>}</div>)}</div>)}
+          {!d.parados.length && <p className="text-xs text-slate-400">No hay unidades paradas.</p>}</div>
+      </div>
+      {llamar && <ModalLlamado onCerrar={() => setLlamar(false)} onListo={async () => { setLlamar(false); await cargar() }} />}
+    </section>
+  )
+}
+
+let catCache: Catalogos | null = null
+async function idVehiculo(codigo: string) { catCache = catCache || await cargarCatalogos(); return catCache.vehiculos.find(v => v.codigo === codigo)?.id }
+
+function ModalLlamado({ onCerrar, onListo }: { onCerrar: () => void; onListo: () => Promise<void> }) {
+  const toast = useToast()
+  const [cat, setCat] = useState<Catalogos | null>(null)
+  const [veh, setVeh] = useState<R>(null)
+  const [t, setT] = useState('')
+  useEffect(() => { cargarCatalogos().then(setCat) }, [])
+  return (
+    <Modal titulo="Unidad llamada a taller" icono="fa-phone" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={!veh} onClick={async () => { const r = await rpc('registrar_llamado', { p_vehiculo: veh.id, p_descripcion: t }) as R; toast(`${veh.codigo}: ${r.llamados}° llamado`); await onListo() }}>Registrar llamado</button></>}>
+      {cat ? <BuscadorVehiculo cat={cat} valor={veh} onChange={setVeh} /> : <Cargando />}
+      <input aria-label="Trabajo a realizar" className="campo-texto" placeholder="Para qué se llama (ej. revisión de frenos)" value={t} onChange={e => setT(e.target.value)} />
+    </Modal>
+  )
+}

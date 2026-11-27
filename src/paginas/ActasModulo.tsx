@@ -167,7 +167,7 @@ function Descuentos({ cat }: { cat: Catalogos }) {
   const { perfil, tiene } = useSesion()
   const toast = useToast()
   const per = usePeriodo('mes')
-  const resuelve = !!perfil && (['maestro', 'supervisor'].includes(perfil.rol) || tiene('gestion_personal'))
+  const resuelve = !!perfil && (['maestro', 'gerente', 'supervisor'].includes(perfil.rol) || tiene('gestion_personal'))
   const [lista, setLista] = useState<R[] | null>(null)
   const [estado, setEstado] = useState('pendiente')
   const [sel, setSel] = useState<Set<string>>(new Set())

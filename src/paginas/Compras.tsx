@@ -24,7 +24,7 @@ const filtrar = (c: Compra, f: string) => f === 'todas' ? true : f === 'cerradas
 
 export function usePermisosCompra() {
   const { perfil, tiene } = useSesion()
-  const jefe = !!perfil && ['maestro', 'supervisor'].includes(perfil.rol)
+  const jefe = !!perfil && ['maestro', 'gerente', 'supervisor'].includes(perfil.rol)
   return { compras: tiene('compras'), jefe, maestro: perfil?.rol === 'maestro', facturacion: perfil?.rol === 'maestro' || tiene('compras'), bodega: tiene('bodega'), pide: tiene('compras') || tiene('operar_ot') || tiene('bodega'), precios: tiene('compras') || jefe || tiene('ver_costos') }
 }
 

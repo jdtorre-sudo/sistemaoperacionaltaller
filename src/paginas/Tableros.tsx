@@ -30,7 +30,7 @@ export default function Tableros() {
   const { perfil } = useSesion()
   const [cat, setCat] = useState<Catalogos | null>(null)
   useEffect(() => { cargarCatalogos().then(setCat).catch(() => undefined) }, [])
-  if (!perfil || !['maestro', 'supervisor'].includes(perfil.rol)) return <Aviso tipo="alerta">Los tableros son para el supervisor y el maestro.</Aviso>
+  if (!perfil || !['maestro', 'gerente', 'supervisor'].includes(perfil.rol)) return <Aviso tipo="alerta">Los tableros son para el supervisor y el maestro.</Aviso>
   const actual = PESTANAS.find(p => p.k === pestana)
   if (!actual) return <Navigate to="/tableros/taller" replace />
   const corte = Number(cat?.config.periodo_produccion_dia_corte) || 24

@@ -10,15 +10,19 @@ export interface ItemMenu {
   ver: (rol: Rol, tiene: (p: Permiso) => boolean, taller?: Taller | null) => boolean
 }
 
-const operan = (r: Rol) => r === 'maestro' || r === 'supervisor'
+const operan = (r: Rol) => r === 'maestro' || r === 'gerente' || r === 'supervisor'
 
 export const MENU: ItemMenu[] = [
-  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => !['tecnico', 'controlista', 'proveedor'].includes(r) },
+  { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => !['tecnico', 'controlista', 'proveedor', 'ventas'].includes(r) },
   { k: 'portal', n: 'Portal de proveedores', icono: 'fa-handshake', ruta: '/proveedor', ver: r => r === 'proveedor' },
   { k: 'perfil', n: 'Perfil profesional', icono: 'fa-id-card', ruta: '/perfil', ver: r => r === 'tecnico' },
   { k: 'actas', n: 'Actas de unidades', icono: 'fa-file-signature', ruta: '/actas', ver: (r, t) => t('actas') || t('gestion_personal'),
     descripcion: 'Actas de entrega y recepción de unidades: accesorios, llantas, daños, firmas y descuentos a choferes.' },
-  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => r !== 'controlista' && r !== 'proveedor',
+  { k: 'flota', n: 'Flota y parados', icono: 'fa-truck-fast', ruta: '/flota', ver: r => !['tecnico', 'proveedor', 'ventas'].includes(r),
+    descripcion: 'Ficha de cada unidad, tabla de parados, cuadrilla de revisión y unidades listas para asignación.' },
+  { k: 'tablero_dia', n: 'Atención del día', icono: 'fa-tv', ruta: '/tablero-dia', ver: r => !['tecnico', 'proveedor', 'ventas', 'controlista'].includes(r),
+    descripcion: 'Tablero para flota propia: unidades en atención, llamados y parados, automático con las OT.' },
+  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => !['controlista', 'proveedor', 'ventas'].includes(r),
     descripcion: 'La OT por segmentos: vehículo y recepción, solicitud del chofer, hallazgos, trabajos de mecánica y de soldadura, repuestos, terceros y observaciones de técnicos.' },
   { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved', ruta: '/ambiente/soldadura', ver: (r, t, tl) => r === 'lider_taller' ? tl === 'soldadura' : operan(r) || t('operar_ot'),
     descripcion: 'Cápsulas de componentes estructurales sobre una OT abierta: elemento → intervención con horas → cantidad, complejidad, técnicos y observación; “Inspeccionado OK” y novedades.' },
@@ -34,6 +38,10 @@ export const MENU: ItemMenu[] = [
     descripcion: 'El kardex de bodega completo (mismas pestañas) y la importación de inventario_datos.json con verificación de saldos.' },
   { k: 'compras', n: 'Compras', icono: 'fa-cart-shopping', ruta: '/compras', ver: (r, t) => operan(r) || t('compras') || t('bodega'),
     descripcion: 'Solicitudes de compra, cotizaciones, aprobación, OC de Alpwin, recepción al kardex y facturas.' },
+  { k: 'ventas', n: 'Ventas', icono: 'fa-hand-holding-dollar', ruta: '/ventas', ver: (r, t) => t('ventas') || operan(r),
+    descripcion: 'Cotizaciones de servicios de mantenimiento a clientes externos, descuentos con aprobación y formato para facturación.' },
+  { k: 'cartera', n: 'Cartera por pagar', icono: 'fa-wallet', ruta: '/cartera', ver: (r, t) => t('cartera'),
+    descripcion: 'Facturas de proveedores, retenciones, criticidad, calendario y plan de pagos.' },
   { k: 'rescates', n: 'Rescates en ruta', icono: 'fa-truck-medical', ruta: '/rescates', ver: (r, t) => (r !== 'lider_taller' && t('operar_ot')) || t('bodega'),
     descripcion: 'Unidades varadas en ruta: técnicos asignados, bitácora, repuestos llevados y liquidación.' },
   { k: 'misrescates', n: 'Mis rescates', icono: 'fa-truck-medical', ruta: '/rescates', ver: r => r === 'tecnico' },
@@ -47,7 +55,7 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Sus intervenciones realizadas, con filtro de fechas.' },
   { k: 'produccion', n: 'Producción estándar', icono: 'fa-chart-line', ruta: '/mi-produccion', ver: r => r === 'tecnico',
     descripcion: 'Horas estándar, trabajos e imprevistos aprobados: diaria, semanal y período 24-24, con gráfico.' },
-  { k: 'contactos', n: 'Contactos del taller', icono: 'fa-address-book', ruta: '/contactos', ver: r => r !== 'proveedor',
+  { k: 'contactos', n: 'Contactos del taller', icono: 'fa-address-book', ruta: '/contactos', ver: r => r !== 'proveedor' && r !== 'ventas',
     descripcion: 'Directorio simple con los técnicos de Maestros.' },
   { k: 'tableros', n: 'Tableros y reportes', icono: 'fa-chart-pie', ruta: '/tableros', ver: r => operan(r),
     descripcion: 'Producción, taller, mecánica (costo por km, preventivos), soldadura, bodega y clientes. Todo exportable a Excel y PDF.' },

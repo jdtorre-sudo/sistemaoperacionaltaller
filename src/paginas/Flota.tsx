@@ -1,0 +1,255 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Flota: unidades con su estado, ficha del vehículo y tabla de parados dinámica (con seguimiento, atraso y lucro cesante).
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useSesion } from '../lib/sesion'
+import { supabase } from '../lib/supabase'
+import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
+import { ESTADOS_VEHICULO, edad, fecha, fechaHora, hoyISO, lectura, nombreEstado, nombreMotivo, nombreMotivoActa } from '../lib/formato'
+import { fM, fN, norm, pNum } from '../lib/inventario'
+import { rpc } from '../lib/personal'
+import { leerLista } from '../lib/ot'
+import { exportarExcel, type Seccion } from '../lib/tableros'
+import { esc, imprimirDocumento, tablaHtml } from '../lib/imprimir'
+import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
+import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
+import BuscadorVehiculo from '../components/BuscadorVehiculo'
+import Cuadrilla from './Cuadrilla'
+
+type R = any
+const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }]
+const TONO_EST: Record<string, 'ok' | 'info' | 'mal' | 'neutro' | 'alerta'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta' }
+export const nombreEstadoVeh = (k: string) => ESTADOS_VEHICULO.find(e => e.k === k)?.n || k
+
+export default function Flota() {
+  const { pestana, id } = useParams()
+  const nav = useNavigate()
+  const { perfil } = useSesion()
+  if (!perfil || ['proveedor', 'tecnico', 'ventas'].includes(perfil.rol)) return <Aviso tipo="alerta">Sin acceso.</Aviso>
+  if (id) return <FichaVehiculo id={id} />
+  const p = pestana || 'unidades'
+  if (!PEST.some(x => x.k === p)) return <Navigate to="/flota" replace />
+  return (
+    <section className="space-y-5">
+      <TituloSeccion icono="fa-truck-fast" titulo="Flota" subtitulo="Estado de cada unidad, su ficha, la tabla de parados y la cuadrilla que revisa las unidades sin chofer.">
+        <Link to="/tablero-dia" className="btn-gris"><i className="fa-solid fa-tv" />Tablero del día</Link>
+      </TituloSeccion>
+      <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto">
+        {PEST.map(x => <button key={x.k} onClick={() => nav(x.k === 'unidades' ? '/flota' : `/flota/v/${x.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (x.k === p ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${x.i}`} />{x.n}</button>)}
+      </div>
+      {p === 'unidades' ? <Unidades /> : p === 'parados' ? <Parados /> : <Cuadrilla />}
+    </section>
+  )
+}
+
+// ======================================================================= Unidades
+function Unidades() {
+  const [cat, setCat] = useState<Catalogos | null>(null)
+  const [ver, setVer] = useState('')
+  const [q, setQ] = useState('')
+  useEffect(() => { cargarCatalogos(true).then(setCat) }, [])
+  if (!cat) return <Cargando />
+  const t = norm(q)
+  const vis = cat.vehiculos.filter(v => (!ver || v.estado === ver) && (!t || norm(`${v.codigo} ${v.placa} ${v.marca} ${v.modelo}`).includes(t)))
+  const n = (e: string) => cat.vehiculos.filter(v => v.estado === e).length
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        {ESTADOS_VEHICULO.map(e => <button key={e.k} type="button" onClick={() => setVer(ver === e.k ? '' : e.k)} className="text-left"><Tarjeta k={e.n} v={n(e.k)} tono={TONO_EST[e.k] === 'ok' ? 'ok' : TONO_EST[e.k] === 'mal' ? 'mal' : TONO_EST[e.k] === 'info' ? 'azul' : undefined} s={ver === e.k ? 'filtrando · toque para quitar' : 'toque para filtrar'} /></button>)}
+      </div>
+      <input className="campo-texto max-w-sm" placeholder="Buscar código, placa, marca…" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-unidades>
+        <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Marca / modelo</th><th className="p-2 text-left">Año</th><th className="p-2 text-right">Tonelaje</th><th className="p-2 text-right">Bines</th><th className="p-2 text-left">Chofer</th><th className="p-2 text-left">Estado</th><th className="p-2 text-right">Km</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{vis.map(v => <tr key={v.id} className="hover:bg-slate-50">
+          <td className="p-2"><Link className="font-bold text-industrial-blue hover:underline" to={`/flota/${v.id}`}>{v.codigo}</Link> <span className="text-slate-400">{v.placa}</span></td>
+          <td className="p-2">{[v.marca, v.modelo].filter(Boolean).join(' ')}</td><td className="p-2">{v.anio || ''}</td><td className="p-2 text-right">{(v as R).tonelaje ?? ''}</td><td className="p-2 text-right">{(v as R).capacidad_bines ?? ''}</td>
+          <td className="p-2">{nombreConductor(cat.conductores.find(c => c.id === v.conductor_asignado_id)) || <span className="text-slate-400">sin chofer</span>}</td>
+          <td className="p-2"><Pildora tipo={TONO_EST[v.estado] || 'neutro'}>{nombreEstadoVeh(v.estado)}</Pildora></td><td className="p-2 text-right">{fN(v.lectura_actual, 0)}</td></tr>)}</tbody></table></div>
+    </div>
+  )
+}
+
+// ======================================================================= Ficha del vehículo
+function FichaVehiculo({ id }: { id: string }) {
+  const [d, setD] = useState<R | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { rpc('ficha_vehiculo', { p_id: id }).then(setD).catch(e => setError((e as Error).message)) }, [id])
+  if (error) return <Aviso tipo="mal">{error}</Aviso>
+  if (!d) return <Cargando />
+  const v = d.vehiculo
+  const dato = (k: string, x: unknown) => <div><p className="text-[10px] uppercase text-slate-400 font-bold">{k}</p><p className="font-bold text-sm">{x == null || x === '' ? '—' : String(x)}</p></div>
+  return (
+    <section className="space-y-5" data-ficha>
+      <TituloSeccion icono="fa-truck" titulo={`${v.codigo}${v.placa ? ' · ' + v.placa : ''}`} subtitulo={[v.marca, v.modelo, v.anio, v.tipo].filter(Boolean).join(' · ')}>
+        <Link to="/flota" className="btn-gris"><i className="fa-solid fa-arrow-left" />Flota</Link>
+        <Link to="/maestros/vehiculos" className="btn-gris"><i className="fa-solid fa-pen" />Editar en Maestros</Link>
+      </TituloSeccion>
+      <div className="tarjeta p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {dato('Estado', nombreEstadoVeh(v.estado))}{dato('Desde', fecha(v.estado_desde))}{dato('Marca', v.marca)}{dato('Modelo', v.modelo)}{dato('Año', v.anio)}{dato('Edad', edad(v.fecha_ingreso_flota))}
+        {dato('Tonelaje', v.tonelaje != null ? `${fN(v.tonelaje, 2)} t` : '')}{dato('Capacidad de bines', v.capacidad_bines)}{dato('Configuración', v.configuracion)}{dato(v.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(v.lectura_actual, v.unidad_medida))}
+        {dato('Chofer', v.conductor)}{dato('Teléfono del chofer', v.conductor_telefono)}{dato('Propiedad', v.propiedad === 'rentado' ? `Rentado a ${v.cliente}` : 'Propio')}{dato('Centro de costo', v.centro_costo)}
+        {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <Tarjeta k="Órdenes de trabajo" v={d.resumen.ot_total} tono="azul" />
+        <Tarjeta k="Días parado (12 meses)" v={d.resumen.dias_parado_12m} tono={d.resumen.dias_parado_12m > 30 ? 'mal' : undefined} />
+        <Tarjeta k="Costo de mantenimiento (12 meses)" v={d.resumen.costo_12m == null ? '—' : fM(d.resumen.costo_12m)} />
+        <Tarjeta k="Última revisión de cuadrilla" v={d.revisiones[0] ? fecha(d.revisiones[0].fecha_hora) : '—'} s={d.revisiones[0] ? d.revisiones[0].resultado.replace('_', ' ') : ''} />
+      </div>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Órdenes de trabajo</h3>
+          {d.ots.map((o: R) => <Link key={o.id} to={`/ot/${o.id}`} className="flex flex-wrap gap-2 text-xs border-t border-slate-100 pt-1 hover:bg-slate-50"><b className="font-mono">{o.numero}</b><span>{fecha(o.fecha_apertura)}</span><span>{nombreMotivo(o.motivo_ingreso)}</span>
+            <span className="flex-1 text-slate-500 truncate">{o.falla_reportada}</span><span>{o.trabajos} trab.</span>{o.costo != null && <b>{fM(o.costo)}</b>}<Pildora tipo={o.estado === 'entregado' ? 'ok' : 'alerta'}>{nombreEstado(o.estado)}</Pildora></Link>)}
+          {!d.ots.length && <p className="text-xs text-slate-400">Sin OT.</p>}</div>
+        <div className="space-y-4">
+          <div className="tarjeta p-4 space-y-1"><h3 className="font-extrabold text-industrial-navy text-sm">Paradas</h3>
+            {d.parados.map((p: R) => <div key={p.id} className="flex flex-wrap gap-2 text-xs border-t border-slate-100 pt-1"><span>{fecha(p.fecha_parada)} → {p.fecha_salida ? fecha(p.fecha_salida) : 'sigue parada'}</span><b>{p.dias_parado} días</b><span>{p.tipo_dano} · {p.categoria}</span><span className="flex-1 text-slate-500">{p.observacion}</span><span>{fM(p.lucro_cesante)}</span></div>)}
+            {!d.parados.length && <p className="text-xs text-slate-400">Sin paradas registradas.</p>}</div>
+          <div className="tarjeta p-4 space-y-1"><h3 className="font-extrabold text-industrial-navy text-sm">Revisiones de cuadrilla</h3>
+            {d.revisiones.map((r: R) => <div key={r.id} className="flex gap-2 text-xs border-t border-slate-100 pt-1"><span>{fechaHora(r.fecha_hora)}</span><Pildora tipo={r.resultado === 'lista' ? 'ok' : r.resultado === 'no_apta' ? 'mal' : 'alerta'}>{r.resultado.replace('_', ' ').toUpperCase()}</Pildora><span className="flex-1 text-slate-500">{r.observacion}</span><span>{r.por}</span></div>)}
+            {!d.revisiones.length && <p className="text-xs text-slate-400">Sin revisiones.</p>}</div>
+          <div className="tarjeta p-4 space-y-1"><h3 className="font-extrabold text-industrial-navy text-sm">Actas</h3>
+            {d.actas.map((a: R) => <Link key={a.id} to={`/actas/ver/${a.tipo}/${a.id}`} className="flex gap-2 text-xs border-t border-slate-100 pt-1 hover:bg-slate-50"><b className="font-mono">{a.numero}</b><span>{fecha(a.fecha_hora)}</span><span>{a.tipo === 'entrega' ? 'Entrega a' : 'Recepción de'} {a.conductor}</span><span className="text-slate-500">{nombreMotivoActa(a.motivo)}</span></Link>)}
+            {!d.actas.length && <p className="text-xs text-slate-400">Sin actas.</p>}</div>
+          <div className="tarjeta p-4 space-y-1"><h3 className="font-extrabold text-industrial-navy text-sm">Historial de estados</h3>
+            {d.estados.map((e: R, i: number) => <div key={i} className="flex gap-2 text-xs"><Pildora tipo={TONO_EST[e.estado] || 'neutro'}>{nombreEstadoVeh(e.estado)}</Pildora><span>{fecha(e.desde)} → {e.hasta ? fecha(e.hasta) : 'hoy'}</span></div>)}</div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// ======================================================================= Tabla de parados
+function Parados() {
+  const toast = useToast()
+  const { perfil, tiene } = useSesion()
+  const edita = !!perfil && (['maestro', 'gerente', 'supervisor'].includes(perfil.rol) || tiene('actas'))
+  const [lista, setLista] = useState<R[] | null>(null)
+  const [tipos, setTipos] = useState<R[]>([])
+  const [ver, setVer] = useState('parado')
+  const [f, setF] = useState({ tipo: '', categoria: '', q: '' })
+  const [ed, setEd] = useState<R | null>(null)
+  const [hist, setHist] = useState<R | null>(null)
+  const hoy = hoyISO()
+  const cargar = async () => { const r = await supabase.from('v_parados').select('*').eq('anulado', false).order('fecha_parada'); setLista((r.data || []) as R[]) }
+  useEffect(() => { void cargar(); supabase.from('parados_tipos').select('*').eq('activo', true).order('orden').then(r => setTipos((r.data || []) as R[])) }, [])
+  const vis = useMemo(() => (lista || []).filter(p => (ver === 'todos' || (ver === 'hoy' ? (p.fecha_parada === hoy || p.fecha_salida === hoy) : p.estado === ver)) && (!f.tipo || p.tipo_dano === f.tipo) && (!f.categoria || p.categoria === f.categoria)
+    && (!f.q || norm(`${p.codigo} ${p.placa} ${p.responsable} ${p.observacion}`).includes(norm(f.q)))), [lista, ver, f, hoy])
+  if (!lista) return <Cargando />
+  const act = lista.filter(p => p.estado === 'parado')
+  const lucro = act.reduce((a, p) => a + Number(p.lucro_cesante), 0)
+  const atrasados = act.filter(p => p.atraso > 0)
+  const entran = lista.filter(p => p.fecha_parada === hoy), salen = lista.filter(p => p.fecha_salida === hoy)
+  const porTipo = tipos.map(t => [t.nombre, act.filter(p => p.tipo_dano === t.nombre).length] as const)
+  const filasExcel = (l: R[]) => l.map(p => [p.area || '', p.tipo_dano, p.codigo, p.marca, p.turno === 'noche' ? 'TURNO NOCHE' : 'TURNO DÍA', fecha(p.fecha_parada), p.pronostico_inicial ? fecha(p.pronostico_inicial) : '', p.pronostico_actual ? fecha(p.pronostico_actual) : 'POR DEFINIR',
+    p.dias_parado, p.dias_estandar, p.atraso, p.responsable || '', p.categoria || '', p.observacion || '', [p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · '), p.estimacion == null ? '' : Number(p.estimacion), p.ultimo_seguimiento || '', p.taller_externo || '',
+    Number(p.lucro_cesante), p.revision_jd_1 ? fecha(p.revision_jd_1) : '', p.revision_jd_2 ? fecha(p.revision_jd_2) : '', p.observacion_jd || '', p.ot_numero || ''])
+  const CAB = ['AREA', 'TIPO DE DAÑO', 'UNIDAD', 'MARCA', 'TURNO DE PARA', 'FECHA PARA', 'PRONOSTICO DE SALIDA', 'PRONOSTICO ACTUAL', 'DIAS DE PARA', 'DIAS ESTANDAR', 'DIAS DE ATRASO', 'RESPONSABLE', 'CATEGORIA', 'OBSERVACION', 'REPUESTOS', 'ESTIMACION', 'SEGUIMIENTO', 'TALLER EXTERNO', 'LUCRO CESANTE', '1RA REVISION JD', '2DA REVISION JD', 'OBSERVACION JD', 'OT']
+  const excel = () => {
+    const s: Seccion[] = [{ titulo: 'Tabla de parados', cab: CAB, num: [8, 9, 10, 15, 18], filas: filasExcel(act.filter(p => !p.proyecto_lucro)) },
+      { titulo: 'Proyecto lucro cesante', cab: CAB, num: [8, 9, 10, 15, 18], filas: filasExcel(act.filter(p => p.proyecto_lucro)) },
+      { titulo: 'Entran hoy', cab: CAB, num: [8, 9, 10, 15, 18], filas: filasExcel(entran) }, { titulo: 'Salen hoy', cab: CAB, num: [8, 9, 10, 15, 18], filas: filasExcel(salen) }]
+    exportarExcel(`tabla_parados_${hoy}`, 'TABLA DE PARADOS', fecha(hoy), [['Unidades paradas', act.length], ['Con atraso', atrasados.length], ['Lucro cesante acumulado', Math.round(lucro * 100) / 100], ['Entran hoy', entran.length], ['Salen hoy', salen.length]], s)
+  }
+  const imprimir = () => imprimirDocumento('Tabla de parados', fecha(hoy), `<p><b>${act.length}</b> unidades paradas · <b>${atrasados.length}</b> con atraso · lucro cesante acumulado <b>${fM(lucro)}</b></p>` +
+    tablaHtml(['Unidad', 'Marca', 'Tipo', 'Categoría', 'Parada', 'Días', 'Atraso', 'Pronóstico', 'Responsable', 'Observación / repuestos', 'Lucro'], act.map(p => [`<b>${esc(p.codigo)}</b>`, esc(p.marca), esc(p.tipo_dano), esc(p.categoria || ''), fecha(p.fecha_parada), p.dias_parado,
+      p.atraso > 0 ? `<b style="color:#b42318">+${p.atraso}</b>` : p.atraso, p.pronostico_actual ? fecha(p.pronostico_actual) : 'POR DEFINIR', esc(p.responsable || ''), esc([p.observacion, p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · ')), fM(p.lucro_cesante)]), [5, 6, 10]), { horizontal: true })
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        <Tarjeta k="Unidades paradas" v={act.length} s={porTipo.filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ')} tono="mal" />
+        <Tarjeta k="Con atraso" v={atrasados.length} s="más días que el estándar" tono="alerta" />
+        <Tarjeta k="Lucro cesante acumulado" v={fM(lucro)} s="días parado × valor por día" />
+        <Tarjeta k="Días promedio parado" v={act.length ? fN(act.reduce((a, p) => a + p.dias_parado, 0) / act.length, 1) : '—'} />
+        <Tarjeta k="Hoy" v={`+${entran.length} / −${salen.length}`} s="entran / salen" tono="azul" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {edita && <button type="button" className="btn-rojo" onClick={() => setEd({})}><i className="fa-solid fa-plus" />Unidad parada</button>}
+        <ChipsFiltro opciones={[['parado', `Paradas (${act.length})`], ['hoy', `Entran y salen hoy (${entran.length + salen.length})`], ['liberado', 'Liberadas'], ['todos', 'Todas']]} valor={ver} onChange={setVer} />
+        <select className="campo-texto max-w-[11rem]" value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}><option value="">Todo tipo de daño</option>{tipos.map(t => <option key={t.id}>{t.nombre}</option>)}</select>
+        <select className="campo-texto max-w-[11rem]" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })}><option value="">Toda categoría</option>{[...new Set(lista.map(p => p.categoria).filter(Boolean))].map(c => <option key={c}>{c}</option>)}</select>
+        <input className="campo-texto max-w-[12rem]" placeholder="Buscar…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
+        <span className="flex-1" />
+        <button type="button" className="btn-gris" onClick={excel}><i className="fa-solid fa-file-excel" />Excel</button><button type="button" className="btn-gris" onClick={imprimir}><i className="fa-solid fa-print" />Imprimir</button>
+      </div>
+      <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-parados>
+        <thead className="bg-industrial-navy text-white text-[10px] uppercase"><tr><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Tipo · categoría</th><th className="p-2 text-left">Parada</th><th className="p-2 text-right">Días</th><th className="p-2 text-right">Atraso</th><th className="p-2 text-left">Pronóstico</th><th className="p-2 text-left">Responsable</th><th className="p-2 text-left">Observación · repuestos · seguimiento</th><th className="p-2 text-right">Lucro</th><th /></tr></thead>
+        <tbody className="divide-y divide-slate-100">{vis.map(p => {
+          const sem = p.estado !== 'parado' ? 'border-l-slate-300' : p.atraso > 0 ? 'border-l-industrial-red' : p.atraso >= -1 ? 'border-l-amber-400' : 'border-l-emerald-500'
+          return <tr key={p.id} data-parado={p.codigo} className={'border-l-4 ' + sem + (p.proyecto_lucro ? ' bg-amber-50/50' : '')}>
+            <td className="p-2"><Link to={`/flota/${p.vehiculo_id}`} className="font-bold text-industrial-blue hover:underline">{p.codigo}</Link><div className="text-slate-400">{p.marca}</div>{p.proyecto_lucro && <Pildora tipo="alerta">LUCRO CESANTE</Pildora>}</td>
+            <td className="p-2"><b>{p.tipo_dano}</b><div>{p.categoria}</div><div className="text-slate-400">{p.area}{p.turno === 'noche' ? ' · 🌙' : ''}</div></td>
+            <td className="p-2">{fecha(p.fecha_parada)}{p.fecha_salida && <div className="text-emerald-700">salió {fecha(p.fecha_salida)}</div>}</td>
+            <td className="p-2 text-right font-bold">{p.dias_parado}<div className="text-slate-400 font-normal">de {p.dias_estandar}</div></td>
+            <td className={'p-2 text-right font-extrabold ' + (p.atraso > 0 ? 'text-industrial-red' : 'text-emerald-700')}>{p.atraso > 0 ? `+${p.atraso}` : p.atraso}</td>
+            <td className="p-2">{p.pronostico_actual ? fecha(p.pronostico_actual) : <span className="text-industrial-red font-bold">POR DEFINIR</span>}{p.pronostico_inicial && p.pronostico_inicial !== p.pronostico_actual && <div className="text-slate-400 line-through">{fecha(p.pronostico_inicial)}</div>}</td>
+            <td className="p-2">{p.responsable}{p.taller_externo && <div className="text-slate-500">Ext.: {p.taller_externo}</div>}</td>
+            <td className="p-2 max-w-md">{p.observacion}{(p.repuestos_faltantes || p.compras_pendientes) && <div className="text-amber-700"><i className="fa-solid fa-box-open" /> {[p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · ')}</div>}
+              {p.ultimo_seguimiento && <div className="text-slate-500"><i className="fa-solid fa-clock-rotate-left" /> {p.ultimo_seguimiento} <span className="text-slate-400">({fecha(p.ultimo_seguimiento_en)})</span></div>}
+              {p.observacion_jd && <div className="text-indigo-700"><b>JD:</b> {p.observacion_jd}</div>}{p.ot_numero && <Link className="text-industrial-blue underline" to={`/ot/${p.orden_trabajo_id}`}>{p.ot_numero}</Link>}</td>
+            <td className="p-2 text-right">{fM(p.lucro_cesante)}</td>
+            <td className="p-2 whitespace-nowrap space-x-1">{edita && p.estado === 'parado' && <><button type="button" className="btn-gris !py-0.5 !px-2" title="Editar" aria-label={`Editar ${p.codigo}`} onClick={() => setEd(p)}><i className="fa-solid fa-pen" /></button>
+              <button type="button" className="btn-gris !py-0.5 !px-2" title="Seguimiento" onClick={() => setHist(p)}><i className="fa-solid fa-comment-dots" /></button>
+              <button type="button" className="btn-rojo !py-0.5 !px-2" title="Sale de parados" aria-label={`Liberar ${p.codigo}`} onClick={async () => { const m = prompt(`¿${p.codigo} sale de parados? Comentario:`); if (m !== null) { try { await rpc('liberar_parado', { p_id: p.id, p_comentario: m, p_fecha: null }); toast(`${p.codigo} sale de parados`); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } } }}><i className="fa-solid fa-flag-checkered" /></button></>}
+              {p.estado !== 'parado' && <button type="button" className="btn-gris !py-0.5 !px-2" title="Seguimiento" onClick={() => setHist(p)}><i className="fa-solid fa-clock-rotate-left" /></button>}</td></tr>
+        })}{!vis.length && <tr><td colSpan={10} className="p-4 text-center text-slate-400">Sin unidades.</td></tr>}</tbody></table></div>
+      <p className="text-[11px] text-slate-500">Borde rojo: pasó los días estándar · amarillo: está por cumplirlos · verde: a tiempo. Los repuestos pendientes de compras de la OT aparecen solos. Los días, el atraso y el lucro cesante se calculan solos.</p>
+      {ed && <ModalParado inicial={ed} tipos={tipos} onCerrar={() => setEd(null)} onListo={async m => { toast(m); setEd(null); await cargar() }} />}
+      {hist && <ModalSeguimiento p={hist} edita={edita && hist.estado === 'parado'} onCerrar={() => setHist(null)} onCambio={cargar} />}
+    </div>
+  )
+}
+
+function ModalParado({ inicial, tipos, onCerrar, onListo }: { inicial: R; tipos: R[]; onCerrar: () => void; onListo: (m: string) => Promise<void> }) {
+  const msg = useMensaje()
+  const [cat, setCat] = useState<Catalogos | null>(null)
+  const [veh, setVeh] = useState<R>(null)
+  const [areas, setAreas] = useState<string[]>([]), [cats, setCats] = useState<string[]>([])
+  const s = (x: unknown) => x == null ? '' : String(x)
+  const [v, setV] = useState({ tipo_id: inicial.tipo_id || tipos[0]?.id || '', area: s(inicial.area), categoria: s(inicial.categoria), turno: inicial.turno || 'dia', fecha_parada: s(inicial.fecha_parada) || hoyISO(),
+    pronostico_inicial: s(inicial.pronostico_inicial), pronostico_actual: s(inicial.pronostico_actual), dias_estandar: s(inicial.dias_estandar), responsable: s(inicial.responsable), observacion: s(inicial.observacion),
+    repuestos_faltantes: s(inicial.repuestos_faltantes), estimacion: s(inicial.estimacion), taller_externo: s(inicial.taller_externo), lucro_dia: inicial.id ? s(inicial.lucro_dia) : '', proyecto_lucro: !!inicial.proyecto_lucro,
+    revision_jd_1: s(inicial.revision_jd_1), revision_jd_2: s(inicial.revision_jd_2), observacion_jd: s(inicial.observacion_jd), seguimiento: '' })
+  useEffect(() => { cargarCatalogos().then(setCat); leerLista('area_parado').then(setAreas); leerLista('categoria_parado').then(setCats) }, [])
+  const set = (k: keyof typeof v, x: unknown) => setV({ ...v, [k]: x })
+  const t = (k: keyof typeof v, n: string, tipo = 'text') => <Campo etiqueta={n}><input aria-label={n} type={tipo} className="campo-texto" value={v[k] as string} onChange={e => set(k, e.target.value)} /></Campo>
+  async function guardar() {
+    try { await rpc('guardar_parado', { p: { id: inicial.id || null, vehiculo_id: veh?.id, ...v, dias_estandar: v.dias_estandar || null, estimacion: pNum(v.estimacion), lucro_dia: pNum(v.lucro_dia) } }); await onListo(inicial.id ? 'Parado actualizado' : 'Unidad en la tabla de parados') }
+    catch (e) { msg.mal((e as Error).message) }
+  }
+  return (
+    <Modal titulo={inicial.id ? `Parado · ${inicial.codigo}` : 'Unidad parada'} icono="fa-triangle-exclamation" ancho="max-w-3xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Guardar</button></>}>
+      {!inicial.id && cat && <Campo etiqueta="Unidad"><BuscadorVehiculo cat={cat} valor={veh} onChange={setVeh} /></Campo>}
+      <div className="grid sm:grid-cols-4 gap-3">
+        <Campo etiqueta="Tipo de daño"><select aria-label="Tipo de daño" className="campo-texto" value={v.tipo_id} onChange={e => setV({ ...v, tipo_id: e.target.value, dias_estandar: inicial.id ? v.dias_estandar : String(tipos.find(x => x.id === e.target.value)?.dias_estandar || '') })}>{tipos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>
+        <Campo etiqueta="Categoría"><select aria-label="Categoría" className="campo-texto" value={v.categoria} onChange={e => set('categoria', e.target.value)}><option value="">—</option>{cats.map(x => <option key={x}>{x}</option>)}</select></Campo>
+        <Campo etiqueta="Área"><select className="campo-texto" value={v.area} onChange={e => set('area', e.target.value)}><option value="">—</option>{areas.map(x => <option key={x}>{x}</option>)}</select></Campo>
+        <Campo etiqueta="Turno de parada"><select className="campo-texto" value={v.turno} onChange={e => set('turno', e.target.value)}><option value="dia">☀ Día</option><option value="noche">🌙 Noche</option></select></Campo>
+        {t('fecha_parada', 'Fecha de parada', 'date')}{t('pronostico_inicial', 'Pronóstico de salida', 'date')}{t('pronostico_actual', 'Pronóstico actual', 'date')}
+        <Campo etiqueta="Días estándar"><input className="campo-texto" inputMode="numeric" placeholder={String(tipos.find(x => x.id === v.tipo_id)?.dias_estandar || '')} value={v.dias_estandar} onChange={e => set('dias_estandar', e.target.value)} /></Campo>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">{t('responsable', 'Responsable')}{t('taller_externo', 'Taller externo / ubicación')}{t('estimacion', 'Estimación ($)')}</div>
+      {t('observacion', 'Observación (qué tiene)')}{t('repuestos_faltantes', 'Repuestos que faltan')}
+      <div className="grid sm:grid-cols-3 gap-3">{t('lucro_dia', 'Lucro cesante por día (vacío = parámetro)')}
+        <label className="flex items-center gap-2 text-xs font-bold mt-5"><input type="checkbox" checked={v.proyecto_lucro} onChange={e => set('proyecto_lucro', e.target.checked)} />En proyecto de lucro cesante</label></div>
+      {inicial.id && <div className="grid sm:grid-cols-3 gap-3 border-t border-slate-100 pt-2">{t('revision_jd_1', '1ra revisión del jefe', 'date')}{t('revision_jd_2', '2da revisión del jefe', 'date')}{t('observacion_jd', 'Observación del jefe')}</div>}
+      {t('seguimiento', inicial.id ? 'Seguimiento de hoy (queda en la bitácora)' : 'Seguimiento inicial')}
+      {msg.vista}
+    </Modal>
+  )
+}
+
+function ModalSeguimiento({ p, edita, onCerrar, onCambio }: { p: R; edita: boolean; onCerrar: () => void; onCambio: () => Promise<void> }) {
+  const [l, setL] = useState<R[] | null>(null)
+  const [t, setT] = useState('')
+  const cargar = () => supabase.from('parados_seguimiento').select('*, usuarios:creado_por(nombre_completo)').eq('parado_id', p.id).order('fecha_hora', { ascending: false }).then(r => setL((r.data || []) as R[]))
+  useEffect(() => { void cargar() }, [])
+  return (
+    <Modal titulo={`Seguimiento · ${p.codigo}`} icono="fa-clock-rotate-left" onCerrar={onCerrar}>
+      {edita && <div className="flex gap-2"><input aria-label="Seguimiento" className="campo-texto" placeholder="Novedad de hoy…" value={t} onChange={e => setT(e.target.value)} />
+        <button type="button" className="btn-rojo" disabled={!t.trim()} onClick={async () => { await rpc('seguimiento_parado', { p_id: p.id, p_texto: t }); setT(''); await cargar(); await onCambio() }}>Agregar</button></div>}
+      {!l ? <Cargando /> : <div className="space-y-1 max-h-[50vh] overflow-auto">{l.map(x => <div key={x.id} className={'text-xs border-l-4 pl-2 py-1 ' + (x.automatico ? 'border-slate-300 text-slate-500' : 'border-industrial-blue')}><span className="text-slate-400">{fechaHora(x.fecha_hora)} · {x.usuarios?.nombre_completo || ''}</span><div>{x.texto}</div></div>)}</div>}
+    </Modal>
+  )
+}
