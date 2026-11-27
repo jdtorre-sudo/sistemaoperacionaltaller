@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 024. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 026. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -11,7 +11,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`actas_entrega`](#actas_entrega) — Acta de entrega: la empresa entrega (asigna) el vehículo a un conductor. Documento independiente.
 - [`actas_novedades`](#actas_novedades) — Diferencias de la recepción frente a la última entrega: accesorios perdidos o dañados (descuento al chofer), daños nuevos y llantas que empeoraron (pasan como hallazgos a la OT).
 - [`actas_recepcion`](#actas_recepcion) — Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de conductor, vacaciones, fin de relación, ingreso a taller…). Documento independiente.
-- [`archivos`](#archivos) — Índice de firmas y proformas. La base solo guarda la ruta, nunca el archivo.
+- [`archivos`](#archivos) — Índice de firmas y fotos. La imagen vive en Google Drive (carpeta "Fotos Taller Distrilogico") o en Cloudflare R2; aquí queda la ruta, el registro al que pertenece y quién la subió.
 - [`areas_taller`](#areas_taller) — Áreas que ejecutan trabajos.
 - [`articulos`](#articulos) — Artículos de bodega (kardex). CONTABLE = tiene código en el sistema contable y costo; EXTRACONTABLE = solo control físico.
 - [`articulos_costos`](#articulos_costos) — Costo unitario (promedio del sistema contable) de cada artículo. Solo lo ven quienes tienen el permiso Ver costos.
@@ -34,6 +34,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`clientes`](#clientes) — Clientes a quienes se renta unidades o se atiende en el taller; se les factura cada cierto tiempo.
 - [`comentarios_ot`](#comentarios_ot) — Segmento 8: observaciones de los técnicos asignados a la OT. No se editan ni se borran.
 - [`complejidades`](#complejidades) — Multiplicadores de complejidad del tiempo estándar.
+- [`componentes_ficha`](#componentes_ficha) — Qué se registra en la ficha técnica (aceites, filtros…). sistema = con qué mantenimiento preventivo se cambia.
 - [`compras`](#compras) — Solicitudes de compra de bodega con hasta 3 proveedores y precios.
 - [`compras_cotizacion_items`](#compras_cotizacion_items) — Precio unitario de cada línea en cada cotización (cuadro comparativo).
 - [`compras_cotizaciones`](#compras_cotizaciones) — Cotización de un proveedor; el total sale de los precios por línea más IVA.
@@ -51,6 +52,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`danos_vehiculo`](#danos_vehiculo) — Marcas del diagrama de daños registradas en un acta de entrega o de recepción.
 - [`elementos`](#elementos) — Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
 - [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
+- [`fichas_mantenimiento`](#fichas_mantenimiento) — Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
+- [`fichas_mantenimiento_items`](#fichas_mantenimiento_items) — Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
 - [`herramientas_prestamos`](#herramientas_prestamos) — Préstamos de herramientas a técnicos (PENDIENTE / RECIBIDO).
 - [`historial_estados_ot`](#historial_estados_ot) — Cada cambio de estado de la OT. Sirve para medir el tiempo en cada estado.
 - [`historial_estados_vehiculo`](#historial_estados_vehiculo) — Tramos de cada estado del vehículo (activo, parado, venta, trámite) con sus fechas. Lo llena el sistema.
@@ -219,14 +222,14 @@ Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de co
 
 ## archivos
 
-Índice de firmas y proformas. La base solo guarda la ruta, nunca el archivo.
+Índice de firmas y fotos. La imagen vive en Google Drive (carpeta "Fotos Taller Distrilogico") o en Cloudflare R2; aquí queda la ruta, el registro al que pertenece y quién la subió.
 
 | Campo | Tipo | Obligatorio | Significado |
 |---|---|---|---|
 | `id` | uuid | sí | Identificador único universal (UUID). |
 | `tipo` | text | sí | firma / proforma. |
 | `categoria` | text | sí | firma_conductor / firma_recibe / firma_entrega / proforma. |
-| `ruta` | text | sí | Ruta estándar: 2026/10/GSA-4512/AR-2026-00142/firma_conductor.png |
+| `ruta` | text | sí | módulo/año/mes/documento/categoría/archivo.jpg (ej. ot/2026/11/OT-2026-00001/recepcion/….jpg). |
 | `tipo_mime` | text | sí | image/png, image/webp, application/pdf. |
 | `bytes` | integer | no | Tamaño. |
 | `tabla_origen` | text | sí | Tabla dueña del archivo. |
@@ -743,6 +746,24 @@ Multiplicadores de complejidad del tiempo estándar.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## componentes_ficha
+
+Qué se registra en la ficha técnica (aceites, filtros…). sistema = con qué mantenimiento preventivo se cambia.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nombre` | text | sí |  |
+| `tipo` | text | sí |  |
+| `unidad` | text | sí |  |
+| `sistema` | text | no |  |
+| `orden` | integer | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## compras
 
 Solicitudes de compra de bodega con hasta 3 proveedores y precios.
@@ -1111,6 +1132,48 @@ Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma a
 | `fecha` | date | sí |  |
 | `nombre` | text | sí |  |
 | `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## fichas_mantenimiento
+
+Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `marca` | text | sí |  |
+| `modelo` | text | sí |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## fichas_mantenimiento_items
+
+Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `ficha_id` | uuid | no |  |
+| `vehiculo_id` | uuid | no |  |
+| `componente_id` | uuid | sí |  |
+| `cantidad` | numeric(10,2) | no |  |
+| `especificacion` | text | no |  |
+| `articulo_id` | uuid | no |  |
+| `cantidad_articulo` | numeric(10,3) | no | Cuánto se saca del kardex en la unidad del artículo (ej. 18 L = 4,75 galones). Vacío = igual a cantidad. |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
 | `creado_en` | timestamptz | sí |  |
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |

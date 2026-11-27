@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TIPOS_CONTRIBUYENTE } from './Cartera'
+import { SISTEMAS_FICHA, TIPOS_COMPONENTE } from '../lib/fichaTecnica'
 import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, type Catalogos } from '../lib/catalogos'
@@ -486,3 +487,10 @@ export const Feriados = () => <PantallaCatalogo tabla="feriados" titulo="Feriado
 export const TiposParado = () => <PantallaCatalogo tabla="parados_tipos" titulo="Tipos de daño de parados" orden="orden" permiso="maestro"
   subtitulo="Cada tipo tiene sus días estándar de reparación: con ellos se calcula el atraso en la tabla de parados."
   campos={[{ k: 'nombre', n: 'Tipo de daño', requerido: true, mayusculas: true }, { k: 'dias_estandar', n: 'Días estándar', tipo: 'numero', requerido: true }, { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />
+
+export const ComponentesFicha = () => <PantallaCatalogo tabla="componentes_ficha" titulo="Componentes de la ficha técnica" orden="orden" permiso="maestro"
+  subtitulo="Lo que se anota en la ficha técnica de cada modelo (aceites, filtros…). “Se cambia con” une el componente con el mantenimiento preventivo: así Compras sabe cuánto piden los mantenimientos próximos."
+  campos={[{ k: 'nombre', n: 'Componente', requerido: true, mayusculas: true }, { k: 'tipo', n: 'Tipo', tipo: 'seleccion', requerido: true, opciones: () => TIPOS_COMPONENTE },
+    { k: 'unidad', n: 'Unidad', requerido: true, mayusculas: true, ayuda: 'L para líquidos, UND para filtros' },
+    { k: 'sistema', n: 'Se cambia con', tipo: 'seleccion', opciones: () => SISTEMAS_FICHA, ayuda: 'Vacío = solo cuando se necesite' },
+    { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} nuevo={{ tipo: 'filtro', unidad: 'UND', activo: true }} />

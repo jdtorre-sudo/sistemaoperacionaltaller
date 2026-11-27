@@ -16,9 +16,10 @@ import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useT
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
 import Cuadrilla from './Cuadrilla'
+import FichasTecnicas, { SeccionFichaTecnica } from './FichasTecnicas'
 
 type R = any
-const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }]
+const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }, { k: 'fichas', n: 'Fichas técnicas', i: 'fa-oil-can' }]
 const TONO_EST: Record<string, 'ok' | 'info' | 'mal' | 'neutro' | 'alerta'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta' }
 export const nombreEstadoVeh = (k: string) => ESTADOS_VEHICULO.find(e => e.k === k)?.n || k
 
@@ -32,13 +33,13 @@ export default function Flota() {
   if (!PEST.some(x => x.k === p)) return <Navigate to="/flota" replace />
   return (
     <section className="space-y-5">
-      <TituloSeccion icono="fa-truck-fast" titulo="Flota" subtitulo="Estado de cada unidad, su ficha, la tabla de parados y la cuadrilla que revisa las unidades sin chofer.">
+      <TituloSeccion icono="fa-truck-fast" titulo="Flota" subtitulo="Estado de cada unidad, su ficha, la tabla de parados, la cuadrilla que revisa las unidades sin chofer y las fichas técnicas (aceite y filtros) por modelo.">
         <Link to="/tablero-dia" className="btn-gris"><i className="fa-solid fa-tv" />Tablero del día</Link>
       </TituloSeccion>
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto">
         {PEST.map(x => <button key={x.k} onClick={() => nav(x.k === 'unidades' ? '/flota' : `/flota/v/${x.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (x.k === p ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${x.i}`} />{x.n}</button>)}
       </div>
-      {p === 'unidades' ? <Unidades /> : p === 'parados' ? <Parados /> : <Cuadrilla />}
+      {p === 'unidades' ? <Unidades /> : p === 'parados' ? <Parados /> : p === 'fichas' ? <FichasTecnicas /> : <Cuadrilla />}
     </section>
   )
 }
@@ -91,6 +92,7 @@ function FichaVehiculo({ id }: { id: string }) {
         {dato('Chofer', v.conductor)}{dato('Teléfono del chofer', v.conductor_telefono)}{dato('Propiedad', v.propiedad === 'rentado' ? `Rentado a ${v.cliente}` : 'Propio')}{dato('Centro de costo', v.centro_costo)}
         {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
       </div>
+      <SeccionFichaTecnica vehiculo={v} />
       <div className="tarjeta p-4 grid sm:grid-cols-2 gap-4"><Fotos titulo="Fotos de la unidad" tabla="vehiculos" registro={v.id} categoria="unidad" carpeta={v.codigo} modulo="flota" puedeSubir={true} />
         <Fotos titulo="Fotos de las revisiones de cuadrilla" tabla="vehiculos" registro={v.id} categoria="revision" carpeta={v.codigo} modulo="flota" puedeSubir={false} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">

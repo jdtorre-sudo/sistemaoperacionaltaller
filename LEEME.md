@@ -32,7 +32,7 @@ Todo usa planes **gratuitos permanentes**: Supabase, Cloudflare Pages, GitHub y 
 
 1. [Qué hay en esta carpeta](#1-qué-hay-en-esta-carpeta)
 2. [Instalación paso a paso (una sola vez)](#2-instalación-paso-a-paso-una-sola-vez)
-3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica) · [Fase 11](#3m-probar-la-fase-11-líder-de-taller-bodega-de-soldadura-y-nómina) · [Fase 12](#3n-probar-la-fase-12-ventas-flota-cuadrilla-y-cartera)
+3. [Probar la Fase 1](#3-probar-la-fase-1) · [Fase 2](#3b-probar-la-fase-2) · [Fase 3a](#3c-probar-la-entrega-3a-inventarios) · [Fase 3b](#3d-probar-la-entrega-3b-bodega-y-repuestos-en-la-ot) · [Fase 3c](#3e-probar-la-entrega-3c-resto-del-kardex) · [Fase 4](#3f-probar-la-fase-4-terceros-calidad-acta-y-cierre) · [Fase 5](#3g-probar-la-fase-5-gestión-de-personal) · [Fase 6](#3h-probar-la-fase-6-tableros-portal-del-técnico-y-contactos) · [Fase 7](#3i-probar-la-fase-7-compras) · [Fase 8](#3j-probar-la-fase-8-actas-de-unidades-y-llantas) · [Fase 9](#3k-probar-la-fase-9-rescates-proveedores-y-ajustes) · [Fase 10](#3l-probar-la-fase-10-caja-chica) · [Fase 11](#3m-probar-la-fase-11-líder-de-taller-bodega-de-soldadura-y-nómina) · [Fase 12](#3n-probar-la-fase-12-ventas-flota-cuadrilla-y-cartera) · [Fase 13](#3q-probar-la-fase-13-cuánto-comprar-y-ficha-técnica)
 4. [Uso diario](#4-uso-diario)
 5. [Respaldos y cómo restaurar](#5-respaldos-y-cómo-restaurar)
 6. [Migrar a otro servidor o sistema](#6-migrar-a-otro-servidor-o-sistema)
@@ -271,6 +271,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/022_fase10_caja_chica.sql` → **Run** (caja chica dentro de Compras).
    Y otra con `base_de_datos/023_fase11.sql` → **Run** (líder de taller, bodega de soldadura, horas extras y nómina).
    Y otra con `base_de_datos/024_fase12.sql` → **Run** (gerente, ventas, flota y parados, cuadrilla, tablero del día y cartera por pagar).
+   Y otra con `base_de_datos/025_fotos.sql` → **Run** (fotos para todos los usuarios internos).
+   Y otra con `base_de_datos/026_fase13.sql` → **Run** (análisis de compras y ficha técnica de aceite y filtros).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
@@ -563,6 +565,15 @@ Para crear usuarios con los roles nuevos (Gerente y Ventas) hay que volver a sub
 ## 3p. Fotos (Google Drive)
 
 Ejecute `base_de_datos/025_fotos.sql` y siga **`docs/fotos_google_drive/GUIA.md`** (programa de Google en el Gmail del taller + dos variables en Cloudflare). Hay fotos en la recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, cuadrilla y caja chica.
+
+## 3q. Probar la Fase 13 (cuánto comprar y ficha técnica)
+
+1. **Flota y parados → Fichas técnicas:** elija un modelo “Sin ficha” → **Llenar** → litros de aceite de motor (con su artículo del kardex) y filtro de aceite → **Guardar ficha**. Todos los carros de ese modelo la heredan.
+2. Abra uno de esos carros (Flota → toque el código): se ve la **Ficha técnica de mantenimiento**. Pruebe **Distinto en este carro** con otra cantidad.
+3. Para llenar muchos modelos: **Descargar plantilla** → llene en Excel → **Cargar plantilla**.
+4. **Compras → Análisis: cuánto comprar:** arranca en **Pedir ahora**. Toque **¿Cómo se calcula?**, marque artículos y **Pedir lo sugerido**: se arma la solicitud sola.
+5. Los parámetros (meses de promedio, días de cobertura, seguridad, días de entrega por defecto y horizonte de mantenimientos) están en Maestros → Parámetros (`compras_…`).
+
 ---
 
 ## 4. Uso diario

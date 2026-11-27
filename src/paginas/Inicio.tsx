@@ -17,7 +17,8 @@ const FASES = [
   { n: 9, t: 'Rescates, proveedores y ajustes', d: 'Rescates en ruta, portal de proveedores y pendiente por facturar, reparaciones, factura XML, aprobación de cambios de bodega y control de saldo.' },
   { n: 10, t: 'Caja chica', d: 'Dentro de Compras: fondo de $300, tope de $40 por gasto, vales con rendición, repuestos e insumos que entran al kardex y reposición aprobada por el maestro.' },
   { n: 11, t: 'Líder de taller, bodega de soldadura y nómina', d: 'Pestañas en Mecánica y Soldadura, horas en formato 1:20, rol Líder de taller, bodega de soldadura, horas extras, nómina con pisos y costo de la hora hombre, e impresión de la OT por segmentos.' },
-  { n: 12, t: 'Ventas, flota, cuadrilla y cartera', d: 'Gerente de mantenimiento, ventas de servicios con márgenes, ficha del vehículo, tabla de parados, cuadrilla y listas para asignación, tablero de atención del día y cartera por pagar con retenciones y plan de pagos.' }
+  { n: 12, t: 'Ventas, flota, cuadrilla y cartera', d: 'Gerente de mantenimiento, ventas de servicios con márgenes, ficha del vehículo, tabla de parados, cuadrilla y listas para asignación, tablero de atención del día y cartera por pagar con retenciones y plan de pagos.' },
+  { n: 13, t: 'Cuánto comprar y ficha técnica', d: 'Análisis de compras (consumo, tendencia, tiempo de entrega real, lo ya pedido, ABC, precios y gasto) con “Pedir lo sugerido”, y ficha técnica de aceite y filtros por modelo con excepción por carro y plantilla de Excel.' }
 ]
 
 const contar = async (tabla: string, filtro?: (q: any) => any) => {

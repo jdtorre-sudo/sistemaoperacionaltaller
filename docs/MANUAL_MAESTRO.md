@@ -200,6 +200,29 @@ El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede
 - **Reposición:** compras la pide → el maestro la aprueba → se registra el comprobante → la caja vuelve a $300.
 - Categorías (incluye **Rescates**) en Maestros → Listas.
 
+### 7.4 Análisis de compras: cuánto y cuándo comprar
+
+Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada artículo que se consume, tiene mínimo o está pedido:
+
+| Dato | Cómo sale |
+|---|---|
+| **Consumo** 3, 6 y 12 meses y **consumo/mes** | Salidas reales del kardex (no cuenta ajustes de conteo ni de cierre). El promedio usa 3, 6 o 12 meses (parámetro `compras_meses_analisis`, se cambia en la pantalla). |
+| **Tendencia** | Últimos 3 meses contra los 3 anteriores (▲ sube ≥ 30 %, ▼ baja). |
+| **Alcanza** | Saldo ÷ consumo diario = días que dura lo que hay. En rojo si es menos que el tiempo de entrega. |
+| **Entrega** | Días reales desde la solicitud hasta la recepción de ese artículo (último año). Sin historial: el promedio de todas las compras; sin compras: `compras_dias_entrega` (7). |
+| **Ya pedido** | Lo de solicitudes abiertas (solicitado → recibido parcial) que todavía no llega. Se descuenta para no pedir dos veces. |
+| **Mant. próximos** | Unidades con el preventivo **vencido** o proyectado dentro de `compras_horizonte_preventivo` (30 días) × su **ficha técnica** (en la unidad del kardex). |
+| **Punto de pedido** | Consumo diario × (entrega + `compras_seguridad_dias` 7). |
+| **Pedir** | Cuando saldo + ya pedido ≤ punto de pedido, o no alcanza para los mantenimientos próximos: el mayor entre consumo × (entrega + `compras_cobertura_dias` 30) y los mantenimientos, + la seguridad − saldo − ya pedido. Se redondea hacia arriba. |
+| **ABC** | Valor consumido en 12 meses (costo o último precio): A = el 80 % de la plata, B = el 15 % siguiente, C = el resto. |
+| **Mín/máx sugerido** | Mínimo = punto de pedido; máximo = punto de pedido + 30 días de consumo. Bodega, gerente o maestro lo aplican al kardex con un botón. |
+
+- **Pedir lo sugerido** arma la solicitud de compra con las líneas marcadas y su cantidad (se puede corregir antes de enviar).
+- **Historial de precios** (🕑): todas las cotizaciones del artículo, la elegida y cuánto subió contra la más barata.
+- **Gasto** (compras y quien ve costos): compras aprobadas por mes, proveedor (con su tiempo de entrega) y línea, sin IVA.
+- Compras puede **leer** el kardex (no modificarlo) para este análisis.
+- Lo que se compra por caja chica no entra en el tiempo de entrega ni en el gasto (sí en el consumo, porque sale del kardex).
+
 ---
 
 ## 8. Terceros, calidad, acta de entrega y rescates
@@ -263,6 +286,13 @@ Se arma solo con las OT abiertas y las entregadas ese día:
 ### 10.5 Ficha del vehículo
 
 Datos (marca, modelo, año, tonelaje, bines, chofer, centro de costo), OT con su costo, paradas, revisiones, actas, historial de estados y costo de 12 meses.
+
+### 10.6 Ficha técnica de mantenimiento (aceite y filtros)
+
+- Se llena **por marca + modelo** (Flota → Fichas técnicas) y la **heredan** todos los carros con esa marca y modelo escritos igual. Si un carro es distinto, en su ficha → **Distinto en este carro** (solo lo marcado; lo demás sigue al modelo). Cantidad **0** = no lleva.
+- Componentes (Maestros → Componentes de ficha técnica): aceite de motor, de caja, de diferencial, hidráulico, refrigerante; filtros de aceite, combustible primario/secundario, aire primario/secundario, separador de agua y secante. Cada uno dice **con qué mantenimiento se cambia** (cambio de aceite, caja y corona…), y así el análisis de compras sabe qué piden los mantenimientos próximos.
+- Cada línea: cantidad (litros o unidades), especificación (15W40, referencia), **artículo del kardex** y **cantidad en la unidad del kardex** (si el aceite se maneja en galones o canecas: 18 L = 4,75 gal).
+- **Plantilla de Excel:** trae una fila por cada modelo de la flota y componente, con lo guardado. Las filas con error se reportan con su número y no detienen las demás.
 
 ---
 
@@ -435,6 +465,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
 | — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |
+| 13 | Análisis de compras y ficha técnica de mantenimiento | Comprar por consumo real + tiempo de entrega + mantenimientos próximos; ficha por modelo con excepción por carro |
 
 ---
 
