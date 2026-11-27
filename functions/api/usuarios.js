@@ -5,7 +5,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 const DOMINIO = 'taller.local'
-const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor', 'lider_taller']
+const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor', 'lider_taller', 'gerente', 'ventas']
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } })
 
 // Las consultas "como el usuario" van con la clave pública y el token de su sesión:
