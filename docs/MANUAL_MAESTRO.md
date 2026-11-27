@@ -1,0 +1,435 @@
+# Manual maestro del Sistema de Gestión del Taller · Distrilógico
+
+Este es el documento de referencia del maestro. Reúne **qué hace cada parte del sistema, con qué reglas, por qué se decidió así y dónde se configura**, para no perder la línea al hacer cambios.
+
+- Lo técnico de instalación está en `LEEME.md`, la guía para un desarrollador en `docs/ENTREGA_TECNICA.md` y cada tabla en `docs/DICCIONARIO_DATOS.md`.
+- Este manual también se ve dentro del sistema: **Manual → Manual maestro** (solo el maestro).
+
+---
+
+## 1. La idea del sistema en una página
+
+El sistema reemplaza las hojas de Excel y los papeles del taller con **una sola fuente de verdad**: todo lo que pasa con una unidad queda en su **orden de trabajo (OT)**, y de ahí salen solos los costos, la producción de los técnicos, los indicadores, la nómina y los reportes.
+
+```
+Unidad llega ──► OT (segmentos 1 a 8) ──► Trabajos con horas estándar ──► Producción del técnico ──► Nómina (pisos)
+                    │                         │
+                    ├─► Repuestos (kardex) ───┼─► Costo de la OT / costo por km
+                    ├─► Compras y terceros ───┼─► Cartera por pagar (facturas XML)
+                    └─► Control de calidad ───┴─► Acta de entrega ──► Cierre
+```
+
+Principios que se respetan en todo el sistema:
+
+1. **Nada se borra.** Todo se **anula con un motivo** y queda en la bitácora (quién, cuándo, qué cambió).
+2. **Una sola vez se escribe el dato.** Lo que bodega despacha a una OT es la salida del kardex; lo que compras recibe es la entrada al kardex; la factura de compras es la cuenta por pagar.
+3. **Las reglas están en la base de datos**, no solo en la pantalla: aunque alguien intente saltarse la app, la base no lo deja.
+4. **Cada rol ve solo lo suyo.** Los costos, la nómina y la cartera los ven solo quienes deben.
+5. **Funciona en celular y tablet**, y las actas y OT del celular se guardan sin señal y se envían solas.
+
+---
+
+## 2. Arquitectura (cómo está armado)
+
+| Pieza | Qué es | Dónde está |
+|---|---|---|
+| Aplicación | React + TypeScript, se instala como app (PWA) en celular y PC | Cloudflare Pages (se publica sola desde GitHub) |
+| Base de datos | PostgreSQL con reglas de seguridad por rol (RLS) y funciones | Supabase |
+| Usuarios | Inicio de sesión de Supabase; usuario sin “@” = `usuario@taller.local` | Supabase Auth |
+| Funciones del servidor | Crear usuarios, cambiar contraseñas, respaldo, fotos | `functions/api` en Cloudflare |
+| Firmas | Imágenes PNG guardadas dentro de la base (actas) | Base de datos |
+| Fotos | Preparadas para Cloudflare R2 (se activan cuando se configure) | `functions/api/fotos` |
+| Respaldos | Semanal, a Google Drive | GitHub Actions |
+
+**Claves:** la clave pública (*publishable*) va en Cloudflare como variable normal; la **clave secreta** (*secret / service_role*) va **solo** en Cloudflare como **Secret**. Nunca se manda por chat ni por correo.
+
+**Cómo se actualiza el sistema (siempre igual):**
+1. En Supabase → SQL Editor se ejecuta el archivo SQL nuevo (`0NN_….sql`). Todos se pueden ejecutar más de una vez sin dañar nada.
+2. En GitHub se suben las carpetas que cambiaron (`src`, `base_de_datos`, `pruebas`, `docs`, `public`, `LEEME.md`…). Cloudflare publica solo.
+3. Si cambió algo en `functions/api`, se sube entrando primero a esa carpeta (GitHub web no acepta el archivo `[[ruta]].js` desde la raíz).
+
+---
+
+## 3. Roles y permisos
+
+| Rol | Para quién | Lo principal que hace | No puede |
+|---|---|---|---|
+| **Maestro** | Jefe del sistema | Todo: usuarios, Maestros, parámetros, nómina, aprobaciones mayores | — |
+| **Gerente de mantenimiento** | Gerencia | Opera todo como el maestro, ve costos, aprueba descuentos de ventas y planes de pago | Cambiar Maestros, usuarios y parámetros; ver la nómina |
+| **Supervisor** | Asesor de servicio / jefe de patio | Abre y cierra OT, trabajos, imprevistos, terceros, asistencia, actas, parados, tablero del día | Costos (salvo permiso), nómina, cartera |
+| **Líder de taller** | Ojos del supervisor en mecánica o soldadura | Trabajos, técnicos, novedades (no las aprueba), inspección, calidad **solo de su taller**; bodega de soldadura | Abrir/cerrar OT, terceros, rescates, compras, costos |
+| **Técnico** | Mecánicos y soldadores | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates | Cambiar estados, ver costos |
+| **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura | Aprobar ajustes y cambios (salvo permiso) |
+| **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores | Aprobar más de $500 |
+| **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
+| **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación | Ver costos; aprobar sus descuentos |
+| **Proveedor** | Talleres y proveedores externos | Su portal: cotiza lo que se le pide, proformas, avance, factura XML, estado de pagos | Ver cualquier otra cosa del sistema |
+
+**Permisos extra** (se suman a cualquier rol en Maestros → Usuarios): Bodega, Aprobar ajustes, Gestión de personal, Ver costos, Editar catálogos, Compras, Actas de unidades, Aprobar cambios de bodega, Ventas, Cartera.
+
+**Reglas fijas de aprobación:**
+
+| Qué | Quién aprueba | Dónde se cambia |
+|---|---|---|
+| Compra hasta $500 | Compras | `limite_aprobacion_compras` |
+| Compra de más de $500 | Solo el maestro | — |
+| Tercero hasta $300 y hasta 2 por semana | Supervisor | `limite_aprobacion_jefe`, `limite_terceros_semana` |
+| Tercero que pasa esos límites | Maestro | — |
+| Imprevisto de una OT | Supervisor (no el líder) | — |
+| Cambio o anulación de un repuesto despachado | Maestro o quien tenga “Aprobar cambios de bodega” | — |
+| Ajuste del kardex, cierre y reapertura de mes | Quien tenga “Aprobar ajustes” + clave de aprobación | Maestros → Parámetros y clave |
+| Gasto de caja chica de más de $40 | Maestro | `tope_gasto` de la caja (Fondo y tope) |
+| Reposición de caja chica | Maestro | — |
+| Horas extras | Maestro (valida; puede pasarlas a 100 %) | `recargo_horas_extras` |
+| Descuento de ventas | Maestro o gerente | Márgenes en Ventas → Líneas y márgenes |
+| Plan de pagos de la cartera | Maestro o gerente | — |
+| Descuento a choferes por accesorios | Supervisor o maestro | Valor de reposición en Maestros → Checklist |
+
+---
+
+## 4. Numeración de documentos
+
+| Prefijo | Documento |
+|---|---|
+| OT- | Orden de trabajo |
+| AE- / AR- | Acta de entrega / de recepción de unidad |
+| SC- | Solicitud de compra |
+| RC- | Rescate en ruta |
+| GC- / VC- / RP- | Gasto, vale y reposición de caja chica |
+| CV- | Cotización de venta |
+| PP- | Plan de pagos de la cartera |
+
+Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir ni saltar).
+
+---
+
+## 5. La orden de trabajo (corazón del sistema)
+
+### 5.1 Segmentos
+
+| N.º | Segmento | Quién | Regla clave |
+|---|---|---|---|
+| 1 | Vehículo y recepción | Supervisor | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas |
+| 2 | Solicitud del chofer | Supervisor | Cada línea termina *Atendida* (por un trabajo) o *No realizada* con motivo |
+| 3 | Hallazgos | Supervisor / líder | Lo que encuentra el taller; % de hallazgos es indicador |
+| 4 | Trabajos de mecánica | Supervisor / líder mecánica | Desde las cápsulas del ambiente Mecánica |
+| 5 | Trabajos de soldadura | Supervisor / líder soldadura | Desde las cápsulas del ambiente Soldadura |
+| 6 | Repuestos | Bodega | Cada línea es la salida del kardex con OT, móvil y km |
+| 7 | Terceros | Supervisor | Cotizaciones, aprobación, seguimiento, factura |
+| 8 | Observaciones de técnicos | Técnicos asignados | No se editan ni borran; quedan con código, fecha y hora |
+| ✓ | Calidad, acta de entrega y cierre | Supervisor | Calidad por un usuario distinto de los técnicos de la OT |
+
+**Estados de la OT:** recepción → diagnóstico → cotizando → esperando repuestos → en reparación → control de calidad → listo para entrega → entregado. Para cerrar: trabajos terminados o no realizados, solicitud del chofer resuelta, calidad aprobada y acta de entrega firmada.
+
+### 5.2 Horas estándar (producción)
+
+```
+Horas del trabajo = horas del tempario × cantidad × multiplicador de complejidad (si la cápsula aplica complejidad)
+Reparto entre técnicos = partes iguales, o el % que se ponga (debe sumar 100)
+```
+
+- Las horas estándar están en el **catálogo** (Maestros → Catálogo de mecánica / soldadura). Mecánica usa el tempario importado.
+- La producción cuenta cuando el trabajo queda **Terminado**.
+- Un **imprevisto aprobado** suma sus minutos a la producción del **técnico afectado** (no al trabajo), para que la demora no le baje el indicador.
+
+### 5.3 Ambientes de Mecánica y Soldadura
+
+Dos pestañas: **Trabajos** (cápsulas: elemento → intervención → datos → agregar) y **Novedades e indicadores** (imprevistos, no realizados, producción y resumen). “Inspeccionado OK” marca una cápsula revisada sin novedades. El ambiente recuerda la última OT usada.
+
+### 5.4 Costo de la OT
+
+```
+Repuestos = cantidad neta (despachado − devuelto) × costo del kardex (solo artículos CONTABLES)
+          + insumos de la bodega de soldadura usados en la OT
+Terceros  = valor de la factura (o lo aprobado si aún no hay factura)
+Mano de obra interna = horas de cada técnico × su tarifa vigente (Maestros → Tarifas)
+Total = repuestos + terceros + mano de obra, separado por mecánica y soldadura
+```
+
+### 5.5 Impresión
+
+La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuario los ve) y espacio para firmas. Las horas se muestran en formato reloj **1:20** (en Excel se exportan como número para poder sumarlas).
+
+---
+
+## 6. Bodega e inventario (kardex)
+
+- El kardex se importó del archivo `inventario_datos.json` con verificación de saldos (debe decir “Todos los saldos coinciden”). El **saldo inicial** es el conteo oficial del 1 de agosto.
+- **Tipos de artículo:** CONTABLE (tiene costo, suma a costos) y EXTRACONTABLE (sin costo).
+- **Saldo:** saldo inicial + entradas − salidas. **No se despacha** un artículo con saldo 0 o insuficiente (ni a OT ni a rescates).
+- **Despacho a OT:** artículo, cantidad, técnico que retira, trabajo (o taller). Si el trabajo es de un sistema preventivo (embrague, frenos, aceite, inyección, llantas), se registra solo el componente.
+- **Corregir o anular un despacho** queda **por aprobar** (maestro o permiso “Aprobar cambios de bodega”). Las **devoluciones** no necesitan aprobación.
+- **Foto del repuesto retirado:** el espacio está listo; se exige con el parámetro `exigir_foto_repuesto_retirado = si` cuando se activen las fotos.
+- **Conteos a ciegas** (no se ve el saldo), **ajustes** con clave, **comparación mensual** con el sistema contable y **cierre de mes** (con el mes cerrado no se registra nada con esa fecha).
+- **Componentes y preventivos:** registro por unidad y sistema, pronóstico con los km de Hunter (vencidos, próximos, bajo uso).
+- **Orígenes de los movimientos** (no se editan desde el kardex, solo desde su módulo): `ot`, `compra`, `rescate`, `caja`, `transferencia`.
+
+### Bodega de soldadura
+
+```
+Bodega principal ──transferencia──► Bodega soldadura ──uso (OT o general)──► costo de la OT
+                  ◄────devolución────
+```
+La transferencia sale del kardex; la devolución vuelve al kardex. El uso para una OT suma al costo de repuestos de soldadura de esa OT. Lo registran el líder de soldadura o el supervisor.
+
+---
+
+## 7. Compras, proveedores y caja chica
+
+### 7.1 Flujo de compra
+
+```
+Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegir → Aprobación (≤$500 compras / >$500 maestro)
+   → OC de Alpwin (se escribe en la factura) → Recepción (entra sola al kardex) → Factura con XML → Cartera por pagar
+```
+
+- **Tipos:** repuesto, servicio, herramienta, EPP, insumo, **reparación** (se envía una pieza a reparar: el envío no sale del kardex; al volver reparada **entra** al kardex).
+- **Factura:** se carga el XML del SRI (lee número, fecha, valor, RUC y clave de acceso) y se escribe la OC de Alpwin. Avisa si supera lo aprobado más la tolerancia (10 %).
+- **Pendiente por facturar** (maestro y compras): lo aprobado sin factura al cierre, por proveedor, terminado o en proceso.
+
+### 7.2 Portal de proveedores
+
+El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede: cotizar lo que se le invita (entra al cuadro comparativo), enviar proformas por su cuenta (compras las vincula a una solicitud o a un tercero de OT), informar el avance, subir su factura XML (compras la acepta) y ver el estado de pago de sus facturas. La base bloquea cualquier otra consulta del proveedor.
+
+### 7.3 Caja chica
+
+- Fondo **$300**, tope **$40** por gasto (más que eso lo aprueba el maestro). Se cambian en *Fondo y tope*.
+- **Efectivo = fondo − gastos sin reponer − vales pendientes.**
+- Repuestos e insumos comprados con caja chica **entran al kardex** y luego bodega los despacha.
+- **Vales:** efectivo a un técnico o chofer; se rinde con comprobantes + vuelto (debe cuadrar).
+- **Reposición:** compras la pide → el maestro la aprueba → se registra el comprobante → la caja vuelve a $300.
+- Categorías (incluye **Rescates**) en Maestros → Listas.
+
+---
+
+## 8. Terceros, calidad, acta de entrega y rescates
+
+- **Terceros (segmento 7):** cotizando → aprobado → en taller externo → retornado → facturado. Se puede **invitar a proveedores** a cotizar desde su portal.
+- **Control de calidad:** checklist por taller (Maestros → Listas); rechazar devuelve el trabajo a *En proceso*. Al reabrir un trabajo se anula la calidad aprobada.
+- **Acta de entrega de la OT:** km de salida, combustible, checklist comparado con el ingreso, firmas.
+- **Rescates en ruta:** el supervisor crea el rescate y asigna técnicos → el técnico escribe la bitácora → bodega despacha y luego **liquida** (lo no usado vuelve al kardex) → al cerrar se ponen las **horas reales** del técnico; si requiere taller, se abre la OT con la bitácora. Lo usado es costo de la unidad (sale en el costo por km).
+
+---
+
+## 9. Actas de unidades, llantas y descuentos
+
+- **Acta de entrega:** la unidad queda asignada al chofer (accesorios, llantas por posición, daños, firmas).
+- **Acta de recepción:** se compara con la última entrega: accesorios que estaban OK y faltan → **descuento al chofer** con el valor de reposición; llantas que empeoraron o cambiaron de serie y daños nuevos → **hallazgos en la OT** (se abre una si no hay).
+- **Llantas:** posiciones `E1-I`, `E1-D`, `E2-IE`… y repuestos `R1`; después de un cambio, reparación o calibración la llanta cuenta como OK.
+- **Descuentos a choferes:** los resuelve el supervisor o el maestro (descontado o justificado); Excel y PDF para nómina.
+
+---
+
+## 10. Flota, parados, cuadrilla y tablero del día
+
+### 10.1 Estados de la unidad
+
+| Estado | Significa | Cómo llega |
+|---|---|---|
+| Activo | Con chofer, operando | Al asignar chofer (acta de entrega) |
+| **Disponible para asignación** | Revisada por la cuadrilla, sin chofer | Revisión de cuadrilla “Lista” o “Con observaciones”, o al salir de parados sin chofer |
+| Parado | En la tabla de parados | Al registrarla parada o revisión “No apta” |
+| En venta / En trámite | Fuera de operación | Maestros → Vehículos |
+
+### 10.2 Tabla de parados
+
+```
+Días parado  = hoy (o fecha de salida) − fecha de parada
+Atraso       = días parado − días estándar del tipo de daño   (rojo si > 0, amarillo si está por cumplirse)
+Lucro cesante = días parado × lucro por día (de la unidad o el parámetro lucro_cesante_dia = 13,87)
+```
+- Tipos de daño con días estándar (Maestros → Tipos de parada): MISCELÁNEA 5, CATASTRÓFICO 15, SINIESTRO 50, TALLER EXTERNO 15.
+- Cada cambio de pronóstico y cada novedad quedan en el **seguimiento**. Los repuestos pendientes de compras de la OT aparecen solos.
+- Secciones: paradas, **proyecto de lucro cesante**, entran hoy y salen hoy. Excel con el formato anterior.
+- Al liberar: la unidad queda **activa** (si tiene chofer) o **disponible**.
+
+### 10.3 Cuadrilla
+
+```
+Por atacar (sin chofer y no paradas) → el supervisor arma el recorrido → el controlista revisa en sitio
+   (accesorios, llantas, daños, resultado) → Lista = Disponible │ No apta = entra a parados
+   → listado de listas para asignación (PDF / WhatsApp) → acta de entrega → Activa
+```
+
+### 10.4 Tablero de atención del día
+
+Se arma solo con las OT abiertas y las entregadas ese día:
+- **Programa:** preventivo = PROGRAMADO; unidad en parados = UNIDAD PARADA; lo demás = FUERA DE PROGRAMA (el supervisor lo puede cambiar).
+- **Turno:** ingreso de 06:00 a 19:59 = día ☀; el resto = noche 🌙.
+- **Locación**, **prioridad de flota propia** y **observación**: los cambia el supervisor en el mismo tablero (listas en Maestros → Listas).
+- **Llamados a taller:** 1er, 2do llamado…; al abrir la OT de esa unidad el llamado se cierra solo.
+- Se actualiza cada minuto y tiene pantalla completa para el televisor.
+
+### 10.5 Ficha del vehículo
+
+Datos (marca, modelo, año, tonelaje, bines, chofer, centro de costo), OT con su costo, paradas, revisiones, actas, historial de estados y costo de 12 meses.
+
+---
+
+## 11. Personal, horas extras y nómina
+
+### 11.1 Asistencia y saldos
+
+- **Turnos** con marca ☀ DÍA (diurno y sábados) o 🌙 NOCHE (nocturno y domingos): noche = cruza la medianoche o es solo de domingo.
+- **Asistencia del día:** todos empiezan presentes; se marca lo distinto (falta, atraso con horas de descuento, permiso…). Feriado trabajado = +1 día libre.
+- **Vacaciones:** saldo de arranque + 15 días por año − tomadas. **Días libres:** feriados trabajados − tomados.
+- **Calendario:** alerta si faltan más de 2 técnicos del mismo taller.
+
+### 11.2 Indicador de tiempo estándar (utilización)
+
+```
+Indicador = (horas estándar de trabajos terminados + imprevistos aprobados) ÷ horas presentes × 100
+Período = del 24 al 23 (parámetro periodo_produccion_dia_corte)
+```
+Ya **no** se llenan hora de inicio y fin de cada trabajo: el indicador sale del tempario.
+
+### 11.3 Horas extras
+
+- Las sugiere la asistencia (salió 15 min o más después del fin del turno; se cuentan en cuartos de hora).
+- Las registra Gestión de personal **al 50 %**; solo el maestro puede ponerlas al 100 %.
+- Solo las **validadas** por el maestro entran a la nómina.
+
+### 11.4 Nómina (solo el maestro)
+
+```
+Piso: indicador < 100 % → BASE │ ≥ 100 % → PISO 0 │ ≥ 120 % → PISO 1 │ ≥ 150 % → PISO 2   (Maestros → Parámetros)
+Variable: PISO 0 = bono 0 │ PISO 1 = bono 0 + bono 1 │ PISO 2 = bono 0 + bono 1 + bono 2 │ BASE = 0
+Valor hora = sueldo ÷ 30 ÷ 8      Horas extras = valor hora × (horas 50 % × 1,5 + horas 100 % × 2)
+Total = base + variable + horas extras + incentivo nocturno + ajuste
+Costo hora hombre = total de la nómina ÷ horas presentes
+Valor referencial in-house = horas estándar × costo hora hombre
+```
+- Esquema por técnico (base, bonos, incentivo, acta de herramientas) en *Esquema de pago*.
+- Se puede marcar un piso a mano o un ajuste, **siempre con motivo**.
+- **Cerrar nómina** la deja fija (no se puede con horas extras sin validar). Excel para RRHH con hojas *Variables* y *HE*.
+
+---
+
+## 12. Ventas de servicios de mantenimiento
+
+### 12.1 Cómo se calcula el precio
+
+```
+Precio de lista = costo ÷ (1 − margen objetivo de la línea)          (redondeado hacia arriba a $0,05)
+Precio mínimo   = costo ÷ (1 − margen mínimo de la línea)
+Descuento máximo = 1 − precio mínimo ÷ precio de lista
+```
+**Por qué así:** con margen sobre el precio, 30 % de margen deja 30 % de cada venta. Si solo se suma 30 % al costo, la ganancia real es 23 %.
+
+- **Repuestos:** costo del kardex. **Mano de obra:** horas estándar × costo de la hora (`venta_costo_hora_mecanica/soldadura`; 0 = promedio de tarifas). **Líneas libres:** precio escrito; con costo se puede dar descuento.
+- **Líneas** (Ventas → Líneas y márgenes, las cambia el maestro): Repuestos 30/15, Llantas 18/8, Lubricantes 30/15, Filtros 35/18, Insumos 35/15, Mano de obra mecánica 45/25, Mano de obra soldadura 45/25, Servicios externos 20/10, Otros 30/15 (objetivo/mínimo %). Los artículos se asignan por palabras del nombre.
+
+### 12.2 Flujo
+
+```
+Borrador → Enviar → (con descuento) Por aprobar → maestro/gerente aprueba → Enviada → Aceptada / Rechazada (motivo)
+   → Formato para facturación → facturación emite en Alpwin → se registra el número → Facturada
+```
+Ventas **no ve costos ni márgenes**; ve precio de lista, precio final y descuento máximo. Validez: 15 días.
+
+---
+
+## 13. Cartera por pagar
+
+```
+Factura (compra o tercero con XML, o manual) → entra sola a la cartera con:
+   base e IVA (del XML), retención de renta (sobre la base) e IVA (sobre el IVA),
+   a pagar = total − retenciones, vence = emisión + días de crédito, criticidad del proveedor
+→ Programar pago (plan de la semana) → maestro/gerente aprueba el plan → otro departamento paga → se registra la referencia
+```
+- **Retenciones** por tipo de contribuyente y concepto (bienes/servicios) en Cartera → Retenciones. **Valores de referencia: validar con contabilidad.** Parámetro `agente_retencion_iva`.
+- **Criticidad:** A = pagar primero, B = normal, C = puede esperar (se toma del proveedor y se puede cambiar por factura).
+- Indicadores: por pagar, vencido, vence en 7 días, programado, pagado del mes, **por facturar** (compromisos sin factura), antigüedad 1–30/31–60/61–90/+90, por proveedor, días promedio de pago.
+- **Calendario** con colores por criticidad; el proveedor ve en su portal si su factura está pendiente, programada o pagada.
+
+---
+
+## 14. Tableros y reportes
+
+| Tablero | Qué mide |
+|---|---|
+| Taller | OT abiertas y atrasadas (compromiso o 3 días), horas de vehículo parado, cumplimiento, % hallazgos, no realizados, retrabajos (misma unidad y trabajo antes de 90 días) |
+| Producción | Horas estándar, imprevistos, presentes y utilización de cada técnico |
+| Mecánica | Costo por km (gasto mecánica ÷ km Hunter, centros marcados), preventivos, rescates |
+| Soldadura | Gasto por causa, zona y edad; **fabricar o comprar** (reparar > 55 % de la pieza nueva en 12 meses) |
+| Bodega | Indicadores del kardex |
+| Clientes | OT, insumos, trabajos y terceros de unidades rentadas, para cobrar |
+| Compras, ventas, cartera, caja chica | En cada módulo |
+
+Todo exporta a **Excel y PDF**.
+
+---
+
+## 15. Maestros y configuración
+
+- **Catálogos:** vehículos (con tonelaje y bines), choferes, técnicos, tarifas, clientes, proveedores (con datos de retención), centros de costo, tipos de vehículo, configuraciones de ejes, checklist de accesorios (valor de reposición), catálogo de soldadura y mecánica, complejidad, intervalos preventivos, turnos, feriados, tipos de parada, listas.
+- **Plantillas de Excel:** técnicos, choferes, proveedores, clientes y **usuarios** se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica.
+- **Parámetros** (Maestros → Parámetros y clave):
+
+| Parámetro | Valor | Para qué |
+|---|---|---|
+| `limite_aprobacion_compras` | 500 | Compras aprueba hasta este valor |
+| `limite_aprobacion_jefe` / `limite_terceros_semana` | 300 / 2 | Terceros que aprueba el supervisor |
+| `tolerancia_factura_pct` | 10 | Aviso de factura mayor a lo aprobado |
+| `iva_pct` / `venta_iva_pct` | 15 | IVA de terceros / ventas |
+| `dias_objetivo_ot` | 3 | Días esperados si la OT no tiene compromiso |
+| `dias_retrabajo` | 90 | Ventana de retrabajo |
+| `periodo_produccion_dia_corte` | 24 | Período 24–23 |
+| `dias_vacaciones_anuales` / `max_ausentes_por_taller` | 15 / 2 | Personal |
+| `recargo_horas_extras` | 50 | Recargo por defecto |
+| `nomina_piso0_pct` / `piso1` / `piso2` | 100 / 120 / 150 | Pisos de nómina |
+| `umbral_renovado_pct` / `meses_fabricar_comprar` | 55 / 12 | Fabricar o comprar |
+| `preventivo_*` | 30 / 365 / 60 | Pronóstico de preventivos |
+| `exigir_foto_repuesto_retirado` | no | Exigir foto al despachar |
+| `lucro_cesante_dia` | 13,87 | Lucro cesante por día parado |
+| `venta_costo_hora_mecanica` / `soldadura` | 0 | Costo hora para ventas (0 = promedio de tarifas) |
+| `venta_validez_dias` / `venta_redondeo` | 15 / 0,05 | Ventas |
+| `agente_retencion_iva` | si | Si la empresa retiene IVA |
+| `centro_costo_clientes` | MNTOPL3RAS | Centro de las unidades rentadas |
+
+---
+
+## 16. Funcionamiento sin señal
+
+- Los catálogos y borradores se guardan en el equipo.
+- Las **actas** y la apertura de **OT** desde el celular entran a una cola: arriba se ve “N por enviar” y se envían solas con señal. Cada registro tiene un identificador propio: reenviar no duplica.
+- La revisión de cuadrilla guarda el borrador en el equipo hasta enviarla.
+
+---
+
+## 17. Seguridad y respaldos
+
+- Reglas por rol en cada tabla (RLS) y funciones con validación propia.
+- Bitácora de auditoría de cada cambio.
+- Respaldo semanal a Google Drive (GitHub Actions) y exportación manual en Maestros → Exportación y bitácora.
+- Al entregar el sistema a un desarrollador: invitarlo con su propio usuario en GitHub/Supabase/Cloudflare y **rotar las claves** después. Nunca enviar claves por chat o correo.
+
+---
+
+## 18. Historia de decisiones (para no perder la línea)
+
+| Fase | Qué se construyó | Decisiones del dueño |
+|---|---|---|
+| 1 | Maestros, usuarios, catálogos, PWA | El estilo replica las maquetas de referencia |
+| 2 | OT por segmentos, ambientes de cápsulas, producción | Horas = tempario × cantidad × complejidad |
+| 3a–3c | Kardex completo, bodega en la OT, conteos, cierre de mes | Lo despachado a la OT es la salida del kardex |
+| 4 | Terceros, calidad, acta de entrega, cierre, costos | Supervisor aprueba hasta $300 y 2 por semana |
+| 5 | Gestión de personal | Período 24 a 23 |
+| 6 | Tableros, portal del técnico, contactos | Fabricar o comprar al 55 % |
+| 7 | Compras | Hasta $500 compras; más, **solo el maestro**; OC desde Alpwin |
+| 8 | Actas de unidades, llantas, descuentos | Accesorios perdidos → descuento al chofer; daños y llantas → hallazgos |
+| 9 | Reparaciones, XML, aprobación de bodega, saldo, rescates, portal de proveedores | La pieza a reparar no sale del kardex; entra al volver |
+| 10 | Caja chica | $300 de fondo, $40 de tope, insumos entran al kardex, vales con rendición |
+| 11 | Líder de taller, bodega de soldadura, horas extras, nómina, formato 1:20 | Indicador por tiempo estándar (sin hora inicio/fin); horas extras al 50 % |
+| 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
+| — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
+
+---
+
+## 19. Pendientes conocidos
+
+- Activar las **fotos** (Cloudflare R2) y luego el parámetro `exigir_foto_repuesto_retirado`.
+- Conectar el **otro sistema de la compañía** (vehículos, choferes y asignaciones) en cuanto se sepa si tiene API o acceso de solo lectura.
+- **Validar con contabilidad** los porcentajes de retención.
+- Corte definitivo del kardex anterior (importación final).
+- Rotar las claves después de entregar el sistema a un desarrollador.

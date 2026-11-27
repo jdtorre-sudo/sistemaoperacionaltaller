@@ -553,6 +553,12 @@ Para crear usuarios con los roles nuevos (Gerente y Ventas) hay que volver a sub
    - La **retención** sale del tipo de proveedor (Maestros → Proveedores: tipo de contribuyente, bienes o servicios, días de crédito y criticidad A/B/C). **Valide los porcentajes con contabilidad** en *Retenciones*.
    - **Programar pago** → plan de la semana → el maestro o gerente lo **aprueba** → cuando el otro departamento paga, se registra la referencia. *Calendario* con colores por criticidad.
    - El proveedor ve en su portal el estado de sus facturas.
+
+## 3o. Manuales
+
+- **Menú → Manual:** cada usuario ve fichas cortas de su rol (para qué sirve, flujo en dibujo, pasos y consejos) y las puede imprimir o guardar en PDF.
+- El maestro puede ver el manual de cualquier rol y el **Manual maestro** (toda la lógica del sistema), que también está en `docs/MANUAL_MAESTRO.md`.
+- Para cambiar el manual de usuarios: `src/lib/manual.ts`. Para el manual maestro: `docs/MANUAL_MAESTRO.md` (se muestra solo en la app).
 ---
 
 ## 4. Uso diario

@@ -34,6 +34,7 @@ import Ventas from './paginas/Ventas'
 import Flota from './paginas/Flota'
 import TableroDia from './paginas/TableroDia'
 import Cartera from './paginas/Cartera'
+import Manual from './paginas/Manual'
 import Rescates from './paginas/Rescates'
 import PortalProveedor from './paginas/PortalProveedor'
 
@@ -156,6 +157,7 @@ export default function App() {
             <Route path="/flota/v/:pestana" element={<Flota />} />
             <Route path="/flota/:id" element={<Flota />} />
             <Route path="/tablero-dia" element={<TableroDia />} />
+            <Route path="/manual" element={<Manual />} />
             <Route path="/cartera" element={<Cartera />} />
             <Route path="/cartera/:pestana" element={<Cartera />} />
             <Route path="/nomina" element={<Nomina />} />

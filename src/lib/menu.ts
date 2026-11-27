@@ -59,5 +59,7 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Directorio simple con los técnicos de Maestros.' },
   { k: 'tableros', n: 'Tableros y reportes', icono: 'fa-chart-pie', ruta: '/tableros', ver: r => operan(r),
     descripcion: 'Producción, taller, mecánica (costo por km, preventivos), soldadura, bodega y clientes. Todo exportable a Excel y PDF.' },
+  { k: 'manual', n: 'Manual', icono: 'fa-book-open', ruta: '/manual', ver: () => true,
+    descripcion: 'Manual de uso con fichas cortas para su rol; el maestro también ve el manual maestro.' },
   { k: 'maestros', n: 'Maestros', icono: 'fa-database', ruta: '/maestros', ver: (r, t) => r === 'maestro' || t('editar_catalogos') }
 ]
