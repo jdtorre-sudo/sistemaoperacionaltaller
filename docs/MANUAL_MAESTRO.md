@@ -429,6 +429,7 @@ Todo exporta a **Excel y PDF**.
 
 - **Catálogos:** vehículos (con tonelaje y bines), choferes, técnicos, tarifas, clientes, proveedores (con datos de retención), centros de costo, tipos de vehículo, configuraciones de ejes, checklist de accesorios (valor de reposición), catálogo de soldadura y mecánica, complejidad, intervalos preventivos, turnos, feriados, tipos de parada, **componentes de la ficha técnica** (aceites y filtros, con qué mantenimiento se cambian), listas.
 - **Plantillas de Excel:** técnicos, choferes, proveedores, clientes, **vehículos**, **usuarios** y **fichas técnicas** (en Flota → Fichas técnicas) se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica (los vehículos se reconocen por el **código**); las celdas vacías no borran lo guardado.
+- **Contraseñas:** el maestro las pone al crear el usuario y las cambia con 🔑. Cada usuario puede cambiar la suya desde **Mi cuenta** (su círculo con iniciales, arriba a la derecha), escribiendo la actual, mientras el parámetro `permitir_cambio_clave` esté en *si*; en *no* solo el maestro las cambia. En la lista de usuarios se ve **quién la cambió y cuándo** (*La cambió la persona* en ámbar: la del Excel del maestro ya no sirve). **Nadie puede ver una contraseña** (ni el maestro ni un programador): Supabase las guarda codificadas; si alguien la olvida, el maestro le pone una nueva.
 - **Lista de usuarios:** buscador (nombre, usuario, RUC, teléfono o proveedor) y filtros por rol y por estado; la explicación de cada rol queda plegada en “¿Qué hace cada rol?”.
 - **Usuarios de proveedores por plantilla:** el proveedor tiene que existir antes en Maestros → Proveedores. Se liga por la columna *Proveedor* (nombre o RUC); si está vacía, por el usuario cuando es el RUC, o por el nombre completo (sin importar tildes, mayúsculas ni puntos). La revisión muestra a qué proveedor quedó ligado cada usuario.
 - **Plantilla con los datos actuales:** la misma plantilla ya llena con lo guardado, para corregir muchos registros a la vez (por ejemplo, escribir igual la marca y el modelo de todos los carros para que hereden su ficha técnica). Tipo, propiedad, estado, cliente, centro de costo y chofer se escriben como en la lista (o el prefijo del tipo, ej. *DC*); el ingreso a la flota como mm/aaaa. Una unidad rentada exige cliente.
@@ -454,6 +455,7 @@ Todo exporta a **Excel y PDF**.
 | `venta_validez_dias` / `venta_redondeo` | 15 / 0,05 | Ventas |
 | `agente_retencion_iva` | si | Si la empresa retiene IVA |
 | `centro_costo_clientes` | MNTOPL3RAS | Centro de las unidades rentadas |
+| `permitir_cambio_clave` | si | Cada usuario puede cambiar su propia contraseña (no = solo el maestro) |
 | `compras_meses_analisis` | 6 | Meses de consumo que promedia el análisis de compras (3, 6 o 12) |
 | `compras_cobertura_dias` | 30 | Días de consumo que cubre cada compra (y el máximo sugerido) |
 | `compras_seguridad_dias` | 7 | Stock de seguridad en días |
@@ -506,6 +508,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 10 | Caja chica | $300 de fondo, $40 de tope, insumos entran al kardex, vales con rendición |
 | 11 | Líder de taller, bodega de soldadura, horas extras, nómina, formato 1:20 | Indicador por tiempo estándar (sin hora inicio/fin); horas extras al 50 % |
 | 12 | Gerente, ventas, flota, parados, cuadrilla, tablero del día, cartera | Precio por margen sobre la venta; descuento hasta el mínimo con aprobación; cartera solo del taller con criticidad y calendario |
+| — | Contraseñas: el maestro las pone; cada usuario puede cambiar la suya | Nadie ve las contraseñas; se registra quién la cambió; el maestro puede apagar el cambio propio |
 | — | Inicio con botones de cápsulas | Todos entran al Inicio de cápsulas; el menú lateral se puede ocultar |
 | — | Plantilla de vehículos y “Plantilla con los datos actuales” en todos los catálogos | Carga y corrección de la flota en bloque |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |

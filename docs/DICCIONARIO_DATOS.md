@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 027. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 028. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -2778,6 +2778,8 @@ Personas que ingresan al sistema (unas 15).
 | `permisos_extra` | text[] | sí | Permisos sumados a la persona además de su rol: bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos. |
 | `proveedor_id` | uuid | no | Solo para el rol proveedor: a qué proveedor de Maestros representa. |
 | `taller` | text | no | Solo para el líder de taller: mecanica o soldadura. |
+| `clave_cambiada_en` | timestamptz | no | Última vez que se cambió la contraseña (no se guarda la contraseña). |
+| `clave_cambiada_por` | text | no | maestro = la puso el maestro; usuario = la cambió la propia persona. |
 
 ## vehiculos
 

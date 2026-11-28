@@ -145,6 +145,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 025 | Fotos: cualquier usuario interno registra y corrige sus fotos en `archivos`. |
 | 026 | Fase 13: ficha técnica (`componentes_ficha`, `fichas_mantenimiento`, `fichas_mantenimiento_items` con excepción por vehículo, vistas `v_ficha_tecnica` y `v_fichas_modelos`, `cargar_fichas_mantenimiento`); análisis de compras (`analisis_compras`, `historial_precios_articulo`, `gasto_compras`, `aplicar_minmax`); `ve_kardex()` incluye a compras (solo lectura). El cálculo de cuánto pedir está en `src/lib/analisisCompras.ts`. |
 | 027 | Taller de fricción: `friccion_trabajos`, `friccion_ordenes` (FR), `friccion_insumos`; especialidad `friccion` (trigger deja la nómina sin bono); kardex `origen = 'friccion'`; `v_ot_costos` suma la columna `friccion`; `tablero_friccion`. |
+| 028 | Contraseñas: `usuarios.clave_cambiada_en/por`, parámetro `permitir_cambio_clave`, `puede_cambiar_mi_clave()`, `registrar_cambio_clave()`. La función `/api/usuarios` tiene la acción `mi_clave` (verifica la actual con el login de Supabase y cambia con la clave secreta). |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:

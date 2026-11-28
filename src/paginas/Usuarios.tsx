@@ -6,14 +6,9 @@ import { PERMISOS_EXTRA, ROLES } from '../lib/formato'
 import type { PermisoExtra, Usuario } from '../lib/tipos'
 import { Aviso, Campo, Cargando, Modal, Pildora, useToast } from '../components/ui'
 import * as XLSX from 'xlsx'
+import { llamarApiUsuarios } from '../components/MiCuenta'
 
-async function llamarApi(cuerpo: Record<string, unknown>) {
-  const { data } = await supabase.auth.getSession()
-  const r = await fetch('/api/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify(cuerpo) })
-  const j = await r.json().catch(() => ({ mensaje: 'El servidor no respondió. ¿Está configurada la función /api/usuarios en Cloudflare?' }))
-  if (!r.ok) throw new Error(j.mensaje)
-  return j.mensaje as string
-}
+const llamarApi = llamarApiUsuarios
 
 /** Usuarios, roles y permisos extra (sección 2). Solo el maestro. */
 export default function Usuarios() {
@@ -93,7 +88,9 @@ export default function Usuarios() {
               {vis.map(u => (
                 <tr key={u.id} className={'hover:bg-slate-50 ' + (u.activo ? '' : 'text-slate-400')}>
                   <td className="py-3 px-4 font-bold">{u.nombre_completo}</td>
-                  <td className="py-3 px-4 font-mono text-[11px]">{u.correo.replace('@' + DOMINIO_INTERNO, '')}</td>
+                  <td className="py-3 px-4 font-mono text-[11px]">{u.correo.replace('@' + DOMINIO_INTERNO, '')}
+                    {(u as any).clave_cambiada_en && <span data-clave-cambiada className={'block font-sans text-[10px] ' + ((u as any).clave_cambiada_por === 'usuario' ? 'text-amber-700 font-bold' : 'text-slate-400')}>
+                      <i className="fa-solid fa-key mr-1" />{(u as any).clave_cambiada_por === 'usuario' ? 'La cambió la persona' : 'La puso el maestro'} · {new Date((u as any).clave_cambiada_en).toLocaleDateString('es-EC')}</span>}</td>
                   <td className="py-3 px-4">
                     <select aria-label={`Rol de ${u.nombre_completo}`} className="bg-white border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-bold" value={u.rol}
                       onChange={e => actualizar(u, { rol: e.target.value as Usuario['rol'], ...(e.target.value === 'lider_taller' ? { taller: u.taller || 'soldadura' } : {}) }, `${u.nombre_completo} ahora es ${ROLES.find(r => r.k === e.target.value)?.n}.`)}>
@@ -154,7 +151,7 @@ export default function Usuarios() {
       {clave && (
         <Modal titulo={`Cambiar contraseña · ${clave.u.nombre_completo}`} icono="fa-key" onCerrar={() => setClave(null)}
           pie={<><button className="btn-gris" onClick={() => setClave(null)}>Cancelar</button>
-            <button className="btn-azul" disabled={clave.clave.length < 8} onClick={async () => { setError(''); try { toast('Contraseña cambiada', await llamarApi({ accion: 'clave', id: clave.u.id, clave: clave.clave })); setClave(null) } catch (err) { setError((err as Error).message) } }}>Guardar</button></>}>
+            <button className="btn-azul" disabled={clave.clave.length < 8} onClick={async () => { setError(''); try { toast('Contraseña cambiada', await llamarApi({ accion: 'clave', id: clave.u.id, clave: clave.clave })); setClave(null); void cargar() } catch (err) { setError((err as Error).message) } }}>Guardar</button></>}>
           <Campo etiqueta="Nueva contraseña (mínimo 8)"><input className="campo-texto" minLength={8} value={clave.clave} onChange={e => setClave({ ...clave, clave: e.target.value })} /></Campo>
           {error && <Aviso tipo="mal">{error}</Aviso>}
         </Modal>

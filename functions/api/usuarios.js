@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: crea usuarios y cambia contraseñas.
+// Cloudflare Pages Function: crea usuarios y cambia contraseñas (el maestro a cualquiera; cada usuario la suya).
 // Usa la clave "service_role" de Supabase, que vive SOLO aquí (variable
 // secreta de Cloudflare) y nunca llega al navegador.
 // Variables necesarias en Cloudflare Pages > Settings > Variables:
@@ -27,11 +27,31 @@ async function verificarMaestro(env, token) {
 export async function onRequestPost({ request, env }) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ mensaje: 'Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Cloudflare.' }, 500)
   const token = (request.headers.get('Authorization') || '').replace('Bearer ', '')
-  const error = await verificarMaestro(env, token)
-  if (error) return json({ mensaje: error }, 403)
-
   const d = await request.json().catch(() => ({}))
   const cab = admin(env)
+
+  // Cada usuario cambia SU contraseña: comprueba la actual y que el maestro lo permita.
+  if (d.accion === 'mi_clave') {
+    if (!token) return json({ mensaje: 'Sesión no válida. Salga y vuelva a ingresar.' }, 401)
+    const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: clavePublica(env), Authorization: `Bearer ${token}` } })
+    if (!u.ok) return json({ mensaje: 'Sesión no válida. Salga y vuelva a ingresar.' }, 401)
+    const yo = await u.json()
+    const p = await comoUsuario(env, token, '/rest/v1/rpc/puede_cambiar_mi_clave', { method: 'POST', body: '{}' })
+    if (!p.ok || (await p.json()) !== true) return json({ mensaje: 'El maestro no permite cambiar la contraseña por su cuenta. Pídale a él que se la cambie.' }, 403)
+    if (String(d.nueva || '').length < 8) return json({ mensaje: 'La contraseña nueva debe tener al menos 8 caracteres.' }, 400)
+    if (d.nueva === d.actual) return json({ mensaje: 'La contraseña nueva debe ser distinta de la actual.' }, 400)
+    const v = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST', headers: { apikey: clavePublica(env), 'Content-Type': 'application/json' }, body: JSON.stringify({ email: yo.email, password: String(d.actual || '') })
+    })
+    if (!v.ok) return json({ mensaje: 'La contraseña actual no es correcta.' }, 400)
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${yo.id}`, { method: 'PUT', headers: cab, body: JSON.stringify({ password: d.nueva }) })
+    if (!r.ok) return json({ mensaje: `No se pudo cambiar la contraseña (código ${r.status}).` }, 400)
+    await comoUsuario(env, token, '/rest/v1/rpc/registrar_cambio_clave', { method: 'POST', body: '{}' })
+    return json({ mensaje: 'Contraseña cambiada. Úsela la próxima vez que ingrese.' })
+  }
+
+  const error = await verificarMaestro(env, token)
+  if (error) return json({ mensaje: error }, 403)
 
   if (d.accion === 'crear') {
     const usuario = String(d.usuario || '').trim().toLowerCase()
@@ -58,6 +78,7 @@ export async function onRequestPost({ request, env }) {
     if (String(d.clave || '').length < 8) return json({ mensaje: 'La contraseña debe tener al menos 8 caracteres.' }, 400)
     const r = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${d.id}`, { method: 'PUT', headers: cab, body: JSON.stringify({ password: d.clave }) })
     if (!r.ok) return json({ mensaje: `No se pudo cambiar la contraseña (código ${r.status}).` }, 400)
+    await comoUsuario(env, token, '/rest/v1/rpc/registrar_cambio_clave', { method: 'POST', body: JSON.stringify({ p_id: d.id }) })
     return json({ mensaje: 'Contraseña cambiada.' })
   }
   return json({ mensaje: 'Acción no válida.' }, 400)

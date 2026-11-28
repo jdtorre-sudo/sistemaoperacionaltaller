@@ -5,6 +5,7 @@ import { useCola } from './lib/cola'
 import { configurado } from './lib/supabase'
 import { nombreRol } from './lib/formato'
 import { menuDe } from './lib/menu'
+import MiCuenta from './components/MiCuenta'
 import { Aviso, Cargando } from './components/ui'
 import Ingreso from './paginas/Ingreso'
 import Inicio from './paginas/Inicio'
@@ -44,6 +45,7 @@ export default function App() {
   const { cargando, sesion, perfil, salir, tiene } = useSesion()
   const { pendientes, enLinea } = useCola()
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [cuenta, setCuenta] = useState(false)
   // En computadora el menú lateral se puede ocultar para tener más espacio (se recuerda en este equipo)
   const [lateralOculto, setLateralOculto] = useState(() => { try { return localStorage.getItem('menu_oculto') === 'si' } catch { return false } })
   const cambiarLateral = (v: boolean) => { setLateralOculto(v); try { localStorage.setItem('menu_oculto', v ? 'si' : 'no') } catch { /* sin almacenamiento */ } }
@@ -101,7 +103,7 @@ export default function App() {
               <p className="text-xs font-extrabold text-white">{perfil.nombre_completo}</p>
               <p className="text-[10px] text-slate-400">{nombreRol(perfil.rol)}{perfil.permisos_extra?.length ? ' + permisos extra' : ''}</p>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-industrial-blue border-2 border-industrial-red flex items-center justify-center text-white font-black text-sm shadow">{iniciales(perfil.nombre_completo)}</div>
+            <button type="button" onClick={() => setCuenta(true)} title="Mi cuenta: cambiar mi contraseña o salir" aria-label="Mi cuenta" className="w-10 h-10 rounded-2xl bg-industrial-blue border-2 border-industrial-red flex items-center justify-center text-white font-black text-sm shadow hover:scale-105 transition">{iniciales(perfil.nombre_completo)}</button>
           </div>
         </div>
       </header>
@@ -178,6 +180,7 @@ export default function App() {
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>
         </main>
+        {cuenta && <MiCuenta onCerrar={() => setCuenta(false)} />}
       </div>
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
