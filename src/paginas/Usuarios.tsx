@@ -21,13 +21,13 @@ export default function Usuarios() {
   const toast = useToast()
   const [lista, setLista] = useState<Usuario[] | null>(null)
   const [nuevo, setNuevo] = useState<{ usuario: string; nombre_completo: string; rol: string; clave: string; telefono: string; proveedor_id?: string; taller?: string } | null>(null)
-  const [provs, setProvs] = useState<{ id: string; nombre: string }[]>([])
+  const [provs, setProvs] = useState<{ id: string; nombre: string; ruc: string | null }[]>([])
   const [clave, setClave] = useState<{ u: Usuario; clave: string } | null>(null)
   const [error, setError] = useState('')
   const [carga, setCarga] = useState<FilaUsuario[] | null>(null)
 
   const cargar = async () => setLista(ok(await supabase.from('usuarios').select('*').order('nombre_completo')) as Usuario[])
-  useEffect(() => { cargar(); supabase.from('proveedores').select('id, nombre').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as any)) }, [])
+  useEffect(() => { cargar(); supabase.from('proveedores').select('id, nombre, ruc').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as any)) }, [])
   if (!lista) return <Cargando />
 
   async function actualizar(u: Usuario, c: Partial<Usuario>, texto: string) {
@@ -142,7 +142,7 @@ export default function Usuarios() {
 }
 
 // ======================================================================= Usuarios con plantilla de Excel
-interface FilaUsuario { n: number; datos: Record<string, string>; tecnico?: string; error?: string }
+interface FilaUsuario { n: number; datos: Record<string, string>; tecnico?: string; proveedor?: string; error?: string }
 const COLS = ['Usuario *', 'Nombre completo *', 'Rol *', 'Contraseña inicial *', 'Celular', 'Taller (líder de taller)', 'Proveedor (rol proveedor)', 'Código de técnico (para vincular)']
 const sinTilde = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
 
@@ -154,14 +154,23 @@ function descargarPlantillaUsuarios() {
     ['Entregue la contraseña inicial en persona. Los permisos extra se suman después en la tabla de usuarios.'], [],
     ['COLUMNA', 'CÓMO LLENARLA'], ['Usuario', 'Sin espacios, ej. cmora (o un correo)'], ['Nombre completo', 'Como debe aparecer en el sistema'],
     ['Rol', 'Uno de: ' + ROLES.map(r => r.n).join(' | ')], ['Contraseña inicial', 'Mínimo 8 caracteres'], ['Celular', 'Opcional'],
-    ['Taller (líder de taller)', 'Solo para el rol Líder de taller: Mecánica o Soldadura'], ['Proveedor (rol proveedor)', 'Solo para el rol Proveedor: el nombre del proveedor tal como está en Maestros → Proveedores'],
+    ['Taller (líder de taller)', 'Solo para el rol Líder de taller: Mecánica o Soldadura'], ['Proveedor (rol proveedor)', 'Solo para el rol Proveedor: el nombre o el RUC del proveedor (debe existir en Maestros → Proveedores). Si lo deja vacío, se busca por el usuario (si es el RUC) o por el nombre completo.'],
     ['Código de técnico (para vincular)', 'Opcional, para el rol Técnico: el código de su ficha (ej. M01). Queda vinculado y puede escribir observaciones.']])
   ins['!cols'] = [{ wch: 34 }, { wch: 110 }]
   XLSX.utils.book_append_sheet(libro, ins, 'Instrucciones')
   XLSX.writeFile(libro, 'plantilla_usuarios.xlsx')
 }
 
-async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: string; nombre: string }[]): Promise<FilaUsuario[]> {
+// Busca el proveedor por RUC o por nombre (sin tildes, mayúsculas ni puntos: “CIA. LTDA.” = “CIA LTDA”).
+const soloLetras = (v: unknown) => sinTilde(v).replace(/[^a-z0-9]/g, '')
+function buscarProveedor(provs: { id: string; nombre: string; ruc: string | null }[], texto: string) {
+  const t = String(texto || '').trim(); if (!t) return undefined
+  const dig = t.replace(/\D/g, ''), ruc = dig.length === 12 ? '0' + dig : dig
+  if (ruc.length >= 10 && ruc.length === t.replace(/[\s.-]/g, '').length) { const p = provs.find(x => (x.ruc || '').replace(/\D/g, '') === ruc); if (p) return p }
+  return provs.find(x => soloLetras(x.nombre) === soloLetras(t))
+}
+
+async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: string; nombre: string; ruc: string | null }[]): Promise<FilaUsuario[]> {
   const libro = XLSX.read(await f.arrayBuffer())
   const ws = libro.Sheets['Plantilla'] || libro.Sheets[libro.SheetNames[0]]
   const filas = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '', raw: false })
@@ -184,10 +193,16 @@ async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: str
     if (vistos.has(correo)) e.push('Usuario repetido en el archivo'); vistos.add(correo)
     const datos: Record<string, string> = { usuario, nombre_completo: nombre, rol: rol?.k || '', clave, telefono: col(r, 4) }
     if (rol?.k === 'lider_taller') { const t = sinTilde(col(r, 5)); if (t.startsWith('mec')) datos.taller = 'mecanica'; else if (!t || t.startsWith('sol')) datos.taller = 'soldadura'; else e.push('Taller: Mecánica o Soldadura') }
-    if (rol?.k === 'proveedor') { const p = provs.find(x => sinTilde(x.nombre) === sinTilde(col(r, 6))); if (p) datos.proveedor_id = p.id; else e.push(`Proveedor “${col(r, 6)}” no está en Maestros`) }
+    let prov: string | undefined
+    if (rol?.k === 'proveedor') {
+      // Columna Proveedor (nombre o RUC); si está vacía, el RUC del usuario o el nombre completo
+      const p = buscarProveedor(provs, col(r, 6)) || (!col(r, 6) ? buscarProveedor(provs, usuario) || buscarProveedor(provs, nombre) : undefined)
+      if (p) { datos.proveedor_id = p.id; prov = p.nombre }
+      else e.push(col(r, 6) ? `Proveedor “${col(r, 6)}” no está en Maestros → Proveedores` : 'No se encontró el proveedor: créelo primero en Maestros → Proveedores (con su RUC) o escriba su nombre o RUC en la columna Proveedor')
+    }
     let tecnico: string | undefined
     if (col(r, 7)) { const t = tecs.find(x => sinTilde(x.codigo) === sinTilde(col(r, 7))); if (!t) e.push(`Técnico ${col(r, 7)} no existe`); else if (t.usuario_id) e.push(`El técnico ${t.codigo} ya tiene usuario`); else tecnico = t.id }
-    salida.push({ n: i + 2, datos, tecnico, error: e.length ? e.join(' · ') : undefined })
+    salida.push({ n: i + 2, datos, tecnico, proveedor: prov, error: e.length ? e.join(' · ') : undefined })
   })
   if (!salida.length) throw new Error('La hoja “Plantilla” no tiene filas con datos.')
   return salida
@@ -224,7 +239,7 @@ function ModalCargaUsuarios({ filas, onCerrar }: { filas: FilaUsuario[]; onCerra
       <div className="max-h-[50vh] overflow-auto border border-slate-200 rounded-xl"><table className="w-full text-xs">
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 sticky top-0"><tr><th className="p-2 text-left">Fila</th><th className="p-2 text-left">Usuario</th><th className="p-2 text-left">Nombre</th><th className="p-2 text-left">Rol</th><th className="p-2 text-left">Qué pasa</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{filas.map(f => <tr key={f.n} data-fila={f.n}>
-          <td className="p-2">{f.n}</td><td className="p-2 font-mono">{f.datos.usuario}</td><td className="p-2">{f.datos.nombre_completo}</td><td className="p-2">{ROLES.find(r => r.k === f.datos.rol)?.n || ''}{f.tecnico ? ' · se vincula' : ''}</td>
+          <td className="p-2">{f.n}</td><td className="p-2 font-mono">{f.datos.usuario}</td><td className="p-2">{f.datos.nombre_completo}</td><td className="p-2">{ROLES.find(r => r.k === f.datos.rol)?.n || ''}{f.tecnico ? ' · se vincula' : ''}{f.proveedor ? <span className="block text-[10px] text-emerald-700">→ {f.proveedor}</span> : null}</td>
           <td className="p-2">{f.error ? <span className="text-industrial-red">{f.error}</span> : estado[f.n] ? (estado[f.n] === 'ok' ? <Pildora tipo="ok">Creado</Pildora> : <span className="text-industrial-red">{estado[f.n]}</span>) : <Pildora tipo="info">Se crea</Pildora>}</td></tr>)}</tbody></table></div>
     </Modal>
   )
