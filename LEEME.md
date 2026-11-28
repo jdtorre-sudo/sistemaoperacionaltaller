@@ -276,6 +276,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/027_friccion.sql` → **Run** (taller de fricción).
    Y otra con `base_de_datos/028_claves.sql` → **Run** (cada usuario puede cambiar su contraseña; registro de quién la cambió).
    Y otra con `base_de_datos/029_clave_proveedor.sql` → **Run** (el proveedor también cambia su contraseña desde su portal).
+   Y otra con `base_de_datos/030_ventas_editar.sql` → **Run** (corrige el error al editar una cotización de venta).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

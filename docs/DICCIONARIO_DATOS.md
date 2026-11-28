@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 028. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 030. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -2842,6 +2842,10 @@ Líneas: repuesto del kardex, trabajo del catálogo (horas × costo hora) o lín
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
 
 ## ventas_cotizaciones
 

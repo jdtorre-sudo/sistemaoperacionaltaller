@@ -147,6 +147,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 027 | Taller de fricción: `friccion_trabajos`, `friccion_ordenes` (FR), `friccion_insumos`; especialidad `friccion` (trigger deja la nómina sin bono); kardex `origen = 'friccion'`; `v_ot_costos` suma la columna `friccion`; `tablero_friccion`. |
 | 028 | Contraseñas: `usuarios.clave_cambiada_en/por`, parámetro `permitir_cambio_clave`, `puede_cambiar_mi_clave()`, `registrar_cambio_clave()`. La función `/api/usuarios` tiene la acción `mi_clave` (verifica la actual con el login de Supabase y cambia con la clave secreta). |
 | 029 | `antes_de_cada_consulta()` deja al proveedor usar `puede_cambiar_mi_clave` y `registrar_cambio_clave`. |
+| 030 | `ventas_cotizacion_lineas` con anulación: al editar una cotización las líneas anteriores se anulan (antes se intentaba borrar y la regla de no borrar lo impedía); `v_ventas_lineas`, totales y `tablero_ventas` usan solo las vigentes. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -248,6 +249,7 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_fase11.sql` | — | Fase 11 (líder, bodega de soldadura, horas extras, nómina) |
 | `prueba_fase12.sql` | — | Fase 12 (gerente, ventas, parados, cuadrilla, tablero del día, cartera) |
 | `prueba_friccion.sql` | — | Taller de fricción (permisos, insumos, entregas, costo a la OT, ahorro) |
+| `prueba_ventas_editar.sql` | — | Editar una cotización de venta (agregar y quitar líneas) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
 | `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
