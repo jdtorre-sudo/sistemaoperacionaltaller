@@ -238,7 +238,7 @@ export const MANUAL: Grupo[] = [
       para: 'Cotizar lo que le pedimos, enviar proformas, informar avances, subir su factura y ver sus pagos.',
       flujo: ['Le invitamos a cotizar', 'Usted cotiza', 'Le adjudicamos', 'Informa avance', 'Sube la factura XML', 'Ve su pago'],
       pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'Si se le adjudica: Informar avance y luego Subir factura (XML).', 'Abajo: Mis facturas y pagos.'],
-      ojo: ['Usted solo ve lo suyo.'] }
+      ojo: ['Cambiar su contraseña: toque su círculo con iniciales (arriba a la derecha) → Mi cuenta.', 'Usted solo ve lo suyo.'] }
   ] },
 
   { titulo: 'Administración', icono: 'fa-database', fichas: [
