@@ -406,7 +406,63 @@ export const Tecnicos = () => <PantallaCatalogo tabla="tecnicos" titulo="Técnic
   ]}
   ayuda="La tarifa interna por hora está en la pestaña Tarifas: solo la ve quien tiene el permiso de ver costos." />
 
-export const Tarifas = () => <PantallaCatalogo tabla="tarifas_tecnico" titulo="Tarifas internas por hora" orden="vigente_desde" permiso="maestro" campoActivo="__"
+export function Tarifas() {
+  const [ver, setVer] = useState(0)
+  const [abrir, setAbrir] = useState(false)
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end"><button type="button" className="btn-gris" onClick={() => setAbrir(true)}><i className="fa-solid fa-users" />Misma tarifa para todos</button></div>
+      <TablaTarifas key={ver} />
+      {abrir && <ModalTarifaGeneral onCerrar={() => setAbrir(false)} onListo={() => { setAbrir(false); setVer(v => v + 1) }} />}
+    </div>
+  )
+}
+
+/** Pone la misma tarifa a todos los técnicos activos (o a los de una especialidad) desde una fecha. */
+function ModalTarifaGeneral({ onCerrar, onListo }: { onCerrar: () => void; onListo: () => void }) {
+  const toast = useToast()
+  const [v, setV] = useState({ tarifa: '', desde: hoyISO(), esp: '', obs: '' })
+  const [tecs, setTecs] = useState<{ id: string; codigo: string; nombres: string; especialidad: string }[] | null>(null)
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { supabase.from('tecnicos').select('id, codigo, nombres, especialidad').eq('activo', true).order('codigo').then(r => setTecs((r.data || []) as { id: string; codigo: string; nombres: string; especialidad: string }[])) }, [])
+  const elegidos = (tecs || []).filter(t => !v.esp || t.especialidad === v.esp || (v.esp !== 'friccion' && t.especialidad === 'ambas'))
+  async function guardar() {
+    setError('')
+    const tarifa = Number(v.tarifa.replace(',', '.'))
+    if (v.tarifa.trim() === '' || !(tarifa >= 0)) { setError('Escriba la tarifa por hora.'); return }
+    if (!v.desde) { setError('Elija desde qué fecha rige.'); return }
+    if (!elegidos.length) { setError('No hay técnicos activos con esa especialidad.'); return }
+    setOcupado(true)
+    try {
+      // Si un técnico ya tiene tarifa con esa misma fecha, se corrige; si no, se agrega (el historial anterior no cambia)
+      const ya = ok(await supabase.from('tarifas_tecnico').select('id, tecnico_id').eq('vigente_desde', v.desde).eq('anulado', false).in('tecnico_id', elegidos.map(t => t.id))) as { id: string; tecnico_id: string }[]
+      const obs = v.obs.trim() || 'Tarifa general'
+      for (const x of ya) ok(await supabase.from('tarifas_tecnico').update({ tarifa_hora: tarifa, observacion: obs }).eq('id', x.id))
+      const nuevos = elegidos.filter(t => !ya.some(x => x.tecnico_id === t.id)).map(t => ({ tecnico_id: t.id, tarifa_hora: tarifa, vigente_desde: v.desde, observacion: obs }))
+      if (nuevos.length) ok(await supabase.from('tarifas_tecnico').insert(nuevos))
+      toast('Tarifa puesta', `$${tarifa.toFixed(2)} por hora a ${elegidos.length} técnico(s) desde ${v.desde.split('-').reverse().join('/')}`)
+      onListo()
+    } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo="Misma tarifa para todos" icono="fa-users" ancho="max-w-lg" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado || !tecs} onClick={() => void guardar()}>Poner a {elegidos.length} técnico(s)</button></>}>
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="Tarifa por hora (USD)"><input className="campo-texto" aria-label="Tarifa general" inputMode="decimal" value={v.tarifa} onChange={e => setV({ ...v, tarifa: e.target.value })} /></Campo>
+        <Campo etiqueta="Vigente desde"><input type="date" className="campo-texto" aria-label="Vigente desde" value={v.desde} onChange={e => setV({ ...v, desde: e.target.value })} /></Campo>
+      </div>
+      <Campo etiqueta="¿A quiénes?"><select className="campo-texto" aria-label="A quiénes" value={v.esp} onChange={e => setV({ ...v, esp: e.target.value })}>
+        <option value="">Todos los técnicos activos</option>{ESPECIALIDADES.filter(x => x.k !== 'ambas').map(x => <option key={x.k} value={x.k}>Solo {x.n.replace(' (sueldo fijo)', '').toLowerCase()}</option>)}</select></Campo>
+      <Campo etiqueta="Observación"><input className="campo-texto" value={v.obs} onChange={e => setV({ ...v, obs: e.target.value })} placeholder="Ej. Tarifa 2027" /></Campo>
+      <p className="text-xs text-slate-500">{tecs ? `${elegidos.length} técnico(s): ${elegidos.map(t => t.codigo).join(', ')}` : 'Cargando técnicos…'}</p>
+      <p className="text-[11px] text-slate-500">Se agrega como tarifa nueva desde esa fecha: las OT anteriores conservan su tarifa. Después puede cambiar la de un técnico en particular con Nuevo.</p>
+      {error && <Aviso tipo="mal">{error}</Aviso>}
+    </Modal>
+  )
+}
+
+const TablaTarifas = () => <PantallaCatalogo tabla="tarifas_tecnico" titulo="Tarifas internas por hora" orden="vigente_desde" permiso="maestro" campoActivo="__"
   nuevo={{ vigente_desde: hoyISO() }}
   campos={[
     { k: 'tecnico_id', n: 'Técnico', tipo: 'seleccion', requerido: true, opciones: opcionesTecnicos },
