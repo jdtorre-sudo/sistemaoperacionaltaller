@@ -25,10 +25,16 @@ export default function Usuarios() {
   const [clave, setClave] = useState<{ u: Usuario; clave: string } | null>(null)
   const [error, setError] = useState('')
   const [carga, setCarga] = useState<FilaUsuario[] | null>(null)
+  const [q, setQ] = useState('')
+  const [rolF, setRolF] = useState('')
+  const [estF, setEstF] = useState<'todos' | 'activos' | 'inactivos'>('todos')
 
   const cargar = async () => setLista(ok(await supabase.from('usuarios').select('*').order('nombre_completo')) as Usuario[])
   useEffect(() => { cargar(); supabase.from('proveedores').select('id, nombre, ruc').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as any)) }, [])
   if (!lista) return <Cargando />
+  const t = sinTilde(q)
+  const vis = lista.filter(u => (!rolF || u.rol === rolF) && (estF === 'todos' || (estF === 'activos') === u.activo)
+    && (!t || sinTilde(`${u.nombre_completo} ${u.correo.replace('@' + DOMINIO_INTERNO, '')} ${u.telefono || ''} ${provs.find(p => p.id === u.proveedor_id)?.nombre || ''} ${ROLES.find(r => r.k === u.rol)?.n || ''}`).includes(t)))
 
   async function actualizar(u: Usuario, c: Partial<Usuario>, texto: string) {
     setError('')
@@ -56,10 +62,26 @@ export default function Usuarios() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {ROLES.map(r => <div key={r.k} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs"><p className="font-extrabold text-industrial-navy">{r.n}</p><p className="text-slate-500 text-[11px]">{r.d}</p></div>)}
-      </div>
+      <details className="bg-slate-50 rounded-2xl border border-slate-200 text-xs">
+        <summary className="px-3 py-2 font-bold text-industrial-navy cursor-pointer">¿Qué hace cada rol?</summary>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-3 pt-0">
+          {ROLES.map(r => <div key={r.k} className="bg-white p-3 rounded-2xl border border-slate-200"><p className="font-extrabold text-industrial-navy">{r.n}</p><p className="text-slate-500 text-[11px]">{r.d}</p></div>)}
+        </div>
+      </details>
       {error && <Aviso tipo="mal">{error}</Aviso>}
+
+      <div className="flex flex-wrap items-center gap-2" data-filtros-usuarios>
+        <input className="campo-texto w-full sm:w-80" aria-label="Buscar usuario" placeholder="Buscar por nombre, usuario, RUC o proveedor…" value={q} onChange={e => setQ(e.target.value)} />
+        <select className="campo-texto w-auto" aria-label="Filtrar por rol" value={rolF} onChange={e => setRolF(e.target.value)}>
+          <option value="">Todos los roles ({lista.length})</option>
+          {ROLES.map(r => { const n = lista.filter(u => u.rol === r.k).length; return n ? <option key={r.k} value={r.k}>{r.n} ({n})</option> : null })}
+        </select>
+        <select className="campo-texto w-auto" aria-label="Filtrar por estado" value={estF} onChange={e => setEstF(e.target.value as typeof estF)}>
+          <option value="todos">Activos e inactivos</option><option value="activos">Solo activos</option><option value="inactivos">Solo inactivos</option>
+        </select>
+        <span className="text-xs text-slate-500">{vis.length} de {lista.length}</span>
+        {(q || rolF || estF !== 'todos') && <button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => { setQ(''); setRolF(''); setEstF('todos') }}>Quitar filtros</button>}
+      </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
@@ -68,7 +90,7 @@ export default function Usuarios() {
               <th className="py-3 px-4">Nombre</th><th className="py-3 px-4">Usuario</th><th className="py-3 px-4">Rol</th><th className="py-3 px-4">Permisos extra</th><th className="py-3 px-4">Estado</th><th className="py-3 px-4 text-center">Acciones</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {lista.map(u => (
+              {vis.map(u => (
                 <tr key={u.id} className={'hover:bg-slate-50 ' + (u.activo ? '' : 'text-slate-400')}>
                   <td className="py-3 px-4 font-bold">{u.nombre_completo}</td>
                   <td className="py-3 px-4 font-mono text-[11px]">{u.correo.replace('@' + DOMINIO_INTERNO, '')}</td>
