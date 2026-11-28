@@ -186,7 +186,7 @@ export default function App() {
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres (Mecánica y Soldadura)</p>
-          <p className="text-slate-500">OT, actas, ambientes, bodega, inventarios, compras, cierre, personal y tableros</p>
+          <p className="text-slate-500" data-credito>Elaborado por <b className="text-slate-300">Tower Studio</b> · creación de webs y sistemas</p>
         </div>
       </footer>
     </div>

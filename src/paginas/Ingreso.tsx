@@ -32,7 +32,7 @@ export default function Ingreso() {
           </div>
         </form>
       </div>
-      <footer className="bg-slate-900 text-slate-400 text-xs py-4 text-center">DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres</footer>
+      <footer className="bg-slate-900 text-slate-400 text-xs py-4 text-center space-y-1"><p>DISTRILÓGICO S.A. © 2026 - Sistema Unificado de Talleres</p><p className="text-slate-500" data-credito>Elaborado por <b className="text-slate-300">Tower Studio</b> · creación de webs y sistemas</p></footer>
     </div>
   )
 }
