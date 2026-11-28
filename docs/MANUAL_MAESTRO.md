@@ -388,8 +388,11 @@ Descuento máximo = 1 − precio mínimo ÷ precio de lista
 
 ```
 Borrador → Enviar → (con descuento) Por aprobar → maestro/gerente aprueba → Enviada → Aceptada / Rechazada (motivo)
-   → Formato para facturación → facturación emite en Alpwin → se registra el número → Facturada
+   → Formato para facturación → (si aplica) factura de Alpwin → Facturada
+   → Finalizar con el número de GUÍA DEL SYSCOMPSA (+ correo al que se reporta para descuento) → FINALIZADA
 ```
+- **Finalizar** (desde Aceptada o Facturada) exige la **guía del Syscompsa**; una guía no puede repetirse en otra venta. La venta queda cerrada: ya no se edita ni se anula.
+- **Correo de descuento:** se anota a qué correo se reportó la venta (el parámetro `venta_correo_descuento` lo propone) y, si se marca, se abre el correo de la persona con el asunto y el detalle de la venta ya escritos (cotización, cliente, unidad, guía, factura y totales). En la ficha queda el botón *Reenviar correo de descuento*.
 Ventas **no ve costos ni márgenes**; ve precio de lista, precio final y descuento máximo. Validez: 15 días.
 
 ---
@@ -455,6 +458,7 @@ Todo exporta a **Excel y PDF**.
 | `venta_costo_hora_mecanica` / `soldadura` | 0 | Costo hora para ventas (0 = promedio de tarifas) |
 | `venta_validez_dias` / `venta_redondeo` | 15 / 0,05 | Ventas |
 | `agente_retencion_iva` | si | Si la empresa retiene IVA |
+| `venta_correo_descuento` | (vacío) | Correo que se propone al finalizar una venta para reportarla para descuento |
 | `centro_costo_clientes` | MNTOPL3RAS | Centro de las unidades rentadas |
 | `permitir_cambio_clave` | si | Cada usuario puede cambiar su propia contraseña (no = solo el maestro) |
 | `compras_meses_analisis` | 6 | Meses de consumo que promedia el análisis de compras (3, 6 o 12) |

@@ -20,7 +20,7 @@ import BuscadorVehiculo from '../components/BuscadorVehiculo'
 type R = any
 const EST: Record<string, [string, 'neutro' | 'alerta' | 'info' | 'ok' | 'mal' | 'marino']> = {
   borrador: ['Borrador', 'neutro'], por_aprobar: ['Descuento por aprobar', 'alerta'], enviada: ['Enviada al cliente', 'info'], vencida: ['Vencida', 'mal'],
-  aceptada: ['Aceptada: por facturar', 'marino'], rechazada: ['Rechazada', 'mal'], facturada: ['Facturada', 'ok']
+  aceptada: ['Aceptada: por finalizar', 'marino'], rechazada: ['Rechazada', 'mal'], facturada: ['Facturada: por finalizar', 'marino'], finalizada: ['Finalizada', 'ok']
 }
 const PEST = [{ k: 'cotizaciones', n: 'Cotizaciones', i: 'fa-file-invoice-dollar' }, { k: 'tablero', n: 'Tablero', i: 'fa-chart-pie' }, { k: 'precios', n: 'Líneas y márgenes', i: 'fa-percent' }]
 
@@ -56,13 +56,14 @@ function Cotizaciones() {
   useEffect(() => { void cargar() }, [])
   if (!lista) return <Cargando />
   const q = norm(buscar)
-  const vis = lista.filter(c => (ver === 'todas' || (ver === 'abiertas' ? !['facturada', 'rechazada'].includes(c.estado) : c.estado_vista === ver)) && (!q || norm(`${c.numero} ${c.cliente} ${c.vehiculo}`).includes(q)))
+  const porFinalizar = (c: R) => ['aceptada', 'facturada'].includes(c.estado)
+  const vis = lista.filter(c => (ver === 'todas' || (ver === 'abiertas' ? !['finalizada', 'rechazada'].includes(c.estado) : ver === 'por_finalizar' ? porFinalizar(c) : c.estado_vista === ver)) && (!q || norm(`${c.numero} ${c.cliente} ${c.vehiculo}`).includes(q)))
   const cont = (e: string) => lista.filter(c => c.estado_vista === e).length
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {tiene('ventas') && <button type="button" className="btn-rojo" onClick={() => setEditar({})}><i className="fa-solid fa-plus" />Nueva cotización</button>}
-        <ChipsFiltro opciones={[['abiertas', 'Abiertas'], ['por_aprobar', `Por aprobar (${cont('por_aprobar')})`], ['enviada', 'Enviadas'], ['aceptada', `Por facturar (${cont('aceptada')})`], ['facturada', 'Facturadas'], ['rechazada', 'Rechazadas'], ['todas', 'Todas']]} valor={ver} onChange={setVer} />
+        <ChipsFiltro opciones={[['abiertas', 'Abiertas'], ['por_aprobar', `Por aprobar (${cont('por_aprobar')})`], ['enviada', 'Enviadas'], ['por_finalizar', `Por finalizar (${lista.filter(porFinalizar).length})`], ['finalizada', 'Finalizadas'], ['rechazada', 'Rechazadas'], ['todas', 'Todas']]} valor={ver} onChange={setVer} />
         <input className="campo-texto max-w-xs" placeholder="Buscar número, cliente o unidad…" value={buscar} onChange={e => setBuscar(e.target.value)} />
       </div>
       {gerencia && cont('por_aprobar') > 0 && <Aviso tipo="alerta">Hay {cont('por_aprobar')} cotización(es) con descuento esperando su aprobación.</Aviso>}
@@ -216,6 +217,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const { tiene, perfil } = useSesion()
   const gerencia = !!perfil && ['maestro', 'gerente'].includes(perfil.rol)
   const [lineas, setLineas] = useState<R[]>([])
+  const [fin, setFin] = useState(false)
   useEffect(() => { supabase.from('v_ventas_lineas').select('*').eq('cotizacion_id', c.id).order('orden').then(r => setLineas((r.data || []) as R[])) }, [c.id, c.estado])
   const hacer = async (fn: string, args: Record<string, unknown>, okm: string) => { try { const r = await rpc(fn, args); toast(okm, typeof r === 'string' && r === 'por_aprobar' ? 'Tiene descuento: queda por aprobar del maestro o el gerente.' : undefined); await onCambio() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
   const filas = lineas.map((l, i) => [i + 1, esc(l.descripcion), fN(l.cantidad), fM(l.precio_lista), Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : '', fM(l.precio_unitario), fM(l.subtotal)])
@@ -224,7 +226,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const imprimirCot = () => imprimirDocumento('Cotización de servicios de mantenimiento', c.numero, seccionHtml('Cliente', cliente) + seccionHtml('Detalle', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
     + (c.condiciones ? seccionHtml('Condiciones', `<p>${esc(c.condiciones)}</p><p class="mute">Válida hasta el ${esc(fecha(c.validez_hasta))}.</p>`) : ''), { subtitulo: `Válida hasta el ${fecha(c.validez_hasta)}`, pie: '<div class="firmas"><div>Elaborado por · ' + esc(c.vendedor || '') + '</div><div></div><div>Aceptación del cliente</div></div>' })
   const imprimirFact = () => imprimirDocumento('Solicitud de facturación', c.numero, seccionHtml('Datos para la factura', cliente) + seccionHtml('Detalle a facturar', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
-    + seccionHtml('Control', datosHtml([['Cotización', c.numero], ['Aceptada', c.respuesta_en ? fecha(c.respuesta_en) : ''], ['Descuento aprobado por', c.aprobado_por || (Number(c.descuento) > 0 ? '' : 'sin descuento')], ['OT', c.ot_numero], ['Vendedor', c.vendedor], ['Factura Alpwin', c.factura_numero], ['Fecha factura', c.factura_fecha ? fecha(c.factura_fecha) : ''], ['', '']])),
+    + seccionHtml('Control', datosHtml([['Cotización', c.numero], ['Aceptada', c.respuesta_en ? fecha(c.respuesta_en) : ''], ['Descuento aprobado por', c.aprobado_por || (Number(c.descuento) > 0 ? '' : 'sin descuento')], ['OT', c.ot_numero], ['Vendedor', c.vendedor], ['Guía Syscompsa', c.guia_syscompsa], ['Factura Alpwin', c.factura_numero], ['Fecha factura', c.factura_fecha ? fecha(c.factura_fecha) : ''], ['', '']])),
     { subtitulo: 'Para el área de facturación (emitir en Alpwin)', pie: '<div class="firmas"><div>Ventas</div><div>Aprobación</div><div>Facturación</div></div>' })
   return (
     <Modal titulo={`${c.numero} · ${c.cliente}`} icono="fa-file-invoice-dollar" ancho="max-w-4xl" onCerrar={onCerrar}>
@@ -232,6 +234,9 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
         {c.margen_pct != null && <span className="ml-auto font-bold">Costo {fM(c.costo)} · margen {fN(c.margen_pct, 1)} %</span>}</div>
       {c.comentario_aprobacion && <Aviso tipo="info">{c.estado === 'borrador' ? 'No aprobado: ' : 'Aprobación: '}{c.comentario_aprobacion}</Aviso>}
       {c.motivo_rechazo && <Aviso tipo="alerta">El cliente no aceptó: {c.motivo_rechazo}</Aviso>}
+      {c.estado === 'finalizada' && <div className="tarjeta p-3 text-xs flex flex-wrap gap-x-6 gap-y-1 border-l-4 border-l-emerald-500" data-finalizada>
+        <span><b>Guía Syscompsa:</b> <span className="font-mono">{c.guia_syscompsa}</span></span>{c.factura_numero && <span><b>Factura Alpwin:</b> {c.factura_numero}</span>}
+        <span><b>Reportada para descuento a:</b> {c.correo_descuento || '—'}</span><span className="text-slate-500">Finalizada {c.finalizada_en ? fecha(c.finalizada_en) : ''} · {c.finalizada_por || ''}</span></div>}
       <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Descripción</th><th className="p-2 text-right">Cant.</th><th className="p-2 text-right">Precio</th><th className="p-2 text-right">Desc.</th><th className="p-2 text-right">P. final</th><th className="p-2 text-right">Subtotal</th>{c.margen_pct != null && <th className="p-2 text-right">Costo</th>}</tr></thead>
         <tbody className="divide-y divide-slate-100">{lineas.map(l => <tr key={l.id}><td className="p-2"><b>{l.descripcion}</b><div className="text-slate-400">{l.linea}{l.horas ? ` · ${fN(l.horas, 2)} h` : ''}</div></td><td className="p-2 text-right">{fN(l.cantidad)}</td><td className="p-2 text-right">{fM(l.precio_lista)}</td>
           <td className="p-2 text-right">{Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : ''}</td><td className="p-2 text-right">{fM(l.precio_unitario)}</td><td className="p-2 text-right font-bold">{fM(l.subtotal)}</td>{c.margen_pct != null && <td className="p-2 text-right text-slate-500">{fM(Number(l.costo_unitario) * Number(l.cantidad))}</td>}</tr>)}</tbody></table></div>
@@ -244,10 +249,48 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
           <button type="button" className="btn-gris" onClick={() => { const m = prompt('¿Por qué no se aprueba?'); if (m) void hacer('aprobar_descuento_venta', { p_id: c.id, p_aprobar: false, p_comentario: m }, 'Descuento no aprobado') }}>No aprobar</button></>}
         {tiene('ventas') && c.estado === 'enviada' && <><button type="button" className="btn-rojo" onClick={() => void hacer('responder_cotizacion_venta', { p_id: c.id, p_acepta: true }, 'Aceptada por el cliente')}><i className="fa-solid fa-check" />El cliente aceptó</button>
           <button type="button" className="btn-gris" onClick={() => { const m = prompt('¿Por qué no aceptó? (precio, tiempo, otro proveedor…)'); if (m) void hacer('responder_cotizacion_venta', { p_id: c.id, p_acepta: false, p_motivo: m }, 'Rechazada') }}>No aceptó</button></>}
-        {['aceptada', 'facturada'].includes(c.estado) && <button type="button" className="btn-gris" onClick={imprimirFact}><i className="fa-solid fa-file-export" />Formato para facturación</button>}
+        {['aceptada', 'facturada', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris" onClick={imprimirFact}><i className="fa-solid fa-file-export" />Formato para facturación</button>}
         {tiene('ventas') && c.estado === 'aceptada' && <button type="button" className="btn-rojo" onClick={() => { const n = prompt('Número de la factura emitida en Alpwin:'); if (n) void hacer('registrar_factura_venta', { p_id: c.id, p_numero: n, p_fecha: null, p_ot: null }, 'Factura registrada') }}><i className="fa-solid fa-receipt" />Registrar factura</button>}
-        {tiene('ventas') && !['facturada'].includes(c.estado) && <button type="button" className="btn-gris ml-auto" onClick={() => { const m = prompt('Motivo para anular:'); if (m) void hacer('anular_cotizacion_venta', { p_id: c.id, p_motivo: m }, 'Anulada').then(onCerrar) }}>Anular</button>}
+        {tiene('ventas') && ['aceptada', 'facturada'].includes(c.estado) && <button type="button" className="btn-rojo" data-finalizar onClick={() => setFin(true)}><i className="fa-solid fa-flag-checkered" />Finalizar (guía Syscompsa)</button>}
+        {c.estado === 'finalizada' && c.correo_descuento && <a className="btn-gris" href={correoDescuento(c, c.correo_descuento)}><i className="fa-solid fa-envelope" />Reenviar correo de descuento</a>}
+        {tiene('ventas') && !['facturada', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris ml-auto" onClick={() => { const m = prompt('Motivo para anular:'); if (m) void hacer('anular_cotizacion_venta', { p_id: c.id, p_motivo: m }, 'Anulada').then(onCerrar) }}>Anular</button>}
       </div>
+      {fin && <ModalFinalizar c={c} onCerrar={() => setFin(false)} onListo={async () => { setFin(false); toast('Venta finalizada'); await onCambio() }} />}
+    </Modal>
+  )
+}
+
+/** Enlace de correo con el resumen de la venta para que se aplique el descuento. */
+function correoDescuento(c: R, para: string) {
+  const asunto = `Venta ${c.numero} · ${c.cliente} · guía ${c.guia_syscompsa || ''}`
+  const cuerpo = [`Buen día,`, ``, `Se reporta la siguiente venta para su descuento:`, ``, `Cotización: ${c.numero}`, `Cliente: ${c.cliente}${c.cliente_ruc ? ` (${c.cliente_ruc})` : ''}`, `Unidad: ${c.vehiculo || ''}`,
+    `Guía Syscompsa: ${c.guia_syscompsa || ''}`, ...(c.factura_numero ? [`Factura Alpwin: ${c.factura_numero}`] : []), `Subtotal: ${fM(c.subtotal)}`, `IVA: ${fM(c.iva)}`, `Total: ${fM(c.total)}`, ``, `Saludos,`, c.vendedor || ''].join('\n')
+  return `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`
+}
+
+function ModalFinalizar({ c, onCerrar, onListo }: { c: R; onCerrar: () => void; onListo: () => Promise<void> }) {
+  const msg = useMensaje()
+  const [v, setV] = useState({ guia: '', correo: c.correo_descuento || '', abrir: true })
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { if (!c.correo_descuento) rpc('parametro_texto', { p_clave: 'venta_correo_descuento', p_defecto: '' }).then(x => setV(z => ({ ...z, correo: z.correo || String(x || '') }))).catch(() => undefined) }, [])
+  async function finalizar() {
+    msg.limpiar()
+    if (!v.guia.trim()) { msg.mal('Escriba el número de guía del Syscompsa.'); return }
+    setOcupado(true)
+    try {
+      await rpc('finalizar_venta', { p_id: c.id, p_guia: v.guia, p_correo: v.correo || null })
+      if (v.abrir && v.correo.trim()) window.location.href = correoDescuento({ ...c, guia_syscompsa: v.guia.trim() }, v.correo.trim())
+      await onListo()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo={`Finalizar ${c.numero}`} icono="fa-flag-checkered" ancho="max-w-md" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void finalizar()}>Finalizar venta</button></>}>
+      <p className="text-xs text-slate-500">Con la guía del Syscompsa la venta queda <b>finalizada</b> (cerrada: ya no se edita ni se anula).</p>
+      <Campo etiqueta="Número de guía del Syscompsa"><input className="campo-texto" aria-label="Guía Syscompsa" value={v.guia} onChange={e => setV({ ...v, guia: e.target.value })} autoFocus /></Campo>
+      <Campo etiqueta="Correo al que se reporta la venta para el descuento"><input type="email" className="campo-texto" aria-label="Correo de descuento" placeholder="ej. contabilidad@empresa.com" value={v.correo} onChange={e => setV({ ...v, correo: e.target.value })} /></Campo>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.abrir} onChange={e => setV({ ...v, abrir: e.target.checked })} />Abrir mi correo con el reporte ya escrito (asunto y detalle de la venta)</label>
+      {msg.vista}
     </Modal>
   )
 }

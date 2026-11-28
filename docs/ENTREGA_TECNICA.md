@@ -148,6 +148,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 028 | Contraseñas: `usuarios.clave_cambiada_en/por`, parámetro `permitir_cambio_clave`, `puede_cambiar_mi_clave()`, `registrar_cambio_clave()`. La función `/api/usuarios` tiene la acción `mi_clave` (verifica la actual con el login de Supabase y cambia con la clave secreta). |
 | 029 | `antes_de_cada_consulta()` deja al proveedor usar `puede_cambiar_mi_clave` y `registrar_cambio_clave`. |
 | 030 | `ventas_cotizacion_lineas` con anulación: al editar una cotización las líneas anteriores se anulan (antes se intentaba borrar y la regla de no borrar lo impedía); `v_ventas_lineas`, totales y `tablero_ventas` usan solo las vigentes. |
+| 031 | Ventas: estado `finalizada` con `guia_syscompsa` (única), `correo_descuento`, `finalizada_en/por`; `finalizar_venta()`; parámetro `venta_correo_descuento`; tablero cuenta las finalizadas. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:

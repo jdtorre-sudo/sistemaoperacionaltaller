@@ -220,9 +220,9 @@ export const MANUAL: Grupo[] = [
   { titulo: 'Ventas y cartera', icono: 'fa-hand-holding-dollar', fichas: [
     { id: 'ventas', titulo: 'Hacer una cotización', icono: 'fa-file-invoice-dollar', roles: ['ventas', 'maestro', 'gerente'], ruta: '/ventas',
       para: 'Cotizar mantenimiento a clientes externos con repuestos y trabajos del sistema.',
-      flujo: ['Nueva cotización', 'Cliente y unidad', 'Repuestos y trabajos', 'Descuento', 'Enviar', 'Cliente acepta', 'Formato para facturación'],
+      flujo: ['Nueva cotización', 'Cliente y unidad', 'Repuestos y trabajos', 'Descuento', 'Enviar', 'Cliente acepta', 'Guía Syscompsa', 'Finalizada'],
       pasos: ['Ventas → Nueva cotización.', 'Cliente (o + para uno nuevo) y la unidad.', 'Agregue repuestos del kardex, trabajos del catálogo o líneas libres.', 'Si da descuento, no pase del “máx.” que aparece.', 'Guardar → Enviar al cliente → Cotización (PDF).', 'Cuando acepte: Formato para facturación → facturación emite en Alpwin → Registrar factura.'],
-      ojo: ['Con descuento, la aprueba el maestro o el gerente antes de enviarse.', 'El precio ya trae la ganancia de cada línea.'] },
+      ojo: ['Con descuento, la aprueba el maestro o el gerente antes de enviarse.', 'El precio ya trae la ganancia de cada línea.', 'Para cerrar la venta: Finalizar (guía Syscompsa) → número de guía y el correo al que se reporta para el descuento; se abre su correo con el reporte ya escrito.', 'Una venta finalizada ya no se edita ni se anula.'] },
     { id: 'ventas_aprobar', titulo: 'Aprobar descuentos', icono: 'fa-percent', roles: ['maestro', 'gerente'], ruta: '/ventas',
       para: 'Las cotizaciones con descuento esperan su visto bueno.',
       pasos: ['Ventas → filtro Por aprobar.', 'Abra la cotización: ve el costo y el margen.', 'Aprobar descuento o No aprobar (con motivo).'] },
