@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 033. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 034. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -52,6 +52,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`cuadrilla_revisiones`](#cuadrilla_revisiones) — Revisión en sitio (la misma del acta: accesorios, llantas, daños). Lista → la unidad queda Disponible para asignación; No apta → entra a la tabla de parados.
 - [`danos_vehiculo`](#danos_vehiculo) — Marcas del diagrama de daños registradas en un acta de entrega o de recepción.
 - [`elementos`](#elementos) — Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
+- [`facturas_adjuntos`](#facturas_adjuntos) — PDF y XML de la factura que sube el proveedor en su portal. contenido = base64 (PDF) o el texto del XML. Se leen con ver_factura_adjunto().
 - [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
 - [`fichas_mantenimiento`](#fichas_mantenimiento) — Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
 - [`fichas_mantenimiento_items`](#fichas_mantenimiento_items) — Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
@@ -1156,6 +1157,27 @@ Elementos de cada sistema/cápsula (ej. Compuertas → bisagra).
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `costo_pieza_nueva` | numeric(12,2) | no | Costo de fabricar o comprar la pieza nueva. Si reparar la unidad cuesta más que umbral_renovado_pct de esto, conviene pieza nueva. |
+
+## facturas_adjuntos
+
+PDF y XML de la factura que sube el proveedor en su portal. contenido = base64 (PDF) o el texto del XML. Se leen con ver_factura_adjunto().
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `invitacion_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `nombre` | text | sí |  |
+| `bytes` | integer | no |  |
+| `contenido` | text | sí |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## feriados
 

@@ -113,6 +113,26 @@ end $$;
 -- El proveedor sube su factura; compras la acepta con la OC de Alpwin
 set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
 select portal_factura((portal_inicio()->'invitaciones'->0->>'id')::uuid, '{"numero":"001-001-000123","fecha":"2026-11-26","valor":138,"ruc":"0995555666001","clave_acceso":"2611202601099555566600110010010000001231234567811","xml":"<factura/>"}');
+-- 034: adjuntos de la factura (PDF y XML)
+do $$ declare inv uuid := (portal_inicio()->'invitaciones'->0->>'id')::uuid; ok boolean := false; begin
+  assert jsonb_array_length(portal_mis_adjuntos()) = 1 and portal_mis_adjuntos()->0->>'tipo' = 'xml', 'el XML de la factura queda adjunto';
+  assert portal_ver_adjunto((portal_mis_adjuntos()->0->>'id')::uuid)->>'datos' = '<factura/>', 'el proveedor abre su XML';
+  begin perform portal_factura(inv, '{"numero":"001-001-000123","valor":138,"pdf":{"nombre":"f.pdf","datos":"SG9sYQ=="}}'); exception when others then ok := true; end;
+  assert ok, 'un archivo que no es PDF se rechaza';
+  perform portal_factura(inv, '{"numero":"001-001-000123","fecha":"2026-11-26","valor":138,"xml":"<factura/>","pdf":{"nombre":"factura 123.pdf","datos":"JVBERi0xLjQK","bytes":9}}');
+  assert jsonb_array_length(portal_mis_adjuntos()) = 2, 'PDF + XML (el XML anterior queda anulado, no borrado)';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from facturas_adjuntos where anulado) = 1, 'el adjunto reemplazado queda anulado';
+  assert not exists (select 1 from bitacora_auditoria where tabla = 'facturas_adjuntos' and datos_despues ? 'contenido'), 'la bitácora no copia el archivo';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+do $$ declare l jsonb := adjuntos_factura(array(select id from proveedor_invitaciones)); begin
+  assert jsonb_array_length(l) = 2, 'compras ve los dos archivos';
+  assert ver_factura_adjunto((select (x->>'id')::uuid from jsonb_array_elements(l) x where x->>'tipo' = 'pdf'))->>'datos' = 'JVBERi0xLjQK', 'y abre el PDF';
+end $$;
 set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
 select resolver_factura_proveedor((select id from proveedor_invitaciones where factura_estado = 'por_revisar'), true, null, 'OC-ALP-901');
 do $$ declare r jsonb := pendiente_por_facturar(current_date - 30, current_date); begin

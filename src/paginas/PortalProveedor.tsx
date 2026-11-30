@@ -7,6 +7,7 @@ import { rpc } from '../lib/personal'
 import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlFactura'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
+import { BotonesAdjuntos, leerAdjunto, type Adjunto } from '../components/AdjuntosFactura'
 
 type R = any
 const CLASE: Record<string, string> = { tercero: 'Trabajo en su taller', reparacion: 'Reparación de repuesto', servicio: 'Servicio', repuesto: 'Repuestos', insumo: 'Insumos', herramienta: 'Herramientas', epp: 'EPP', otro: 'Otro' }
@@ -17,7 +18,8 @@ export default function PortalProveedor() {
   const [error, setError] = useState('')
   const [ver, setVer] = useState('pendientes')
   const [modal, setModal] = useState<null | { cotizar: R } | { factura: R } | { avance: R } | 'proforma'>(null)
-  const cargar = () => rpc('portal_inicio', {}).then(setD).catch(e => setError((e as Error).message))
+  const [adjuntos, setAdjuntos] = useState<Adjunto[]>([])
+  const cargar = () => { rpc('portal_mis_adjuntos', {}).then(r => setAdjuntos((r || []) as Adjunto[])).catch(() => setAdjuntos([])); return rpc('portal_inicio', {}).then(setD).catch(e => setError((e as Error).message)) }
   useEffect(() => { void cargar() }, [])
   if (error) return <Aviso tipo="alerta">{error}</Aviso>
   if (!d) return <Cargando />
@@ -50,7 +52,7 @@ export default function PortalProveedor() {
             {i.lineas && <table className="w-full"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Detalle</th><th className="text-right">Cantidad</th>{i.mi_cotizacion && <th className="text-right">Su precio</th>}</tr></thead>
               <tbody>{i.lineas.map((l: R) => <tr key={l.id} className="border-t border-slate-100"><td className="py-1">{l.descripcion}{l.observacion ? <span className="text-slate-400"> · {l.observacion}</span> : ''}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>{i.mi_cotizacion && <td className="text-right">{l.precio != null ? fM(l.precio) : '—'}</td>}</tr>)}</tbody></table>}
             {i.mi_cotizacion && <p>Su cotización: <b>{fM(i.mi_cotizacion.total)}</b> (subtotal {fM(i.mi_cotizacion.subtotal)} + IVA {fN(i.mi_cotizacion.iva_pct, 0)}%){i.mi_cotizacion.plazo != null ? ` · ${i.mi_cotizacion.plazo} días` : ''}</p>}
-            {i.factura_estado !== 'sin_factura' && <p>Factura <b>{i.factura_numero}</b> · {fM(i.factura_valor)} · <Pildora tipo={i.factura_estado === 'aceptada' ? 'ok' : i.factura_estado === 'rechazada' ? 'mal' : 'alerta'}>{i.factura_estado === 'aceptada' ? 'ACEPTADA' : i.factura_estado === 'rechazada' ? 'RECHAZADA' : 'EN REVISIÓN'}</Pildora>{i.factura_comentario ? ` · ${i.factura_comentario}` : ''}</p>}
+            {i.factura_estado !== 'sin_factura' && <p>Factura <b>{i.factura_numero}</b> · {fM(i.factura_valor)} · <Pildora tipo={i.factura_estado === 'aceptada' ? 'ok' : i.factura_estado === 'rechazada' ? 'mal' : 'alerta'}>{i.factura_estado === 'aceptada' ? 'ACEPTADA' : i.factura_estado === 'rechazada' ? 'RECHAZADA' : 'EN REVISIÓN'}</Pildora>{' '}<BotonesAdjuntos portal lista={adjuntos.filter(a => a.invitacion_id === i.id)} />{i.factura_comentario ? ` · ${i.factura_comentario}` : ''}</p>}
             <div className="flex flex-wrap gap-2">
               {!i.adjudicada && !i.cerrada && <button type="button" className="btn-rojo !py-1.5" onClick={() => setModal({ cotizar: i })}><i className="fa-solid fa-file-invoice" />{i.mi_cotizacion ? 'Corregir cotización' : 'Cotizar'}</button>}
               {i.adjudicada && i.avance !== 'terminado' && <button type="button" className="btn-gris !py-1.5" onClick={() => setModal({ avance: i })}><i className="fa-solid fa-list-check" />Informar avance</button>}
@@ -124,15 +126,35 @@ function ModalFacturaPortal({ i, ruc, onCerrar, onGuardado }: { i: R; ruc?: stri
   const msg = useMensaje()
   const [v, setV] = useState({ numero: '', fecha: '', valor: i.mi_cotizacion?.total != null ? String(i.mi_cotizacion.total) : '' })
   const [xml, setXml] = useState<DatosFactura | null>(null)
+  const [xmlArchivo, setXmlArchivo] = useState<{ nombre: string; datos: string; bytes: number } | null>(null)
+  const [pdf, setPdf] = useState<{ nombre: string; datos: string; bytes: number } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  async function cargarPdf(f?: File) {
+    setPdf(null); if (!f) return
+    msg.limpiar()
+    try { setPdf(await leerAdjunto(f, 'pdf')) } catch (e) { msg.mal((e as Error).message) }
+  }
+  async function enviar() {
+    msg.limpiar()
+    if (!pdf && !xml) { msg.mal('Adjunte el PDF o el XML de la factura.'); return }
+    setOcupado(true)
+    try { await rpc('portal_factura', { p_invitacion: i.id, p: { ...v, valor: String(pNum(v.valor) ?? ''), xml: xml?.xml || null, ruc: xml?.ruc || null, clave_acceso: xml?.claveAcceso || null, pdf, xml_archivo: xmlArchivo } }); await onGuardado(); onCerrar() }
+    catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
   async function cargarXml(f?: File) {
     if (!f) return
     msg.limpiar()
-    try { const x = leerXmlFactura(await leerArchivoTexto(f)); setXml(x); setV({ numero: x.numero, fecha: x.fecha, valor: String(x.total) }); if (ruc && x.ruc !== ruc) msg.mal(`El RUC del XML (${x.ruc}) no es el suyo (${ruc}).`) } catch (e) { msg.mal((e as Error).message) }
+    try { setXmlArchivo(await leerAdjunto(f, 'xml')); const x = leerXmlFactura(await leerArchivoTexto(f)); setXml(x); setV({ numero: x.numero, fecha: x.fecha, valor: String(x.total) }); if (ruc && x.ruc !== ruc) msg.mal(`El RUC del XML (${x.ruc}) no es el suyo (${ruc}).`) } catch (e) { msg.mal((e as Error).message) }
   }
   return (
     <Modal titulo={`Factura de ${i.documento}`} icono="fa-file-arrow-up" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
-      <button type="button" className="btn-rojo" onClick={async () => { try { await rpc('portal_factura', { p_invitacion: i.id, p: { ...v, valor: String(pNum(v.valor) ?? ''), xml: xml?.xml || null, ruc: xml?.ruc || null, clave_acceso: xml?.claveAcceso || null } }); await onGuardado(); onCerrar() } catch (e) { msg.mal((e as Error).message) } }}>Enviar factura</button></>}>
-      <Campo etiqueta="XML de la factura electrónica (recomendado)"><input type="file" accept=".xml,text/xml,application/xml" aria-label="XML de la factura" className="campo-texto" onChange={e => void cargarXml(e.target.files?.[0])} /></Campo>
+      <button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? 'Enviando…' : 'Enviar factura'}</button></>}>
+      <p className="text-xs text-slate-500">Adjunte el <b>PDF</b> de su factura y, si lo tiene, el <b>XML</b> de la factura electrónica (con el XML el número, la fecha y el valor se llenan solos).</p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Campo etiqueta="PDF de la factura"><input type="file" accept=".pdf,application/pdf" aria-label="PDF de la factura" className="campo-texto" onChange={e => void cargarPdf(e.target.files?.[0])} /></Campo>
+        <Campo etiqueta="XML de la factura electrónica"><input type="file" accept=".xml,text/xml,application/xml" aria-label="XML de la factura" className="campo-texto" onChange={e => void cargarXml(e.target.files?.[0])} /></Campo>
+      </div>
+      {pdf && <p className="text-xs bg-emerald-50 border border-emerald-200 rounded-xl p-2"><i className="fa-solid fa-file-pdf text-industrial-red mr-1" />PDF listo: {pdf.nombre} ({fN(Math.max(1, pdf.bytes / 1024), 0)} KB)</p>}
       {xml && <p className="text-xs bg-emerald-50 border border-emerald-200 rounded-xl p-2">XML leído: factura {xml.numero} · {fM(xml.total)}</p>}
       <div className="grid grid-cols-3 gap-3">
         <Campo etiqueta="N.º de factura"><input className="campo-texto" value={v.numero} onChange={e => setV({ ...v, numero: e.target.value })} /></Campo>

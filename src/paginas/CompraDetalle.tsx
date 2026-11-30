@@ -13,6 +13,7 @@ import { exportarPDF, type Seccion } from '../lib/tableros'
 import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlFactura'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ModalSolicitud, usePermisosCompra } from './Compras'
+import AdjuntosFactura from '../components/AdjuntosFactura'
 
 type R = any
 type Datos = Awaited<ReturnType<typeof leerCompra>>
@@ -142,12 +143,13 @@ export default function CompraDetalle() {
       <Bloque n={6} titulo="Factura y OC de Alpwin" extra={P.compras && ['aprobado', 'ordenado', 'recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('factura')}><i className="fa-solid fa-file-invoice-dollar" />{c.factura_numero ? 'Corregir factura' : 'Registrar factura'}</button>}>
         {invs.filter(i => i.factura_estado === 'por_revisar').map(i => (
           <div key={i.id} className="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 text-xs space-y-2" data-factura-proveedor>
-            <p><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b>{i.factura_fecha ? ` del ${fecha(i.factura_fecha)}` : ''} por <b>{fM(i.factura_valor)}</b>{i.factura_xml ? ' (con XML)' : ''}.</p>
+            <p><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b>{i.factura_fecha ? ` del ${fecha(i.factura_fecha)}` : ''} por <b>{fM(i.factura_valor)}</b>{i.factura_xml ? ' (con XML)' : ''}. <AdjuntosFactura invitacion={i.id} /></p>
             {P.compras && <div className="flex flex-wrap gap-2 items-center"><input className="campo-texto w-48 !py-1" placeholder="N.º de OC de Alpwin" value={ocProv} onChange={e => setOcProv(e.target.value)} />
               <button type="button" className="btn-verde !py-1" onClick={() => void hacer('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: true, p_comentario: null, p_oc: ocProv || null }, 'Factura aceptada')}>Aceptar factura</button>
               <button type="button" className="btn-gris !py-1" onClick={() => { const m = prompt('¿Por qué se rechaza? (lo verá el proveedor)'); if (m) void hacer('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: false, p_comentario: m, p_oc: null }, 'Factura rechazada') }}>Rechazar</button></div>}
           </div>))}
         {c.oc_numero && <p className="text-xs">OC de Alpwin <b className="font-mono">{c.oc_numero}</b></p>}
+        {invs.filter(i => i.factura_estado === 'aceptada').map(i => <p key={i.id} className="text-xs"><AdjuntosFactura invitacion={i.id} antes={`Factura que subió ${i.proveedores?.nombre || 'el proveedor'}:`} /></p>)}
         {c.factura_numero ? <p className="text-xs">Factura <b>{c.factura_numero}</b> del {fecha(c.factura_fecha)}{P.precios && c.factura_valor != null && <> · <b>{fM(c.factura_valor)}</b>{c.monto_aprobado != null && Number(c.factura_valor) > Number(c.monto_aprobado) && <> <Pildora tipo="alerta">+{fM(Number(c.factura_valor) - Number(c.monto_aprobado))} sobre lo aprobado</Pildora></>}</>}</p>
           : <p className="text-xs text-slate-400 italic">Sin factura registrada. Se puede cargar el XML de la factura electrónica y escribir aquí la OC de Alpwin.</p>}
         {c.factura_clave_acceso && <p className="text-[11px] text-slate-500">Clave de acceso {c.factura_clave_acceso}{c.factura_ruc ? ` · RUC ${c.factura_ruc}` : ''}</p>}

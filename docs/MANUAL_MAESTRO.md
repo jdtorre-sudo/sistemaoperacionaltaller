@@ -254,6 +254,7 @@ Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegi
 ### 7.2 Portal de proveedores
 
 El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede: cotizar lo que se le invita (entra al cuadro comparativo), enviar proformas por su cuenta (compras las vincula a una solicitud o a un tercero de OT), informar el avance, subir su factura XML (compras la acepta) y ver el estado de pago de sus facturas. La base bloquea cualquier otra consulta del proveedor.
+- **Factura con archivos:** al subir su factura, el proveedor adjunta el **PDF** y/o el **XML** (al menos uno; hasta 3 MB cada uno). Se guardan en la base, en `facturas_adjuntos` (no en Google Drive). Compras los abre con **Ver PDF / Descargar XML** en la solicitud o en los terceros de la OT, antes y después de aceptar. Si la factura se rechaza y el proveedor la vuelve a subir, los archivos anteriores quedan anulados (no se borran). La bitácora registra el adjunto sin copiar el archivo.
 
 ### 7.3 Caja chica
 
@@ -570,6 +571,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 13 | Análisis de compras y ficha técnica de mantenimiento | Comprar por consumo real + tiempo de entrega + mantenimientos próximos; ficha por modelo con excepción por carro |
 | 14 | Taller de fricción | Reconstruye piezas (no trabaja en cápsulas); insumos salen de bodega principal; técnico con sueldo fijo; ahorro contra la pieza nueva |
 | 15 | Despacho de varios, bodega de controlistas, nombre comercial y proveedor en reparación, devolución en rescates, revisión del técnico, piezas entre unidades, S3 masivo, listas en el celular | Controlistas: el uso se carga a la unidad y a su OT abierta. Revisión del técnico = checklist de recepción + daños. S3: centro = unidad, subcentro = del artículo o tipo de OT |
+| — | Factura del proveedor con PDF y XML adjuntos (034) | El proveedor adjunta al menos uno; compras los ve antes de aceptar |
 
 ---
 

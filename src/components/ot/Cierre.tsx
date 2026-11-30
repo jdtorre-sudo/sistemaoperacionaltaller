@@ -15,6 +15,7 @@ import type { FilaChecklist, Taller } from '../../lib/tipos'
 import Checklist from '../Checklist'
 import FirmaPad from '../FirmaPad'
 import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast, type TonoInsignia } from '../ui'
+import AdjuntosFactura from '../AdjuntosFactura'
 
 type R = any
 const rpc = async (fn: string, args: Record<string, unknown>) => { const r = await supabase.rpc(fn, args); if (r.error) throw new Error(mensajeError(r.error)); return r.data }
@@ -105,7 +106,7 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
               <Pildora key={i.id} tipo={i.cotizacion_tercero_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.cotizacion_tercero_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}</div>}
             {invs.filter(i => i.tercero_id === l.id && i.factura_estado === 'por_revisar').map(i => (
               <div key={i.id} className="border-2 border-amber-300 bg-amber-50 rounded-xl p-2 text-xs flex flex-wrap items-center gap-2">
-                <span className="flex-1"><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b> por <b>{fM(i.factura_valor)}</b>.</span>
+                <span className="flex-1"><b>{i.proveedores?.nombre}</b> subió su factura <b>{i.factura_numero}</b> por <b>{fM(i.factura_valor)}</b>. <AdjuntosFactura invitacion={i.id} /></span>
                 {tiene('compras') ? <><button type="button" className="btn-verde !py-1" onClick={async () => { const oc = window.prompt('N.º de OC de Alpwin (opcional):') ?? ''; try { await rpc('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: true, p_comentario: null, p_oc: oc || null }); toast('Factura aceptada'); await recargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }}>Aceptar</button>
                   <button type="button" className="btn-gris !py-1" onClick={async () => { const m = window.prompt('Motivo del rechazo (lo verá el proveedor):'); if (!m) return; try { await rpc('resolver_factura_proveedor', { p_invitacion: i.id, p_aceptar: false, p_comentario: m, p_oc: null }); await recargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }}>Rechazar</button></>
                   : <span className="text-slate-500">La revisa compras.</span>}

@@ -173,7 +173,7 @@ export const MANUAL: Grupo[] = [
       ojo: ['Más de $40 por gasto lo aprueba el maestro.'] },
     { id: 'com_proveedores', titulo: 'Proformas y pendiente por facturar', icono: 'fa-file-invoice', roles: ['compras', 'maestro', 'gerente'],
       para: 'Lo que los proveedores envían desde su portal y lo que falta facturar.',
-      pasos: ['Compras → Proformas de proveedores → Vincular a una solicitud o a un tercero.', 'Compras → Pendiente por facturar: lo aprobado que aún no tiene factura.'] }
+      pasos: ['Compras → Proformas de proveedores → Vincular a una solicitud o a un tercero.', 'Compras → Pendiente por facturar: lo aprobado que aún no tiene factura.', 'Factura subida por el proveedor: en la solicitud (bloque Factura) o en la OT (terceros) toque Ver PDF o Descargar XML antes de aceptarla.'] }
   ] },
 
   { titulo: 'Flota y control', icono: 'fa-truck-fast', fichas: [
@@ -266,9 +266,9 @@ export const MANUAL: Grupo[] = [
   { titulo: 'Proveedores externos', icono: 'fa-handshake', fichas: [
     { id: 'portal', titulo: 'Su portal de proveedor', icono: 'fa-handshake', roles: ['proveedor'], ruta: '/proveedor',
       para: 'Cotizar lo que le pedimos, enviar proformas, informar avances, subir su factura y ver sus pagos.',
-      flujo: ['Le invitamos a cotizar', 'Usted cotiza', 'Le adjudicamos', 'Informa avance', 'Sube la factura XML', 'Ve su pago'],
-      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'Si se le adjudica: Informar avance y luego Subir factura (XML).', 'Abajo: Mis facturas y pagos.'],
-      ojo: ['Cambiar su contraseña: toque su círculo con iniciales (arriba a la derecha) → Mi cuenta.', 'Usted solo ve lo suyo.'] }
+      flujo: ['Le invitamos a cotizar', 'Usted cotiza', 'Le adjudicamos', 'Informa avance', 'Sube la factura (PDF y XML)', 'Ve su pago'],
+      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'Si se le adjudica: Informar avance y luego Subir factura: adjunte el PDF y, si lo tiene, el XML (con el XML el número, la fecha y el valor se llenan solos).', 'Abajo: Mis facturas y pagos.'],
+      ojo: ['Hay que adjuntar al menos el PDF o el XML. Cada archivo hasta 3 MB.', 'Si le rechazan la factura, súbala otra vez: los archivos nuevos reemplazan a los anteriores.', 'Cambiar su contraseña: toque su círculo con iniciales (arriba a la derecha) → Mi cuenta.', 'Usted solo ve lo suyo.'] }
   ] },
 
   { titulo: 'Administración', icono: 'fa-database', fichas: [
