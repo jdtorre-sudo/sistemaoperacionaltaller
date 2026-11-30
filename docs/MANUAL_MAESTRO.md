@@ -254,6 +254,7 @@ Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegi
 ### 7.2 Portal de proveedores
 
 El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede: cotizar lo que se le invita (entra al cuadro comparativo), enviar proformas por su cuenta (compras las vincula a una solicitud o a un tercero de OT), informar el avance, subir su factura XML (compras la acepta) y ver el estado de pago de sus facturas. La base bloquea cualquier otra consulta del proveedor.
+- **Lo adjudicado siempre se ve (036):** al abrir el portal, el proveedor ve en *Adjudicadas* todo trabajo o compra cuya cotización elegida es suya, aunque compras la haya cargado por su cuenta o no lo haya invitado por el portal; arriba le sale un aviso con lo que tiene por facturar. Antes solo veía lo que cotizó desde el portal y no podía subir la factura de lo demás.
 - **Factura con archivos:** al subir su factura, el proveedor adjunta el **PDF** y/o el **XML** (al menos uno; hasta 3 MB cada uno). Se guardan en la base, en `facturas_adjuntos` (no en Google Drive). Compras los abre con **Ver PDF / Descargar XML** en la solicitud o en los terceros de la OT, antes y después de aceptar. Si la factura se rechaza y el proveedor la vuelve a subir, los archivos anteriores quedan anulados (no se borran). La bitácora registra el adjunto sin copiar el archivo.
 
 ### 7.3 Caja chica
@@ -574,6 +575,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 15 | Despacho de varios, bodega de controlistas, nombre comercial y proveedor en reparación, devolución en rescates, revisión del técnico, piezas entre unidades, S3 masivo, listas en el celular | Controlistas: el uso se carga a la unidad y a su OT abierta. Revisión del técnico = checklist de recepción + daños. S3: centro = unidad, subcentro = del artículo o tipo de OT |
 | — | Factura del proveedor con PDF y XML adjuntos (034) | El proveedor adjunta al menos uno; compras los ve antes de aceptar |
 | — | Cartera: pendiente de gestión y por pagar (035) | Solo se paga lo que tiene OC (y, si la subió el proveedor, ya aceptada por compras) |
+| — | El proveedor ve y factura todo lo adjudicado (036) | Aunque compras cargue la cotización por su cuenta |
 
 ---
 

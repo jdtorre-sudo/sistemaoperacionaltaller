@@ -153,6 +153,7 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 033 | `proveedores.nombre_comercial`; `compras_solicitudes.proveedor_id` + `asignar_proveedor_solicitud()`; `bodega_controlistas` (transferencia/consumo/devolución; el consumo exige `vehiculo_id` y liga la OT abierta) con `transferir_a_controlistas`, `consumir_controlistas`, `devolver_de_controlistas`, `anular_mov_controlistas`, `v_bodega_controlistas`, `v_saldos_controlistas`; `ordenes_trabajo.revision_por/revision_en` + `guardar_revision_ot()` (técnico y líder); `piezas_entre_unidades` (por_reponer/repuesta/no_se_repone) con sus funciones y `v_piezas_entre_unidades`; `salidas_syscompsa(desde, hasta)` y `marcar_s3_masivo(ids, s3)`; `v_ot_costos` suma el consumo de controlistas. |
 | 034 | `facturas_adjuntos` (PDF en base64 y XML en texto por invitación; reemplazo = anular); `portal_factura` acepta `pdf` y `xml_archivo` y exige al menos uno; `adjuntos_factura(uuid[])`, `ver_factura_adjunto(uuid)`, `portal_mis_adjuntos()`, `portal_ver_adjunto(uuid)`; `tg_auditoria` ya no copia la columna `contenido` a la bitácora. |
 | 035 | `cartera_documentos.oc_numero`, `invitacion_id` y estado `por_gestionar`; `_falta_cartera()` ('revision' u 'oc'); `sincronizar_cartera()` trae también las facturas del portal por revisar, anula las rechazadas, copia la OC del origen y mueve entre `por_gestionar` y `pendiente`; `poner_oc_cartera()`; `programar_pagos` y `registrar_pago_cartera` rechazan lo que está en gestión; `v_cartera` con `oc_numero`, `invitacion_id`, `falta`; `tablero_cartera` con `por_gestionar` y `documentos_gestion`. Al instalar, lo pendiente sin OC pasa a gestión. |
+| 036 | `_invitacion_adjudicada()` ahora compara el proveedor de la cotización elegida (no el id de la cotización del portal); `_asegurar_adjudicadas(proveedor)` crea la invitación de lo adjudicado sin invitación y liga la cotización elegida; `portal_actualizar()` la corre al abrir el portal; al instalar se corre para todos los proveedores. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -257,9 +258,10 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_ventas_tarifas.sql` | — | Mano de obra por hora, tarifas por tipo de cliente y reporte de ventas |
 | `prueba_033.sql` | — | Bodega de controlistas, nombre comercial, proveedor en reparación, revisión del técnico, piezas entre unidades, salidas para el S3 |
 | `prueba_035.sql` | `preparar_034.sql` | Cartera: factura del portal en gestión, aceptada sin OC, Poner OC → por pagar, no se programa lo que está en gestión, factura manual con y sin OC |
+| `prueba_036.sql` | `preparar_fase9.sql` | El proveedor ve y factura una compra que compras cotizó por su cuenta |
 | `prueba_ventas_editar.sql` | — | Editar una cotización de venta (agregar y quitar líneas) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
-| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs`, `prueba_036.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

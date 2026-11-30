@@ -19,7 +19,7 @@ export default function PortalProveedor() {
   const [ver, setVer] = useState('pendientes')
   const [modal, setModal] = useState<null | { cotizar: R } | { factura: R } | { avance: R } | 'proforma'>(null)
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>([])
-  const cargar = () => { rpc('portal_mis_adjuntos', {}).then(r => setAdjuntos((r || []) as Adjunto[])).catch(() => setAdjuntos([])); return rpc('portal_inicio', {}).then(setD).catch(e => setError((e as Error).message)) }
+  const cargar = () => { rpc('portal_mis_adjuntos', {}).then(r => setAdjuntos((r || []) as Adjunto[])).catch(() => setAdjuntos([])); return rpc('portal_actualizar', {}).catch(() => 0).then(() => rpc('portal_inicio', {})).then(setD).catch(e => setError((e as Error).message)) }
   useEffect(() => { void cargar() }, [])
   if (error) return <Aviso tipo="alerta">{error}</Aviso>
   if (!d) return <Cargando />
@@ -38,6 +38,7 @@ export default function PortalProveedor() {
         <Tarjeta k="Por facturar" v={fM(porFacturar)} s="adjudicado sin factura aceptada" tono="azul" />
         <Tarjeta k="Proformas enviadas" v={d.proformas.length} s={`${d.proformas.filter((f: R) => f.estado === 'recibida').length} por revisar`} />
       </div>
+      {adj.filter(i => ['sin_factura', 'rechazada'].includes(i.factura_estado)).length > 0 && ver !== 'adjudicadas' && <Aviso tipo="info">Tiene <b>{adj.filter(i => ['sin_factura', 'rechazada'].includes(i.factura_estado)).length}</b> trabajo(s) adjudicado(s) por facturar. <button type="button" className="font-bold underline" onClick={() => setVer('adjudicadas')}>Ver y subir la factura</button></Aviso>}
       <ChipsFiltro opciones={[['pendientes', `Solicitudes (${pend.length})`], ['adjudicadas', `Adjudicadas (${adj.length})`], ['cerradas', 'No adjudicadas'], ['proformas', `Mis proformas (${d.proformas.length})`]]} valor={ver} onChange={setVer} />
       {ver !== 'proformas' ? <div className="space-y-3">
         {vis.map(i => (

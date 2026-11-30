@@ -267,7 +267,7 @@ export const MANUAL: Grupo[] = [
     { id: 'portal', titulo: 'Su portal de proveedor', icono: 'fa-handshake', roles: ['proveedor'], ruta: '/proveedor',
       para: 'Cotizar lo que le pedimos, enviar proformas, informar avances, subir su factura y ver sus pagos.',
       flujo: ['Le invitamos a cotizar', 'Usted cotiza', 'Le adjudicamos', 'Informa avance', 'Sube la factura (PDF y XML)', 'Ve su pago'],
-      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'Si se le adjudica: Informar avance y luego Subir factura: adjunte el PDF y, si lo tiene, el XML (con el XML el número, la fecha y el valor se llenan solos).', 'Abajo: Mis facturas y pagos.'],
+      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'En Adjudicadas está todo lo que se le adjudicó (aunque no lo haya cotizado por el portal). Si hay algo por facturar, arriba sale un aviso. Ahí: Informar avance y luego Subir factura: adjunte el PDF y, si lo tiene, el XML (con el XML el número, la fecha y el valor se llenan solos).', 'Abajo: Mis facturas y pagos.'],
       ojo: ['Hay que adjuntar al menos el PDF o el XML. Cada archivo hasta 3 MB.', 'Si le rechazan la factura, súbala otra vez: los archivos nuevos reemplazan a los anteriores.', 'Cambiar su contraseña: toque su círculo con iniciales (arriba a la derecha) → Mi cuenta.', 'Usted solo ve lo suyo.'] }
   ] },
 
