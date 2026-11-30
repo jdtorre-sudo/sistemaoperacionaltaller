@@ -258,9 +258,9 @@ export const MANUAL: Grupo[] = [
       ojo: ['El costo y la utilidad los ven el maestro y el gerente.', 'Una venta cuenta el día que el cliente aceptó.'] },
     { id: 'cartera', titulo: 'Cartera por pagar', icono: 'fa-wallet', roles: ['maestro', 'gerente'], ruta: '/cartera',
       para: 'Qué se debe a proveedores, cuándo vence y qué se paga esta semana.',
-      flujo: ['Factura entra sola', 'Retención calculada', 'Programar pago', 'Aprobar plan', 'Registrar pago'],
-      pasos: ['Cartera → Facturas: elija las que se pagarán → Programar pago.', 'Planes de pago → Aprobar plan.', 'Cuando el otro departamento pague: Registrar como pagadas con la referencia.', 'Calendario: vea los pagos del mes por color.'],
-      ojo: ['A = pagar primero (rojo), B = normal (amarillo), C = puede esperar (gris).'] }
+      flujo: ['Factura entra sola', 'Pendiente de gestión (sin OC)', 'Poner OC → Por pagar', 'Programar pago', 'Aprobar plan', 'Registrar pago'],
+      pasos: ['Cartera → Facturas → Pendiente de gestión: las que no tienen OC o que compras aún revisa. Toque Poner OC (o Ver PDF para revisarla).', 'Cartera → Facturas → Por pagar: elija las que se pagarán → Programar pago.', 'Planes de pago → Aprobar plan.', 'Cuando el otro departamento pague: Registrar como pagadas con la referencia.', 'Calendario: vea los pagos del mes por color.'],
+      ojo: ['Solo se programa y se paga lo que tiene OC. Lo que sube el proveedor entra en gestión hasta que compras lo acepte y tenga OC.', 'A = pagar primero (rojo), B = normal (amarillo), C = puede esperar (gris).'] }
   ] },
 
   { titulo: 'Proveedores externos', icono: 'fa-handshake', fichas: [

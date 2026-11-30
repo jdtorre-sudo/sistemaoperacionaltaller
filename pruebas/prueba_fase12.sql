@@ -123,8 +123,8 @@ do $$ begin assert (select count(*) from cartera_documentos) = 0, 'el supervisor
 reset role;
 update proveedores set tipo_contribuyente = 'persona_natural_obligada', concepto_retencion = 'servicios', dias_credito = 15, criticidad = 'A' where nombre like 'Importadora%';
 -- Un tercero de OT ya facturado
-insert into ot_terceros (orden_trabajo_id, numero_linea, descripcion, taller, proveedor_id, estado, monto_aprobado, factura_numero, factura_valor, factura_fecha)
-values ((select id from ordenes_trabajo limit 1), 1, 'Rectificación de cabezote', 'mecanica', (select id from proveedores where nombre like 'Importadora%'), 'facturado', 230, '001-001-000777', 230, current_date - 20);
+insert into ot_terceros (orden_trabajo_id, numero_linea, descripcion, taller, proveedor_id, estado, monto_aprobado, factura_numero, factura_valor, factura_fecha, oc_numero)
+values ((select id from ordenes_trabajo limit 1), 1, 'Rectificación de cabezote', 'mecanica', (select id from proveedores where nombre like 'Importadora%'), 'facturado', 230, '001-001-000777', 230, current_date - 20, 'OC-55');
 set role authenticated;
 set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
 select sincronizar_cartera() as traidas;
@@ -136,7 +136,7 @@ do $$ declare d cartera_documentos; begin
   assert d.vencimiento = current_date - 5 and d.criticidad = 'A', 'vence a 15 días (ya vencida), criticidad A del proveedor';
   assert (tablero_cartera()->>'vencido')::numeric = 203.50, 'vencido';
 end $$;
-select registrar_documento_cartera(jsonb_build_object('proveedor_id', (select id from proveedores where nombre like 'Rectificadora%'), 'numero', '002-001-000045', 'fecha', current_date, 'total', 115)) is not null;
+select registrar_documento_cartera(jsonb_build_object('proveedor_id', (select id from proveedores where nombre like 'Rectificadora%'), 'numero', '002-001-000045', 'fecha', current_date, 'total', 115, 'oc_numero', 'OC-56')) is not null;
 select programar_pagos(array(select id from cartera_documentos), current_date + 3)->>'documentos' as programadas;
 select aprobar_plan_pagos((select id from cartera_planes));
 select registrar_pago_cartera(array(select id from cartera_documentos where numero_factura = '001-001-000777'), current_date, 'TRF-889');

@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 034. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 035. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -605,7 +605,7 @@ Cartera por pagar del taller: facturas de proveedores (de compras y terceros de 
 | `dias_credito` | integer | sí |  |
 | `vencimiento` | date | sí |  |
 | `criticidad` | text | sí |  |
-| `estado` | text | sí | pendiente → programada (en un plan de pagos) → pagada (registrado por el maestro o gerente). |
+| `estado` | text | sí | por_gestionar (sin OC o en revisión de compras) → pendiente (por pagar) → programada (en un plan de pagos) → pagada. |
 | `fecha_programada` | date | no |  |
 | `plan_id` | uuid | no |  |
 | `pago_fecha` | date | no |  |
@@ -619,6 +619,8 @@ Cartera por pagar del taller: facturas de proveedores (de compras y terceros de 
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `oc_numero` | text | no | OC de Alpwin. Sin OC la factura queda en pendiente de gestión. |
+| `invitacion_id` | uuid | no | Factura subida por el proveedor en su portal (adjuntos en facturas_adjuntos). |
 
 ## cartera_planes
 

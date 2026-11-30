@@ -454,6 +454,7 @@ Factura (compra o tercero con XML, o manual) → entra sola a la cartera con:
    a pagar = total − retenciones, vence = emisión + días de crédito, criticidad del proveedor
 → Programar pago (plan de la semana) → maestro/gerente aprueba el plan → otro departamento paga → se registra la referencia
 ```
+- **Pendiente de gestión y por pagar (035):** una factura solo pasa a **por pagar** cuando tiene **OC de Alpwin** y, si la subió el proveedor en su portal, cuando **compras ya la aceptó**. Las demás quedan en **pendiente de gestión** (*Falta OC* o *En revisión de compras*): se ven con sus valores y su PDF/XML, pero **no se programan ni se pagan** y no suman a *por pagar* (tienen su propia tarjeta). La OC se pone desde la cartera (**Poner OC**) y queda también en la compra o en el tercero de la OT; o la pone compras al aceptar la factura. Las facturas que suben los proveedores entran a la cartera apenas las suben; si compras la rechaza, sale de la cartera (anulada con el motivo). Factura manual: con OC entra a por pagar; sin OC, a gestión.
 - **Retenciones** por tipo de contribuyente y concepto (bienes/servicios) en Cartera → Retenciones. **Valores de referencia: validar con contabilidad.** Parámetro `agente_retencion_iva`.
 - **Criticidad:** A = pagar primero, B = normal, C = puede esperar (se toma del proveedor y se puede cambiar por factura).
 - Indicadores: por pagar, vencido, vence en 7 días, programado, pagado del mes, **por facturar** (compromisos sin factura), antigüedad 1–30/31–60/61–90/+90, por proveedor, días promedio de pago.
@@ -572,6 +573,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | 14 | Taller de fricción | Reconstruye piezas (no trabaja en cápsulas); insumos salen de bodega principal; técnico con sueldo fijo; ahorro contra la pieza nueva |
 | 15 | Despacho de varios, bodega de controlistas, nombre comercial y proveedor en reparación, devolución en rescates, revisión del técnico, piezas entre unidades, S3 masivo, listas en el celular | Controlistas: el uso se carga a la unidad y a su OT abierta. Revisión del técnico = checklist de recepción + daños. S3: centro = unidad, subcentro = del artículo o tipo de OT |
 | — | Factura del proveedor con PDF y XML adjuntos (034) | El proveedor adjunta al menos uno; compras los ve antes de aceptar |
+| — | Cartera: pendiente de gestión y por pagar (035) | Solo se paga lo que tiene OC (y, si la subió el proveedor, ya aceptada por compras) |
 
 ---
 

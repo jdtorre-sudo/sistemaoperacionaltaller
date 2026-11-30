@@ -14,6 +14,7 @@ import { exportarExcel, exportarPDF, type Kpi, type Seccion } from '../lib/table
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH } from '../components/Tableros'
+import AdjuntosFactura from '../components/AdjuntosFactura'
 
 type R = any
 const PEST = [{ k: 'resumen', n: 'Resumen', i: 'fa-chart-pie' }, { k: 'documentos', n: 'Facturas', i: 'fa-file-invoice' }, { k: 'calendario', n: 'Calendario', i: 'fa-calendar-days' }, { k: 'planes', n: 'Planes de pago', i: 'fa-list-check' }, { k: 'retenciones', n: 'Retenciones', i: 'fa-percent' }]
@@ -45,7 +46,7 @@ export default function Cartera() {
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto">
         {PEST.map(x => <button key={x.k} onClick={() => nav(x.k === 'resumen' ? '/cartera' : `/cartera/${x.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (x.k === p ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${x.i}`} />{x.n}</button>)}
       </div>
-      {!docs || !t ? <Cargando /> : p === 'resumen' ? <Resumen t={t} docs={docs} /> : p === 'documentos' ? <Documentos docs={docs} onCambio={cargar} /> : p === 'calendario' ? <Calendario docs={docs} /> : p === 'planes' ? <Planes docs={docs} onCambio={cargar} /> : <Retenciones />}
+      {!docs || !t ? <Cargando /> : p === 'resumen' ? <Resumen t={t} docs={docs.filter(d => d.estado !== 'por_gestionar')} /> : p === 'documentos' ? <Documentos docs={docs} onCambio={cargar} /> : p === 'calendario' ? <Calendario docs={docs.filter(d => d.estado !== 'por_gestionar')} /> : p === 'planes' ? <Planes docs={docs.filter(d => d.estado !== 'por_gestionar')} onCambio={cargar} /> : <Retenciones />}
     </section>
   )
 }
@@ -69,6 +70,7 @@ function Resumen({ t, docs }: { t: R; docs: R[] }) {
         <Tarjeta k="Programado para pagar" v={fM(t.programado)} s="en planes de pago" />
         <Tarjeta k="Pagado este mes" v={fM(t.pagado_mes)} tono="ok" />
         <Tarjeta k="Por facturar" v={fM(t.por_facturar)} s="trabajos y compras aprobados sin factura" />
+        <Tarjeta k="Pendiente de gestión" v={fM(t.por_gestionar)} s={`${t.documentos_gestion} factura(s) sin OC o en revisión de compras: no se pagan todavía`} tono={Number(t.documentos_gestion) ? 'alerta' : undefined} />
         <Tarjeta k="Retenciones" v={fM(t.retenciones_pendientes)} s="de lo pendiente (se descuentan al pagar)" />
         <Tarjeta k="Días promedio de pago" v={t.dias_promedio_pago == null ? '—' : fN(t.dias_promedio_pago, 1)} s="emisión → pago, últimos 6 meses" />
       </div>
@@ -93,14 +95,14 @@ function Documentos({ docs, onCambio }: { docs: R[]; onCambio: () => Promise<voi
   const [sel, setSel] = useState<string[]>([])
   const [nuevo, setNuevo] = useState(false)
   const [ed, setEd] = useState<R | null>(null)
-  const vis = docs.filter(d => (ver === 'todas' || (ver === 'pendientes' ? d.estado !== 'pagada' : ver === 'vencidas' ? d.situacion === 'vencida' : d.estado === ver)) && (!crit || d.criticidad === crit) && (!q || norm(`${d.proveedor} ${d.numero_factura} ${d.referencia}`).includes(norm(q))))
+  const vis = docs.filter(d => (ver === 'todas' || (ver === 'pendientes' ? ['pendiente', 'programada'].includes(d.estado) : ver === 'gestion' ? d.estado === 'por_gestionar' : ver === 'vencidas' ? d.situacion === 'vencida' && d.estado !== 'por_gestionar' : d.estado === ver)) && (!crit || d.criticidad === crit) && (!q || norm(`${d.proveedor} ${d.numero_factura} ${d.referencia}`).includes(norm(q))))
   const total = vis.filter(d => sel.includes(d.id)).reduce((a, d) => a + Number(d.valor_pagar), 0)
   const hacer = async (fn: string, args: Record<string, unknown>, okm: string) => { try { await rpc(fn, args); toast(okm); setSel([]); await onCambio() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-rojo" onClick={() => setNuevo(true)}><i className="fa-solid fa-plus" />Factura manual (XML)</button>
-        <ChipsFiltro opciones={[['pendientes', 'Pendientes'], ['vencidas', 'Vencidas'], ['programada', 'Programadas'], ['pagada', 'Pagadas'], ['todas', 'Todas']]} valor={ver} onChange={setVer} />
+        <ChipsFiltro opciones={[['pendientes', 'Por pagar'], ['gestion', `Pendiente de gestión (${docs.filter(d => d.estado === 'por_gestionar').length})`], ['vencidas', 'Vencidas'], ['programada', 'Programadas'], ['pagada', 'Pagadas'], ['todas', 'Todas']]} valor={ver} onChange={setVer} />
         <ChipsFiltro opciones={[['', 'A·B·C'], ['A', 'A'], ['B', 'B'], ['C', 'C']]} valor={crit} onChange={setCrit} />
         <input className="campo-texto max-w-xs" placeholder="Proveedor o factura…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
@@ -112,19 +114,20 @@ function Documentos({ docs, onCambio }: { docs: R[]; onCambio: () => Promise<voi
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-cartera>
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 w-6" /><th className="p-2" /><th className="p-2 text-left">Proveedor</th><th className="p-2 text-left">Factura</th><th className="p-2 text-left">Emisión</th><th className="p-2 text-left">Vence</th><th className="p-2 text-right">Total</th><th className="p-2 text-right">Retención</th><th className="p-2 text-right">A pagar</th><th className="p-2 text-left">Estado</th><th /></tr></thead>
         <tbody className="divide-y divide-slate-100">{vis.map(d => <tr key={d.id} data-factura={d.numero_factura} className={d.situacion === 'vencida' ? 'bg-red-50/60' : ''}>
-          <td className="p-2">{d.estado !== 'pagada' && <input type="checkbox" aria-label={`Elegir ${d.numero_factura}`} checked={sel.includes(d.id)} onChange={e => setSel(e.target.checked ? [...sel, d.id] : sel.filter(x => x !== d.id))} />}</td>
+          <td className="p-2">{['pendiente', 'programada'].includes(d.estado) && <input type="checkbox" aria-label={`Elegir ${d.numero_factura}`} checked={sel.includes(d.id)} onChange={e => setSel(e.target.checked ? [...sel, d.id] : sel.filter(x => x !== d.id))} />}</td>
           <td className="p-2"><Crit c={d.criticidad} /></td>
-          <td className="p-2"><b>{d.proveedor}</b><div className="text-slate-400">{d.origen === 'compra' ? 'Compra' : d.origen === 'tercero' ? 'Tercero de OT' : 'Manual'} · {d.referencia}</div></td>
+          <td className="p-2"><b>{d.proveedor}</b><div className="text-slate-400">{d.origen === 'compra' ? 'Compra' : d.origen === 'tercero' ? 'Tercero de OT' : 'Manual'} · {d.referencia}{d.oc_numero ? ` · OC ${d.oc_numero}` : ''}</div></td>
           <td className="p-2 font-mono">{d.numero_factura}</td><td className="p-2">{fecha(d.fecha_emision)}</td>
           <td className="p-2">{fecha(d.vencimiento)}{d.estado !== 'pagada' && <div className={d.dias_para_vencer < 0 ? 'text-industrial-red font-bold' : 'text-slate-400'}>{d.dias_para_vencer < 0 ? `hace ${-d.dias_para_vencer} días` : `en ${d.dias_para_vencer} días`}</div>}</td>
           <td className="p-2 text-right">{fM(d.total)}</td><td className="p-2 text-right text-slate-500" title={`Renta ${fN(d.ret_renta_pct, 2)} % · IVA ${fN(d.ret_iva_pct, 0)} %`}>{fM(Number(d.ret_renta) + Number(d.ret_iva))}</td>
           <td className="p-2 text-right font-bold">{fM(d.valor_pagar)}</td>
-          <td className="p-2">{d.estado === 'pagada' ? <><Pildora tipo="ok">Pagada</Pildora><div className="text-slate-400">{fecha(d.pago_fecha)} · {d.pago_referencia}</div></>
+          <td className="p-2">{d.estado === 'por_gestionar' ? <Pildora tipo="alerta">{d.falta === 'revision' ? 'En revisión de compras' : 'Falta OC'}</Pildora> : d.estado === 'pagada' ? <><Pildora tipo="ok">Pagada</Pildora><div className="text-slate-400">{fecha(d.pago_fecha)} · {d.pago_referencia}</div></>
             : d.estado === 'programada' ? <><Pildora tipo="info">Programada {fecha(d.fecha_programada)}</Pildora><div className="text-slate-400">{d.plan_numero} · {d.plan_estado === 'aprobado' ? 'aprobado' : 'por aprobar'}</div></> : <Pildora tipo={SIT[d.situacion][1]}>{SIT[d.situacion][0]}</Pildora>}</td>
-          <td className="p-2 whitespace-nowrap">{d.estado !== 'pagada' && <button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar ${d.numero_factura}`} onClick={() => setEd(d)}><i className="fa-solid fa-pen" /></button>}
+          <td className="p-2 whitespace-nowrap">{d.estado === 'por_gestionar' && <button type="button" className="btn-rojo !py-0.5 !px-2 mr-1" onClick={() => { const oc = prompt(`N.º de OC de Alpwin para la factura ${d.numero_factura}:`, d.oc_numero || ''); if (oc) void hacer('poner_oc_cartera', { p_id: d.id, p_oc: oc }, d.falta === 'revision' ? 'OC guardada: pasará a por pagar cuando compras acepte la factura' : 'OC guardada: la factura pasó a por pagar') }}>Poner OC</button>}
+            {d.invitacion_id && <span className="mr-1"><AdjuntosFactura invitacion={d.invitacion_id} /></span>}{d.estado !== 'pagada' && <button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar ${d.numero_factura}`} onClick={() => setEd(d)}><i className="fa-solid fa-pen" /></button>}
             {d.estado === 'programada' && <button type="button" className="btn-gris !py-0.5 !px-2 ml-1" title="Quitar del plan" onClick={() => void hacer('desprogramar_pago', { p_id: d.id }, 'Quitada del plan')}><i className="fa-solid fa-calendar-xmark" /></button>}</td></tr>)}
           {!vis.length && <tr><td colSpan={11} className="p-4 text-center text-slate-400">Sin facturas.</td></tr>}</tbody></table></div>
-      <p className="text-[11px] text-slate-500">Las facturas registradas en Compras y en los terceros de las OT entran solas. La retención sale del tipo de proveedor (Maestros → Proveedores) y de la tabla de Retenciones; el vencimiento, de sus días de crédito.</p>
+      <p className="text-[11px] text-slate-500">Las facturas registradas en Compras, en los terceros de las OT y las que suben los proveedores entran solas. <b>Solo pasan a por pagar las que tienen OC</b> (y, si la subió el proveedor, cuando compras ya la aceptó); las demás quedan en <b>pendiente de gestión</b>. La retención sale del tipo de proveedor (Maestros → Proveedores) y de la tabla de Retenciones; el vencimiento, de sus días de crédito.</p>
       {nuevo && <ModalFactura onCerrar={() => setNuevo(false)} onListo={async () => { setNuevo(false); toast('Factura agregada'); await onCambio() }} />}
       {ed && <ModalEditar d={ed} onCerrar={() => setEd(null)} onListo={async () => { setEd(null); toast('Factura actualizada'); await onCambio() }} />}
     </div>
@@ -134,7 +137,7 @@ function Documentos({ docs, onCambio }: { docs: R[]; onCambio: () => Promise<voi
 function ModalFactura({ onCerrar, onListo }: { onCerrar: () => void; onListo: () => Promise<void> }) {
   const msg = useMensaje()
   const [provs, setProvs] = useState<R[]>([])
-  const [v, setV] = useState({ proveedor_id: '', numero: '', fecha: hoyISO(), total: '', concepto: '', referencia: '', observacion: '', xml: '' })
+  const [v, setV] = useState({ proveedor_id: '', numero: '', fecha: hoyISO(), total: '', concepto: '', referencia: '', observacion: '', xml: '', oc_numero: '' })
   useEffect(() => { supabase.from('proveedores').select('id, nombre, ruc').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as R[])) }, [])
   async function cargarXml(f?: File) {
     if (!f) return
@@ -151,6 +154,7 @@ function ModalFactura({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
         <Campo etiqueta="Total con IVA"><input aria-label="Total" className="campo-texto" inputMode="decimal" value={v.total} onChange={e => setV({ ...v, total: e.target.value })} /></Campo></div>
       <div className="grid grid-cols-2 gap-3"><Campo etiqueta="Concepto"><select className="campo-texto" value={v.concepto} onChange={e => setV({ ...v, concepto: e.target.value })}><option value="">El del proveedor</option><option value="bienes">Bienes</option><option value="servicios">Servicios</option></select></Campo>
         <Campo etiqueta="Referencia"><input className="campo-texto" placeholder="OT, compra…" value={v.referencia} onChange={e => setV({ ...v, referencia: e.target.value })} /></Campo></div>
+      <Campo etiqueta="OC de Alpwin (sin OC queda en pendiente de gestión)"><input aria-label="OC" className="campo-texto" value={v.oc_numero} onChange={e => setV({ ...v, oc_numero: e.target.value })} /></Campo>
       {msg.vista}
     </Modal>
   )

@@ -207,7 +207,7 @@ function MisPagos() {
   const [l, setL] = useState<R[] | null>(null)
   useEffect(() => { rpc('portal_cartera', {}).then(x => setL(x as R[])).catch(() => setL([])) }, [])
   if (!l || !l.length) return null
-  const EST: Record<string, [string, 'alerta' | 'info' | 'ok']> = { pendiente: ['Pendiente', 'alerta'], programada: ['Pago programado', 'info'], pagada: ['Pagada', 'ok'] }
+  const EST: Record<string, [string, 'alerta' | 'info' | 'ok']> = { por_gestionar: ['En gestión', 'alerta'], pendiente: ['Por pagar', 'alerta'], programada: ['Pago programado', 'info'], pagada: ['Pagada', 'ok'] }
   return (
     <div className="tarjeta p-4 space-y-2" data-mis-pagos><h3 className="font-extrabold text-industrial-navy text-sm">Mis facturas y pagos</h3>
       <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left">Factura</th><th className="text-left">Fecha</th><th className="text-right">Total</th><th className="text-right">Retención</th><th className="text-right">A pagar</th><th className="text-left">Vence</th><th className="text-left">Estado</th></tr></thead>

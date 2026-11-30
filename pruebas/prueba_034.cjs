@@ -55,6 +55,12 @@ fs.writeFileSync('/tmp/factura_034.pdf', '%PDF-1.4\n1 0 obj<</Type/Catalog>>endo
   await pc.click('button:has-text("Aceptar factura")'); await pc.waitForSelector('text=Factura aceptada')
   await pc.waitForSelector('text=Factura que subió'); ok(true, 'aceptada, los archivos siguen a la vista')
 
+  // ------------------------------------------------ Cartera: sin OC queda en pendiente de gestión, con su PDF
+  await salir(pc); await ingresar(pc, 'gerente')
+  await pc.goto(BASE + '#/cartera/documentos'); await pc.click('button:has-text("Pendiente de gestión")')
+  await pc.waitForSelector('[data-factura="001-001-000000777"] >> text=Falta OC')
+  ok(await pc.locator('[data-factura="001-001-000000777"] button:has-text("Ver PDF")').count() === 1, 'la factura del proveedor está en pendiente de gestión con su PDF')
+  await foto(pc, 'cartera_gestion')
   ok(!errores.length, 'sin errores de JavaScript' + (errores.length ? ': ' + errores.join(' | ') : ''))
   await nav.close()
   console.log('PRUEBA 034 EN NAVEGADOR OK')
