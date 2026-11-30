@@ -35,7 +35,7 @@ do $$ declare q record; ok boolean := false; begin
   select * into q from v_ventas_cotizaciones limit 1;
   assert (select precio_lista from v_ventas_lineas where descripcion like 'LLA12%') = 365.90, 'llanta: 300 ÷ (1 − 18 %) = 365,85 → 365,90';
   assert (select precio_unitario from v_ventas_lineas where descripcion like 'LLA12%') = 347.61, 'con 5 % de descuento';
-  assert (select precio_lista from v_ventas_lineas where tipo = 'trabajo') = 72.75, 'mano de obra: 2 h × $20 ÷ (1 − 45 %) = 72,73 → 72,75';
+  assert (select precio_lista from v_ventas_lineas where tipo = 'trabajo') = 30, 'mano de obra: 2 h × $15 de la tarifa = $30 (el precio de la hora ya trae la ganancia)';
   assert q.con_descuento and q.costo is null, 'tiene descuento; Ventas no ve el costo';
   -- descuento que deja la línea sin rentabilidad
   begin perform guardar_cotizacion_venta(jsonb_build_object('cliente_id', q.cliente_id, 'vehiculo_texto', 'X', 'lineas', jsonb_build_array(

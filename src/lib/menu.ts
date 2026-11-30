@@ -34,6 +34,8 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Tablero de OT abiertas para asignar repuestos: cada línea genera la salida en el kardex con la OT, el móvil y el km.' },
   { k: 'friccion', n: 'Taller de fricción', icono: 'fa-compact-disc', ruta: '/friccion', ver: (r, t, _tl, fr) => operan(r) || t('bodega') || t('compras') || !!fr,
     descripcion: 'Reconstrucción de zapatas, tambores, discos y embragues.' },
+  { k: 'bodega_controlistas', n: 'Bodega de controlistas', icono: 'fa-toolbox', ruta: '/bodega-controlistas', ver: (r, t) => operan(r) || t('bodega') || t('actas'),
+    descripcion: 'Repuestos e insumos que llevan los controlistas para atender unidades fuera del taller.' },
   { k: 'bodega_soldadura', n: 'Bodega de soldadura', icono: 'fa-fire-burner', ruta: '/bodega-soldadura', ver: (r, t, tl) => operan(r) || t('bodega') || (r === 'lider_taller' && tl === 'soldadura'),
     descripcion: 'Insumos que bodega principal transfiere a soldadura, lo que soldadura usa (por OT o general) y lo que devuelve.' },
   { k: 'inventarios', n: 'Inventarios', icono: 'fa-warehouse', ruta: '/inventarios', ver: (r, t) => r === 'maestro' || t('bodega'),

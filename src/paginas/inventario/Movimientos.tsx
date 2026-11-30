@@ -11,6 +11,7 @@ import { supabase, ok } from '../../lib/supabase'
 import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from '../../components/ui'
 import { ChipsFiltro, PildoraTipo, TablaKardex, type Col } from '../../components/TablaKardex'
 import { useInventario } from '../Inventarios'
+import SalidasSyscompsa from './SalidasSyscompsa'
 
 type Listas = Record<string, string[]>
 const vacias: Listas = { motivo_llanta: [], kit_embrague: [], frenos: [], aceite: [], inyeccion: [] }
@@ -29,6 +30,7 @@ export default function Movimientos() {
   const [listas, setListas] = useState<Listas>(vacias)
   const [opciones, setOpciones] = useState<Opciones>({ moviles: [], proveedores: [], registros: [], llantas: [] })
   const [form, setForm] = useState<{ mov: Movimiento | null; dir: 'E' | 'S' } | null>(null)
+  const [syscompsa, setSyscompsa] = useState(false)
   const buscar = useMemo(() => indiceArticulos(saldos), [saldos])
   const [version, setVersion] = useState(0)
   const temporizador = useRef<number>()
@@ -52,7 +54,8 @@ export default function Movimientos() {
           <h3 className="font-extrabold text-industrial-navy">Movimientos — entradas y salidas desde el 1 de agosto</h3>
           <p className="text-xs text-slate-500">Las salidas a vehículos nacerán en la OT (pantalla de bodega, entrega 3b). Una salida sin OT exige el motivo en Observaciones.</p>
         </div>
-        {puede && <div className="flex gap-2">
+        {puede && <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-gris" onClick={() => setSyscompsa(true)}><i className="fa-solid fa-file-export text-industrial-blue" />Salidas masivas Syscompsa (S3)</button>
           <button type="button" className="btn-gris" onClick={() => setForm({ mov: null, dir: 'S' })}><i className="fa-solid fa-arrow-up text-industrial-red" />Salida con formulario</button>
           <button type="button" className="btn-gris" onClick={() => setForm({ mov: null, dir: 'E' })}><i className="fa-solid fa-arrow-down text-emerald-600" />Entrada con formulario</button>
         </div>}
@@ -65,6 +68,7 @@ export default function Movimientos() {
 
       {puede && <HojaRapida buscar={buscar} listas={listas} onGuardado={cambiado} recargarYa={recargar} />}
       <Historial version={version} registros={opciones.registros} costos={costos} onAbrir={m => setForm({ mov: m, dir: Number(m.entrada) > 0 ? 'E' : 'S' })} />
+      {syscompsa && <SalidasSyscompsa onCerrar={() => setSyscompsa(false)} onListo={cambiado} />}
       {form && <FormMovimiento mov={form.mov} dirInicial={form.dir} buscar={buscar} listas={listas} puede={puede}
         onCerrar={() => setForm(null)} onGuardado={cambiado} />}
     </div>

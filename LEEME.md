@@ -278,6 +278,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/029_clave_proveedor.sql` → **Run** (el proveedor también cambia su contraseña desde su portal).
    Y otra con `base_de_datos/030_ventas_editar.sql` → **Run** (corrige el error al editar una cotización de venta).
    Y otra con `base_de_datos/031_ventas_finalizar.sql` → **Run** (finalizar ventas con la guía del Syscompsa y el correo de descuento).
+   Y otra con `base_de_datos/032_ventas_tarifas.sql` → **Run** (mano de obra a $15 la hora sin margen encima, tarifas por tipo de cliente y reporte de ventas).
+   Y otra con `base_de_datos/033_bodegas_y_mas.sql` → **Run** (bodega de controlistas, nombre comercial del proveedor, proveedor en la reparación, revisión del técnico, piezas entre unidades y salidas masivas para el S3 del Syscompsa).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

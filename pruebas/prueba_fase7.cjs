@@ -18,7 +18,7 @@ async function salir(p) { await p.evaluate(() => { localStorage.clear(); session
 const dlg = p => p.locator('[role=dialog]').last()
 async function cotizar(p, proveedor, precios) {
   await p.click('button:has-text("Agregar cotización")')
-  await dlg(p).locator('.etiqueta:has-text("Proveedor") + select').selectOption({ label: proveedor })
+  await dlg(p).locator('input[aria-label="Proveedor"]').fill(proveedor); await dlg(p).locator('[data-lista-proveedores] button').first().click()
   await dlg(p).locator('.etiqueta:has-text("Plazo") + input').fill('3')
   const inputs = dlg(p).locator('input[aria-label^="Precio"]')
   for (let i = 0; i < precios.length; i++) await inputs.nth(i).fill(precios[i])

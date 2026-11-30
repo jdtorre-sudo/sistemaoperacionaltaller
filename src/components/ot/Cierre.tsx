@@ -2,6 +2,7 @@
 // Fase 4 de la OT: trabajos de terceros (segmento 7), control de calidad, acta de entrega,
 // cierre de la OT, costos e impresión de la OT y del acta.
 import { ModalInvitar } from '../../paginas/CompraDetalle'
+import SelectorProveedor from '../SelectorProveedor'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
@@ -161,7 +162,7 @@ function FormCotizacion({ linea, proveedores, iva, onCerrar, onGuardado }: { lin
   return (
     <Modal titulo={`Cotización · ${linea.descripcion}`} icono="fa-file-invoice-dollar" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Agregar</button></>}>
-      <Campo etiqueta="Proveedor"><select className="campo-texto" value={v.proveedor_id} onChange={set('proveedor_id')}><option value="" />{proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
+      <Campo etiqueta="Proveedor"><SelectorProveedor valor={v.proveedor_id} onChange={id => setV({ ...v, proveedor_id: id })} /></Campo>
       <div className="grid grid-cols-3 gap-3">
         <Campo etiqueta="Subtotal"><input className="campo-texto" inputMode="decimal" value={v.subtotal} onChange={set('subtotal')} /></Campo>
         <Campo etiqueta="IVA %"><input className="campo-texto" inputMode="decimal" value={v.iva_pct} onChange={set('iva_pct')} /></Campo>

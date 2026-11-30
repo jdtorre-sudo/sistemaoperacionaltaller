@@ -33,7 +33,7 @@ const dialogo = p => p.locator('[role=dialog]')
   await pc.waitForSelector('text=Repuestos e insumos (segmento 6)'); await pc.waitForSelector('text=Todavía no se han despachado')
 
   // Despacho 1: ATF al trabajo de kit de embrague → autollenado del componente
-  await pc.click('button:has-text("Despachar repuesto")'); await pc.waitForSelector('text=Despachar repuesto ·')
+  await pc.click('button:has-text("Un repuesto")'); await pc.waitForSelector('text=Despachar repuesto ·')
   await dialogo(pc).locator('input[placeholder^="Escriba el código"]').fill('ATF')
   await dialogo(pc).locator('button').filter({ hasText: 'HIDRAULICO ATF' }).first().click()
   await dialogo(pc).locator('.etiqueta:has-text("Cantidad") + input').fill('2')
@@ -51,7 +51,7 @@ const dialogo = p => p.locator('[role=dialog]')
   ok(await pc.locator('tbody tr').filter({ hasText: 'HIDRAULICO ATF' }).count() === 1, 'línea 1 despachada y visible en el segmento 6')
 
   // Despacho 2: sin trabajo concreto → taller manual; sin técnico → avisa
-  await pc.click('button:has-text("Despachar repuesto")'); await pc.waitForSelector('text=Despachar repuesto ·')
+  await pc.click('button:has-text("Un repuesto")'); await pc.waitForSelector('text=Despachar repuesto ·')
   await dialogo(pc).locator('input[placeholder^="Escriba el código"]').fill('CANDADO')
   await dialogo(pc).locator('[role=dialog] button, button').filter({ hasText: 'CANDADO' }).first().click()
   await dialogo(pc).locator('.etiqueta:has-text("Trabajo al que va") + select').selectOption('')

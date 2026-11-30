@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Ficha de una solicitud de compra: líneas, cuadro comparativo, aprobación, OC de Alpwin, recepciones y factura.
 import Fotos from '../components/Fotos'
+import SelectorProveedor, { nombreProveedor, type ProveedorCorto } from '../components/SelectorProveedor'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
@@ -197,10 +199,10 @@ function ModalSimple({ titulo, campos, onCerrar, onGuardar }: { titulo: string; 
 
 function ModalCotizacion({ sol, lineas, cot, items, onCerrar, onGuardado }: { sol: string; lineas: LineaCompra[]; cot: R | null; items: R[]; onCerrar: () => void; onGuardado: () => Promise<void> }) {
   const msg = useMensaje()
-  const [provs, setProvs] = useState<{ id: string; nombre: string }[]>([])
   const [v, setV] = useState({ proveedor_id: cot?.proveedor_id || '', referencia: cot?.referencia || '', plazo: cot?.plazo_entrega_dias != null ? String(cot.plazo_entrega_dias) : '', iva: cot ? String(cot.iva_pct) : '15', observacion: cot?.observacion || '' })
   const [precios, setPrecios] = useState<Record<string, string>>(() => Object.fromEntries(lineas.map(l => [l.id, cot ? String(items.find(i => i.cotizacion_id === cot.id && i.linea_id === l.id)?.precio_unitario ?? '') : ''])))
-  useEffect(() => { leerProveedores().then(setProvs).catch(() => setProvs([])) }, [])
+  // Si al pedir se eligió proveedor (ej. reparaciones), se propone
+  useEffect(() => { if (!cot) supabase.from('compras_solicitudes').select('proveedor_id').eq('id', sol).single().then(r => { const pid = (r.data as R)?.proveedor_id; if (pid) setV(x => x.proveedor_id ? x : { ...x, proveedor_id: pid }) }) }, [])
   const sub = lineas.reduce((a, l) => a + (pNum(precios[l.id]) || 0) * Number(l.cantidad), 0), tot = sub * (1 + (pNum(v.iva) || 0) / 100)
   async function guardar() {
     msg.limpiar()
@@ -214,7 +216,7 @@ function ModalCotizacion({ sol, lineas, cot, items, onCerrar, onGuardado }: { so
     <Modal titulo={cot ? 'Editar cotización' : 'Agregar cotización'} icono="fa-file-invoice" ancho="max-w-2xl" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Guardar</button></>}>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Proveedor"><select className="campo-texto" value={v.proveedor_id} onChange={e => setV({ ...v, proveedor_id: e.target.value })}><option value="">— Elija —</option>{provs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
+        <Campo etiqueta="Proveedor"><SelectorProveedor valor={v.proveedor_id} onChange={id => setV({ ...v, proveedor_id: id })} /></Campo>
         <Campo etiqueta="N.º de cotización / referencia"><input className="campo-texto" value={v.referencia} onChange={e => setV({ ...v, referencia: e.target.value })} /></Campo>
         <Campo etiqueta="Plazo de entrega (días)"><input className="campo-texto" inputMode="numeric" value={v.plazo} onChange={e => setV({ ...v, plazo: e.target.value })} /></Campo>
         <Campo etiqueta="IVA %"><input className="campo-texto" inputMode="decimal" value={v.iva} onChange={e => setV({ ...v, iva: e.target.value })} /></Campo>
@@ -309,7 +311,7 @@ function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string
       <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{provs.map(p => (
         <label key={p.id} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (ya.includes(p.id) ? 'opacity-50' : 'border-slate-200')}>
           <input type="checkbox" disabled={ya.includes(p.id)} checked={sel.has(p.id)} onChange={e => { const s = new Set(sel); if (e.target.checked) s.add(p.id); else s.delete(p.id); setSel(s) }} />
-          {p.nombre}{ya.includes(p.id) && ' (ya invitado)'}</label>))}</div>
+          {nombreProveedor(p as ProveedorCorto)}{ya.includes(p.id) && ' (ya invitado)'}</label>))}</div>
       <Campo etiqueta="Mensaje (opcional)"><input className="campo-texto" value={v.mensaje} onChange={e => setV({ ...v, mensaje: e.target.value })} /></Campo>
       <Campo etiqueta="Fecha límite (opcional)"><input type="date" className="campo-texto" value={v.limite} onChange={e => setV({ ...v, limite: e.target.value })} /></Campo>
       {msg.vista}

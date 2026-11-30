@@ -47,5 +47,5 @@ export async function leerCompra(id: string) {
   ])
   return { c: { ...c, ...sol }, lineas, cots, items, recs, ritems, invs }
 }
-export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; tipo: string }[]
+export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, nombre_comercial, ruc, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string }[]
 export const accion = (fn: string, args: Record<string, unknown>) => rpc(fn, args)

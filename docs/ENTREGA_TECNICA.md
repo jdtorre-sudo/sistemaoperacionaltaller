@@ -8,7 +8,7 @@ Documentos que acompañan a este:
 |---|---|
 | `referencias/especificacion_v1.md` | La especificación funcional acordada con el usuario: módulos, roles y decisiones de negocio. |
 | `LEEME.md` | Manual de instalación y de uso, paso a paso, escrito para el usuario no técnico. |
-| `docs/DICCIONARIO_DATOS.md` | Las 116 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
+| `docs/DICCIONARIO_DATOS.md` | Las 118 tablas con cada columna y su significado. Se genera desde la vista `v_diccionario_datos`. |
 | `referencias/*.html` | Maquetas originales del usuario: soldadura, portal del técnico y kardex de bodega. Son la referencia visual obligatoria. `kardex_bodega.html` es además la fuente de los cálculos del kardex. |
 
 ---
@@ -149,6 +149,8 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 029 | `antes_de_cada_consulta()` deja al proveedor usar `puede_cambiar_mi_clave` y `registrar_cambio_clave`. |
 | 030 | `ventas_cotizacion_lineas` con anulación: al editar una cotización las líneas anteriores se anulan (antes se intentaba borrar y la regla de no borrar lo impedía); `v_ventas_lineas`, totales y `tablero_ventas` usan solo las vigentes. |
 | 031 | Ventas: estado `finalizada` con `guia_syscompsa` (única), `correo_descuento`, `finalizada_en/por`; `finalizar_venta()`; parámetro `venta_correo_descuento`; tablero cuenta las finalizadas. |
+| 032 | Ventas: `ventas_tarifas` (precio de la hora por taller, por defecto) y `ventas_tarifa_margenes` (márgenes propios por línea); `clientes.tarifa_id`, `ventas_cotizaciones.tarifa_id`; mano de obra = horas × precio de la hora (sin margen); `precios_venta(cliente, items)`; `reporte_ventas()` con costo de venta, utilidad y desgloses. |
+| 033 | `proveedores.nombre_comercial`; `compras_solicitudes.proveedor_id` + `asignar_proveedor_solicitud()`; `bodega_controlistas` (transferencia/consumo/devolución; el consumo exige `vehiculo_id` y liga la OT abierta) con `transferir_a_controlistas`, `consumir_controlistas`, `devolver_de_controlistas`, `anular_mov_controlistas`, `v_bodega_controlistas`, `v_saldos_controlistas`; `ordenes_trabajo.revision_por/revision_en` + `guardar_revision_ot()` (técnico y líder); `piezas_entre_unidades` (por_reponer/repuesta/no_se_repone) con sus funciones y `v_piezas_entre_unidades`; `salidas_syscompsa(desde, hasta)` y `marcar_s3_masivo(ids, s3)`; `v_ot_costos` suma el consumo de controlistas. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -250,9 +252,11 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_fase11.sql` | — | Fase 11 (líder, bodega de soldadura, horas extras, nómina) |
 | `prueba_fase12.sql` | — | Fase 12 (gerente, ventas, parados, cuadrilla, tablero del día, cartera) |
 | `prueba_friccion.sql` | — | Taller de fricción (permisos, insumos, entregas, costo a la OT, ahorro) |
+| `prueba_ventas_tarifas.sql` | — | Mano de obra por hora, tarifas por tipo de cliente y reporte de ventas |
+| `prueba_033.sql` | — | Bodega de controlistas, nombre comercial, proveedor en reparación, revisión del técnico, piezas entre unidades, salidas para el S3 |
 | `prueba_ventas_editar.sql` | — | Editar una cotización de venta (agregar y quitar líneas) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
-| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

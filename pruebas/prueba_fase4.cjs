@@ -41,8 +41,7 @@ async function firmar(p, canvas) {
   await dlg(pc).locator('button:has-text("Guardar")').click(); await pc.waitForSelector('text=Trabajo de tercero agregado')
   for (const [i, monto] of [[0, '120'], [1, '95']]) {
     await s7.locator('button:has-text("Cotización")').click()
-    const pid = await dlg(pc).locator('.etiqueta:has-text("Proveedor") + select option').nth(i + 1).getAttribute('value')
-    await dlg(pc).locator('.etiqueta:has-text("Proveedor") + select').selectOption(pid)
+    await dlg(pc).locator('input[aria-label="Proveedor"]').click(); await dlg(pc).locator('[data-lista-proveedores] button').nth(i).click()
     await dlg(pc).locator('.etiqueta:has-text("Subtotal") + input').fill(monto)
     await dlg(pc).locator('button:has-text("Agregar")').click(); await pc.waitForSelector('[role=dialog]', { state: 'detached' })
   }

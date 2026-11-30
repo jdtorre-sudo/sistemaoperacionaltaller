@@ -10,6 +10,9 @@ import { ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, 
 import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
+import Checklist from '../components/Checklist'
+import DiagramaDanos from '../components/Diagrama'
+import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { FriccionEnOT } from './Friccion'
@@ -46,6 +49,7 @@ export default function OrdenDetalle() {
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
+  const [revision, setRevision] = useState(false)
   const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud'>(null)
 
   async function cargar() {
@@ -140,8 +144,12 @@ export default function OrdenDetalle() {
             return <Pildora key={c.item_checklist_id} tipo={c.resultado === 'ok' ? 'ok' : c.resultado === 'falta' ? 'alerta' : 'mal'}>{it?.nombre}: {nombreResultado(c.resultado)}{c.observacion ? ` (${c.observacion})` : ''}</Pildora> })}</div></div>}
         {d.danos.length > 0 && <div className="text-xs"><p className="font-bold text-slate-600 uppercase mb-1">Daños registrados</p>
           {d.danos.map(x => <p key={x.id}><span className="bg-red-700 text-white rounded-full px-1.5 font-bold mr-1">{x.numero_marca}</span>{nombreDano(x.tipo_dano)} · {x.vista} · {x.descripcion || 'sin descripción'}</p>)}</div>}
-        <Fotos titulo="Fotos de la recepción" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede} />
+        {ot.vehiculo_id && !cerrada && (opera || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) &&
+          <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-rojo" onClick={() => setRevision(true)}><i className="fa-solid fa-list-check" />{d.checklist.length ? 'Completar o corregir la revisión' : 'Hacer la revisión (checklist y daños)'}</button>
+            {(ot as any).revision_en && <span className="text-[11px] text-slate-500">Última revisión: {fechaHora((ot as any).revision_en)}</span>}</div>}
+        <Fotos titulo="Fotos de la recepción" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')} />
       </Segmento>
+      {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
 
       {/* LLANTAS */}
       {ot.vehiculo_id && <Segmento n="LL" titulo="Llantas" icono="fa-circle-dot" estado="Por posición" tono="info" abierto={false}>
@@ -351,6 +359,39 @@ function ModalLinea({ titulo, onCerrar, onGuardar }: { titulo: string; onCerrar:
       <Campo etiqueta="Descripción"><input autoFocus className="campo-texto" value={d} onChange={e => setD(e.target.value)} /></Campo>
       <Campo etiqueta="Taller"><div className="flex gap-1.5">{TALLERES.map(x => <button type="button" key={x.k} onClick={() => setT(x.k)}
         className={'flex-1 py-2 border rounded-xl text-xs font-bold ' + (t === x.k ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-slate-50 text-slate-700 border-slate-200')}>{x.n}</button>)}</div></Campo>
+    </Modal>
+  )
+}
+
+/** Revisión de la unidad (checklist de recepción y daños): la hace el técnico desde su usuario o quien opera la OT. */
+function ModalRevision({ ot, cat, checklist, danos, onCerrar, onListo }: { ot: any; cat: Catalogos; checklist: any[]; danos: any[]; onCerrar: () => void; onListo: () => Promise<void> }) {
+  const veh = cat.vehiculos.find(v => v.id === ot.vehiculo_id)
+  const tv = cat.tipos.find(t => t.id === veh?.tipo_vehiculo_id)
+  const [valores, setValores] = useState<FilaChecklist[]>(() => checklist.map(c => ({ item_checklist_id: c.item_checklist_id, resultado: c.resultado, observacion: c.observacion || '' })))
+  const [nuevos, setNuevos] = useState<Dano[]>([])
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const items = cat.items.filter(i => i.activo !== false)
+  const hechos = valores.filter(v => v.resultado).length
+  async function guardar() {
+    setError('')
+    const sinObs = valores.find(c => c.resultado && c.resultado !== 'ok' && !c.observacion?.trim())
+    if (sinObs) { setError('Escriba una observación en los puntos marcados como Falta o Dañado.'); return }
+    setOcupado(true)
+    const r = await supabase.rpc('guardar_revision_ot', { p: { orden_trabajo_id: ot.id, checklist: valores.filter(v => v.resultado), danos: nuevos } })
+    setOcupado(false)
+    if (r.error) { setError(mensajeError(r.error)); return }
+    await onListo()
+  }
+  return (
+    <Modal titulo={`Revisión de la unidad · ${ot.numero}`} icono="fa-list-check" ancho="max-w-4xl" onCerrar={onCerrar}
+      pie={<><span className="text-xs text-slate-500 mr-auto">{hechos} de {items.length} puntos revisados{nuevos.length ? ` · ${nuevos.length} daño(s) nuevo(s)` : ''}</span>
+        <button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}>Guardar revisión</button></>}>
+      <p className="text-xs text-slate-500">Marque cada punto: OK, falta o dañado (con observación). Toque el dibujo para marcar golpes o daños nuevos. Lo que ya estaba marcado se puede corregir.</p>
+      <div data-revision-checklist><Checklist items={items} valores={valores} onChange={setValores} /></div>
+      {tv && <details className="bg-slate-50 rounded-2xl border border-slate-200 p-3" open={danos.length === 0}><summary className="cursor-pointer text-xs font-bold text-slate-700 uppercase">Daños ({danos.length} ya registrados{nuevos.length ? ` + ${nuevos.length} nuevos` : ''})</summary>
+        <div className="mt-2"><DiagramaDanos diagrama={tv.diagrama} danos={nuevos} previos={danos as Dano[]} onChange={setNuevos} numeroInicial={Math.max(0, ...danos.map((x: any) => Number(x.numero_marca) || 0)) + 1} /></div></details>}
+      {error && <Aviso tipo="mal">{error}</Aviso>}
     </Modal>
   )
 }

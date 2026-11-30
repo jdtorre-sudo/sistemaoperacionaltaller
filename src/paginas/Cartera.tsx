@@ -2,6 +2,7 @@
 // Cartera por pagar del taller: facturas de proveedores (de compras y terceros con XML, o manuales), retenciones automáticas,
 // criticidad A/B/C, calendario, plan de pagos semanal (aprueba maestro o gerente) y registro del pago hecho por otro departamento.
 import { useEffect, useMemo, useState } from 'react'
+import SelectorProveedor from '../components/SelectorProveedor'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
@@ -144,7 +145,7 @@ function ModalFactura({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
     <Modal titulo="Factura de proveedor" icono="fa-file-invoice" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={async () => { try { await rpc('registrar_documento_cartera', { p: { ...v, total: pNum(v.total), concepto: v.concepto || null } }); await onListo() } catch (e) { msg.mal((e as Error).message) } }}>Guardar</button></>}>
       <Campo etiqueta="XML de la factura electrónica"><input type="file" accept=".xml" aria-label="XML" className="campo-texto" onChange={e => void cargarXml(e.target.files?.[0])} /></Campo>
-      <Campo etiqueta="Proveedor"><select aria-label="Proveedor" className="campo-texto" value={v.proveedor_id} onChange={e => setV({ ...v, proveedor_id: e.target.value })}><option value="">— Elija —</option>{provs.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
+      <Campo etiqueta="Proveedor"><SelectorProveedor valor={v.proveedor_id} onChange={id => setV({ ...v, proveedor_id: id })} /></Campo>
       <div className="grid grid-cols-3 gap-3"><Campo etiqueta="Número"><input aria-label="Número de factura" className="campo-texto" value={v.numero} onChange={e => setV({ ...v, numero: e.target.value })} /></Campo>
         <Campo etiqueta="Fecha"><input type="date" className="campo-texto" value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
         <Campo etiqueta="Total con IVA"><input aria-label="Total" className="campo-texto" inputMode="decimal" value={v.total} onChange={e => setV({ ...v, total: e.target.value })} /></Campo></div>

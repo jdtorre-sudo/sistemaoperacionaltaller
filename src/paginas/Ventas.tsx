@@ -11,18 +11,17 @@ import { fecha, nombreTaller } from '../lib/formato'
 import { fM, fN, norm, pNum } from '../lib/inventario'
 import { rpc } from '../lib/personal'
 import { datosHtml, esc, imprimirDocumento, seccionHtml, tablaHtml } from '../lib/imprimir'
-import { exportarExcel, exportarPDF, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
-import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
-import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
+import { ChipsFiltro } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
+import { ReporteVentas, TarifasVenta, leerTarifas } from './VentasTarifas'
 
 type R = any
 const EST: Record<string, [string, 'neutro' | 'alerta' | 'info' | 'ok' | 'mal' | 'marino']> = {
   borrador: ['Borrador', 'neutro'], por_aprobar: ['Descuento por aprobar', 'alerta'], enviada: ['Enviada al cliente', 'info'], vencida: ['Vencida', 'mal'],
   aceptada: ['Aceptada: por finalizar', 'marino'], rechazada: ['Rechazada', 'mal'], facturada: ['Facturada: por finalizar', 'marino'], finalizada: ['Finalizada', 'ok']
 }
-const PEST = [{ k: 'cotizaciones', n: 'Cotizaciones', i: 'fa-file-invoice-dollar' }, { k: 'tablero', n: 'Tablero', i: 'fa-chart-pie' }, { k: 'precios', n: 'Líneas y márgenes', i: 'fa-percent' }]
+const PEST = [{ k: 'cotizaciones', n: 'Cotizaciones', i: 'fa-file-invoice-dollar' }, { k: 'tablero', n: 'Reporte de ventas', i: 'fa-chart-line' }, { k: 'tarifas', n: 'Tarifas por tipo de cliente', i: 'fa-tags' }, { k: 'precios', n: 'Líneas y márgenes', i: 'fa-percent' }]
 
 export default function Ventas() {
   const { pestana } = useParams()
@@ -33,11 +32,11 @@ export default function Ventas() {
   if (!PEST.some(x => x.k === p)) return <Navigate to="/ventas" replace />
   return (
     <section className="space-y-5">
-      <TituloSeccion icono="fa-hand-holding-dollar" titulo="Ventas de servicios de mantenimiento" subtitulo="Cotizaciones a clientes externos con repuestos del kardex y trabajos del catálogo. Precio = costo ÷ (1 − margen de la línea). Descuentos hasta el mínimo rentable, aprobados por el maestro o el gerente. La factura la emite facturación en Alpwin." />
+      <TituloSeccion icono="fa-hand-holding-dollar" titulo="Ventas de servicios de mantenimiento" subtitulo="Cotizaciones a clientes externos con repuestos del kardex y trabajos del catálogo. Repuestos: costo ÷ (1 − margen de la línea). Mano de obra: horas × precio de la hora de la tarifa del cliente. Descuentos hasta el mínimo rentable, aprobados por el maestro o el gerente." />
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto">
         {PEST.map(x => <button key={x.k} onClick={() => nav(x.k === 'cotizaciones' ? '/ventas' : `/ventas/${x.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (x.k === p ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${x.i}`} />{x.n}</button>)}
       </div>
-      {p === 'cotizaciones' ? <Cotizaciones /> : p === 'tablero' ? <TableroVentas /> : <Lineas />}
+      {p === 'cotizaciones' ? <Cotizaciones /> : p === 'tablero' ? <ReporteVentas /> : p === 'tarifas' ? <TarifasVenta /> : <Lineas />}
     </section>
   )
 }
@@ -98,6 +97,17 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
   const [lineasVenta, setLineasVenta] = useState<R[]>([])
   const cargarClientes = () => supabase.from('clientes').select('id, nombre, ruc, tipo').eq('activo', true).order('nombre').then(r => setClientes((r.data || []) as R[]))
   useEffect(() => { cargarCatalogos().then(c => { setCat(c); if (inicial.vehiculo_id) setVeh(c.vehiculos.find(x => x.id === inicial.vehiculo_id) || null) }); void cargarClientes(); supabase.from('lineas_venta').select('id, nombre, tipo').eq('activo', true).order('orden').then(r => setLineasVenta((r.data || []) as R[])) }, [])
+  // Los precios dependen de la tarifa del cliente: se recalculan al cambiar de cliente o agregar líneas
+  const [tarifa, setTarifa] = useState<string>('')
+  const claveItems = lineas.filter(l => l.tipo !== 'libre').map(l => `${l.tipo}:${l.articulo_id || l.intervencion_id}`).join(',')
+  useEffect(() => {
+    const items = lineas.filter(l => l.tipo !== 'libre').map(l => ({ tipo: l.tipo, id: l.articulo_id || l.intervencion_id }))
+    rpc('precios_venta', { p_cliente: v.cliente_id || null, p_items: items }).then((r: R) => {
+      setTarifa(r?.tarifa || '')
+      const m = new Map<string, R>((r?.items || []).map((x: R) => [`${x.tipo}:${x.id}`, x]))
+      setLineas(ls => ls.map(l => { const x = m.get(`${l.tipo}:${l.articulo_id || l.intervencion_id}`); return x && (Number(x.precio_lista) !== l.precio_lista || Number(x.precio_minimo) !== l.precio_minimo) ? { ...l, precio_lista: Number(x.precio_lista), precio_minimo: Number(x.precio_minimo) } : l }))
+    }).catch(() => undefined)
+  }, [v.cliente_id, claveItems])
   const pu = (l: Linea) => Math.round(l.precio_lista * (1 - (pNum(l.descuento_pct) || 0) / 100) * 100) / 100
   const subtotal = lineas.reduce((a, l) => a + pu(l) * (pNum(l.cantidad) || 0), 0)
   const lista = lineas.reduce((a, l) => a + l.precio_lista * (pNum(l.cantidad) || 0), 0)
@@ -123,6 +133,7 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
       <div className="grid sm:grid-cols-3 gap-3">
         <Campo etiqueta="Cliente"><div className="flex gap-1"><select aria-label="Cliente" className="campo-texto" value={v.cliente_id} onChange={e => setV({ ...v, cliente_id: e.target.value })}><option value="">— Elija —</option>
           {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.ruc ? ` · ${c.ruc}` : ''}</option>)}</select><button type="button" className="btn-gris !px-2" title="Cliente nuevo" onClick={() => setNuevoCli(true)}><i className="fa-solid fa-plus" /></button></div></Campo>
+        {tarifa && <p className="sm:col-span-3 -mt-1 text-[11px] text-slate-500" data-tarifa-cliente>Precios con la tarifa <b>{tarifa}</b> (tipo de cliente).</p>}
         <Campo etiqueta="Unidad de la flota (rentada)"><BuscadorVehiculo cat={cat} valor={veh} onChange={setVeh} /></Campo>
         <Campo etiqueta="…o unidad del cliente (placa, marca, modelo)"><input aria-label="Unidad del cliente" className="campo-texto" value={v.vehiculo_texto} onChange={e => setV({ ...v, vehiculo_texto: e.target.value })} /></Campo>
       </div>
@@ -189,9 +200,13 @@ function BuscarItem({ tipo, onCerrar, onElegir }: { tipo: 'articulo' | 'trabajo'
 function NuevoCliente({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (id: string) => Promise<void> }) {
   const msg = useMensaje()
   const [v, setV] = useState({ nombre: '', ruc: '', tipo: 'particular', telefono: '', correo: '', direccion: '', contacto: '' })
+  const [tarifas, setTarifas] = useState<R[]>([])
+  const [tar, setTar] = useState('')
+  useEffect(() => { leerTarifas().then(setTarifas).catch(() => undefined) }, [])
+  const tarifaSugerida = (tipo: string) => tarifas.find(t => t.nombre === (tipo === 'particular' ? 'PARTICULARES' : 'EMPRESAS'))?.id || ''
   async function guardar() {
     if (!v.nombre.trim()) { msg.mal('Escriba el nombre.'); return }
-    const r = await supabase.from('clientes').insert({ ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() || null])), tipo: v.tipo }).select('id').single()
+    const r = await supabase.from('clientes').insert({ ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() || null])), tipo: v.tipo, tarifa_id: (tar || tarifaSugerida(v.tipo)) || null }).select('id').single()
     if (r.error) { msg.mal(r.error.message); return }
     await onCreado((r.data as R).id)
   }
@@ -207,6 +222,7 @@ function NuevoCliente({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: 
         <Campo etiqueta="Correo"><input className="campo-texto" value={v.correo} onChange={e => setV({ ...v, correo: e.target.value })} /></Campo>
       </div>
       <Campo etiqueta="Dirección"><input className="campo-texto" value={v.direccion} onChange={e => setV({ ...v, direccion: e.target.value })} /></Campo>
+      <Campo etiqueta="Tarifa (tipo de cliente)"><select className="campo-texto" aria-label="Tarifa del cliente" value={tar || tarifaSugerida(v.tipo)} onChange={e => setTar(e.target.value)}><option value="">Por defecto</option>{tarifas.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></Campo>
       {msg.vista}
     </Modal>
   )
@@ -295,35 +311,6 @@ function ModalFinalizar({ c, onCerrar, onListo }: { c: R; onCerrar: () => void; 
   )
 }
 
-// ======================================================================= Tablero
-function TableroVentas() {
-  const per = usePeriodo('mes')
-  const { perfil } = useSesion()
-  const [d, setD] = useState<R | null>(null)
-  useEffect(() => { setD(null); rpc('tablero_ventas', { p_desde: per.desde, p_hasta: per.hasta }).then(setD) }, [per.desde, per.hasta])
-  const kpis = (): Kpi[] => d ? [['Cotizado', Number(d.cotizado)], ['Aceptado', Number(d.aceptado)], ['Tasa de cierre %', d.cotizaciones ? Math.round(d.aceptadas / d.cotizaciones * 1000) / 10 : 0], ['Facturado', Number(d.facturado)], ['Por facturar', Number(d.por_facturar)], ['Descuentos dados', Number(d.descuento)], ...(d.margen_pct != null ? [['Margen aceptado %', Number(d.margen_pct)] as Kpi] : [])] : []
-  const secs = (): Seccion[] => d ? [{ titulo: 'Por cliente', cab: ['Cliente', 'Cotizaciones', 'Cotizado', 'Aceptado'], num: [1, 2, 3], filas: d.por_cliente.map((x: R) => [x.cliente, x.n, Number(x.cotizado), Number(x.aceptado || 0)]) },
-    { titulo: 'Por línea', cab: ['Línea', 'Venta aceptada'], num: [1], filas: d.por_linea.map((x: R) => [x.linea, Number(x.venta)]) }, { titulo: 'Rechazos', cab: ['Cotización', 'Motivo'], filas: d.motivos_rechazo.map((x: R) => [x.numero, x.motivo_rechazo]) }] : []
-  const maxC = Math.max(0, ...(d?.por_cliente || []).map((x: R) => Number(x.cotizado))), maxL = Math.max(0, ...(d?.por_linea || []).map((x: R) => Number(x.venta)))
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">{per.vista}<BotonesExportar deshabilitado={!d} excel={() => exportarExcel(`ventas_${per.desde}`, 'VENTAS DE SERVICIOS', per.label, kpis(), secs())} pdf={() => exportarPDF('Ventas de servicios de mantenimiento', per.label, kpis(), secs(), perfil?.nombre_completo)} /></div>
-      {!d ? <Cargando /> : <>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-          <Tarjeta k="Cotizado" v={fM(d.cotizado)} s={`${d.cotizaciones} cotizaciones`} tono="azul" />
-          <Tarjeta k="Aceptado" v={fM(d.aceptado)} s={`tasa de cierre ${d.cotizaciones ? fN(d.aceptadas / d.cotizaciones * 100, 1) : 0} %`} tono="ok" />
-          <Tarjeta k="Facturado" v={fM(d.facturado)} s="en el período" />
-          <Tarjeta k="Por facturar" v={fM(d.por_facturar)} s="aceptado sin factura" tono="alerta" />
-          <Tarjeta k={d.margen_pct != null ? 'Margen' : 'Descuentos'} v={d.margen_pct != null ? `${fN(d.margen_pct, 1)} %` : fM(d.descuento)} s={d.margen_pct != null ? `descuentos ${fM(d.descuento)}` : `${d.por_aprobar} por aprobar`} />
-        </div>
-        <div className="grid lg:grid-cols-2 gap-4">
-          <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Por cliente</h3>{d.por_cliente.map((x: R) => <BarraH key={x.cliente} k={x.cliente} v={Number(x.cotizado)} max={maxC} texto={`${fM(x.cotizado)} · aceptado ${fM(x.aceptado || 0)}`} />)}{!d.por_cliente.length && <p className="text-xs text-slate-400">Sin cotizaciones.</p>}</div>
-          <div className="tarjeta p-4 space-y-2"><h3 className="font-extrabold text-industrial-navy text-sm">Venta aceptada por línea</h3>{d.por_linea.map((x: R) => <BarraH key={x.linea} k={x.linea} v={Number(x.venta)} max={maxL} texto={fM(x.venta)} />)}{!d.por_linea.length && <p className="text-xs text-slate-400">Sin ventas aceptadas.</p>}</div>
-        </div>
-      </>}
-    </div>
-  )
-}
 
 // ======================================================================= Líneas y márgenes (edita el maestro)
 function Lineas() {
@@ -338,7 +325,7 @@ function Lineas() {
   return (
     <div className="space-y-3">
       <Aviso tipo="info"><b>Cómo se calcula el precio:</b> con margen sobre el precio de venta, precio = costo ÷ (1 − margen). Con 30 %, un repuesto de $100 se vende a $142,86 y de cada venta queda 30 % de ganancia.
-        Si solo se sumara 30 % al costo ($130), la ganancia real sería 23 %: por eso no se usa. Mano de obra: horas estándar × costo de la hora (Maestros → Parámetros) con el margen de su línea.</Aviso>
+        Si solo se sumara 30 % al costo ($130), la ganancia real sería 23 %: por eso no se usa. <b>Mano de obra:</b> horas estándar × el precio de la hora de la tarifa del cliente (pestaña Tarifas; ya trae la ganancia). En sus líneas solo cuenta el margen mínimo, que limita el descuento. Cada tarifa puede tener márgenes propios.</Aviso>
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-lineas>
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Línea</th><th className="p-2 text-right">Margen objetivo %</th><th className="p-2 text-right">Margen mínimo %</th><th className="p-2 text-right">Costo $100 se vende a</th><th className="p-2 text-right">Descuento máximo</th><th className="p-2 text-left">Palabras para asignar artículos</th><th /></tr></thead>
         <tbody className="divide-y divide-slate-100">{l.map(x => { const e = ed[x.id]; const v = e || x; return <tr key={x.id}>

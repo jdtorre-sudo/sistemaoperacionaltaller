@@ -12,6 +12,7 @@ import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useT
 import { supabase } from '../lib/supabase'
 import CajaChica from './CajaChica'
 import AnalisisCompras from './AnalisisCompras'
+import SelectorProveedor from '../components/SelectorProveedor'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 
@@ -109,6 +110,8 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
   const [arts, setArts] = useState<SaldoArticulo[]>([])
   const [vehs, setVehs] = useState<{ id: string; codigo: string }[]>([])
   const [ocupado, setOcupado] = useState(false)
+  const [proveedor, setProveedor] = useState('')
+  useEffect(() => { if (inicial?.c.id) supabase.from('compras_solicitudes').select('proveedor_id').eq('id', inicial.c.id).single().then(r => setProveedor((r.data as R)?.proveedor_id || '')) }, [])
   const [v, setV] = useState({ tipo: inicial?.c.tipo || (sugeridas?.length ? 'insumo' : 'repuesto'), prioridad: inicial?.c.prioridad || (ot?.inmovilizado ? 'alta' : 'media'), taller: inicial?.c.taller || '',
     vehiculo_id: inicial?.c.vehiculo_id || '', justificacion: inicial?.c.justificacion || (sugeridas?.length ? 'Reposición sugerida por el análisis de compras (consumo, tiempo de entrega y mantenimientos próximos)' : ''), esperando: !!ot && ot.estado !== 'esperando_repuestos' })
   const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: l.unidad, observacion: l.observacion || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia(), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
@@ -138,6 +141,7 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
       const r = await accion('guardar_solicitud_compra', { p: { id: inicial?.c.id || null, orden_trabajo_id: ot?.id || inicial?.c.orden_trabajo_id || null, tipo: v.tipo, prioridad: v.prioridad,
         taller: v.taller || null, vehiculo_id: v.vehiculo_id || null, justificacion: v.justificacion, esperando_repuestos: v.esperando,
         lineas: ls.map(l => ({ id: l.id || null, articulo_id: l.articulo_id || null, descripcion: l.articulo_id ? null : l.texto.trim(), cantidad: l.cantidad.replace(',', '.'), unidad: l.unidad, observacion: l.observacion })) } }) as R
+      if (proveedor || inicial) await accion('asignar_proveedor_solicitud', { p_id: r.id, p_proveedor: proveedor || null }).catch(() => undefined)
       onGuardado(r.id); onCerrar()
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
@@ -151,6 +155,7 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
         {!ot && !inicial?.c.orden_trabajo_id && <Campo etiqueta="Unidad (opcional)"><input className="campo-texto" list="dl-veh-compra" value={vehs.find(x => x.id === v.vehiculo_id)?.codigo || ''}
           onChange={e => setV({ ...v, vehiculo_id: vehs.find(x => x.codigo.toUpperCase() === e.target.value.toUpperCase())?.id || '' })} /><datalist id="dl-veh-compra">{vehs.map(x => <option key={x.id} value={x.codigo} />)}</datalist></Campo>}
       </div>
+      {v.tipo === 'reparacion' && <Campo etiqueta="Proveedor que hace la reparación"><SelectorProveedor valor={proveedor} onChange={setProveedor} /></Campo>}
       <Campo etiqueta="Para qué / justificación"><input className="campo-texto" value={v.justificacion} onChange={e => setV({ ...v, justificacion: e.target.value })} placeholder="Ej. No hay en bodega; la unidad está parada" /></Campo>
       <div className="space-y-2">
         <div className="flex items-center gap-2"><p className="etiqueta !mb-0">Qué se compra</p><span className="flex-1" />

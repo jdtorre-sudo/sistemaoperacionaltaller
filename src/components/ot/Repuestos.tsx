@@ -61,6 +61,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
   const [lineas, setLineas] = useState<LineaRepuesto[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<LineaRepuesto | null | undefined>(undefined)
+  const [varios, setVarios] = useState(false)
   const [devolver, setDevolver] = useState<LineaRepuesto | null>(null)
   const [cambios, setCambios] = useState<any[]>([])
 
@@ -81,7 +82,8 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
       {error && <Aviso tipo="mal">{error}</Aviso>}
       <div className="flex flex-wrap items-center gap-2 justify-between">
         <p className="text-xs text-slate-500">Los registra bodega cuando el técnico retira en ventanilla. Cada línea genera la salida en el kardex con la OT, el móvil y el km (S3 se completa después en Inventarios → Movimientos).</p>
-        {puede && <button type="button" className="btn-rojo" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Despachar repuesto</button>}
+        {puede && <div className="flex gap-2"><button type="button" className="btn-gris" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Un repuesto</button>
+          <button type="button" className="btn-rojo" onClick={() => setVarios(true)}><i className="fa-solid fa-layer-group" />Despachar varios</button></div>}
       </div>
       <CambiosPendientes cambios={cambios} onCambio={recargar} />
       {lineas && !lineas.length && <p className="text-xs text-slate-400 font-semibold">Todavía no se han despachado repuestos a esta OT.</p>}
@@ -128,6 +130,8 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
       {vivas.length > 0 && <Fotos key={vivas.length} titulo="Fotos de los repuestos retirados" tabla="ordenes_trabajo" registro={ot} categoria="retirado" carpeta={otNumero} modulo="ot" puedeSubir={puede} />}
       {form !== undefined && <FormRepuesto ot={ot} otNumero={otNumero} linea={form} trabajos={trabajos.filter(t => !t.anulado)} tecnicos={tecnicos} preventivos={preventivos}
         onCerrar={() => setForm(undefined)} onGuardado={async (t, m, alerta) => { toast(t, m, alerta ? 'alerta' : 'ok'); await recargar() }} />}
+      {varios && <FormVarios ot={ot} otNumero={otNumero} trabajos={trabajos.filter(t => !t.anulado)} tecnicos={tecnicos} preventivos={preventivos}
+        onCerrar={() => setVarios(false)} onGuardado={async (t, m, alerta) => { toast(t, m, alerta ? 'alerta' : 'ok'); await recargar() }} />}
       {devolver && <ModalDevolucion linea={devolver} onCerrar={() => setDevolver(null)} onGuardado={async m => { toast('Devolución registrada', m); await recargar() }} />}
     </div>
   )
@@ -373,5 +377,92 @@ export function CambiosPendientes({ cambios, onCambio }: { cambios: any[]; onCam
           {aprueba && <><button type="button" className="btn-verde !py-1" onClick={() => void resolver(c, true)}>Aprobar</button><button type="button" className="btn-gris !py-1" onClick={() => void resolver(c, false)}>Rechazar</button></>}
         </div>))}
     </div>
+  )
+}
+
+// --------------------------------------------------------------------------- Despachar varios repuestos en un solo despacho
+interface FilaVarios { texto: string; cantidad: string; trabajo_id: string; estado?: string }
+const filaVacia = (trabajo = ''): FilaVarios => ({ texto: '', cantidad: '1', trabajo_id: trabajo })
+
+function FormVarios({ ot, otNumero, trabajos, tecnicos, preventivos, onCerrar, onGuardado }: {
+  ot: string; otNumero: string; trabajos: Trabajo[]; tecnicos: Tecnico[]; preventivos: SistemaPreventivo[]
+  onCerrar: () => void; onGuardado: (t: string, m?: string, alerta?: boolean) => Promise<void>
+}) {
+  const msg = useMensaje()
+  const [articulos, setArticulos] = useState<SaldoArticulo[] | null>(cacheArticulos)
+  const [enlaces, setEnlaces] = useState<Record<string, string>>({})
+  const [v, setV] = useState({ tecnico_id: '', trabajo_id: trabajos.length === 1 ? trabajos[0].id : '', taller: '', observacion: '' })
+  const [filas, setFilas] = useState<FilaVarios[]>([filaVacia(), filaVacia(), filaVacia()])
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => {
+    if (!articulos) leerSaldos().then(a => { cacheArticulos = a; setArticulos(a) }).catch(e => msg.mal(mensajeError(e)))
+    const ids = [...new Set(trabajos.map(t => t.intervencion_id))]
+    if (ids.length) supabase.from('intervenciones').select('id, sistema_preventivo_id').in('id', ids)
+      .then(r => setEnlaces(Object.fromEntries(((r.data || []) as { id: string; sistema_preventivo_id: string | null }[]).filter(x => x.sistema_preventivo_id).map(x => [x.id, x.sistema_preventivo_id as string]))))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const etiqueta = (a: SaldoArticulo) => `${a.codigo || ''} · ${a.nombre}`
+  const porEtiqueta = useMemo(() => new Map((articulos || []).map(a => [etiqueta(a), a])), [articulos])
+  const porCodigo = useMemo(() => new Map((articulos || []).filter(a => a.codigo).map(a => [norm(a.codigo), a])), [articulos])
+  const artDe = (f: FilaVarios) => porEtiqueta.get(f.texto) || porCodigo.get(norm(f.texto.split(' · ')[0]))
+  const asignados = new Set(trabajos.flatMap(t => t.tecnicos.map(x => x.tecnico_id)))
+  const tecOrden = [...tecnicos.filter(t => t.activo && asignados.has(t.id)), ...tecnicos.filter(t => t.activo && !asignados.has(t.id))]
+  const poner = (i: number, c: Partial<FilaVarios>) => setFilas(fs => { const n = fs.map((f, j) => j === i ? { ...f, ...c } : f); return n[n.length - 1].texto ? [...n, filaVacia()] : n })
+  const usadas = filas.filter(f => f.texto.trim())
+  async function despachar() {
+    msg.limpiar()
+    if (!v.tecnico_id) { msg.mal('Elija el técnico que retira.'); return }
+    if (!usadas.length) { msg.mal('Escriba al menos un repuesto.'); return }
+    for (const f of usadas) {
+      const a = artDe(f); const c = pNum(f.cantidad)
+      if (!a) { msg.mal(`“${f.texto}” no está en el kardex: elíjalo de la lista.`); return }
+      if (!c || c <= 0) { msg.mal(`Cantidad no válida en ${a.nombre}.`); return }
+      if (!(f.trabajo_id || v.trabajo_id) && !v.taller) { msg.mal('Elija el trabajo (en la fila o para todos) o el taller.'); return }
+      const pedido = usadas.filter(x => artDe(x)?.id === a.id).reduce((s, x) => s + (pNum(x.cantidad) || 0), 0)
+      if (pedido > a.saldo) { msg.mal(`No hay saldo de ${a.nombre}: hay ${fN(a.saldo)} y se piden ${fN(pedido)}.`); return }
+    }
+    setOcupado(true)
+    let bien = 0, mal = 0, negativo = false
+    const res = [...filas]
+    for (let i = 0; i < res.length; i++) {
+      const f = res[i]; if (!f.texto.trim() || f.estado === 'ok') continue
+      const a = artDe(f)!; const trabajoId = f.trabajo_id || v.trabajo_id
+      const trabajo = trabajos.find(t => t.id === trabajoId)
+      const sis = detectarSistema(a, trabajo, enlaces, preventivos)
+      const comp = sis ? sugerencia(sis.codigo, a) : {}
+      const r = await supabase.rpc('despachar_repuesto', { p: { orden_trabajo_id: ot, articulo_id: a.id, cantidad: pNum(f.cantidad), tecnico_id: v.tecnico_id, trabajo_id: trabajoId || null,
+        taller: trabajoId ? null : v.taller, observacion: v.observacion, ...Object.fromEntries(CAMPOS_COMP.map(k => [k, (comp as Record<string, string>)[k] || null])) } })
+      if (r.error) { res[i] = { ...f, estado: mensajeError(r.error) }; mal++ } else { res[i] = { ...f, estado: 'ok' }; bien++; if (Number((r.data as { saldo: number }).saldo) < 0) negativo = true }
+    }
+    setFilas(res); setOcupado(false); cacheArticulos = null
+    if (bien) await onGuardado(`${bien} repuesto(s) despachados`, mal ? `${mal} con error: revíselos en la lista.` : `${otNumero} · un solo despacho`, negativo || mal > 0)
+    if (!mal) onCerrar()
+  }
+  return (
+    <Modal titulo={`Despachar varios repuestos · ${otNumero}`} icono="fa-layer-group" ancho="max-w-4xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado || !articulos} onClick={() => void despachar()}><i className="fa-solid fa-check" />Despachar {usadas.length} repuesto(s)</button></>}>
+      <p className="text-xs text-slate-500">Todo lo que retira el técnico en una sola vez. Cada fila sale del kardex por separado (con la OT, el móvil y el km). El sistema y los campos de componente se ponen solos, como en el despacho de uno.</p>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Campo etiqueta="Técnico que retira"><select aria-label="Técnico que retira" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>
+          {tecOrden.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}{asignados.has(t.id) ? ' (en la OT)' : ''}</option>)}</select></Campo>
+        <Campo etiqueta="Trabajo (para todos)"><select aria-label="Trabajo para todos" className="campo-texto" value={v.trabajo_id} onChange={e => setV({ ...v, trabajo_id: e.target.value })}><option value="">— Sin trabajo concreto —</option>
+          {trabajos.map(t => <option key={t.id} value={t.id}>{t.numero_linea} · {t.sistema_nombre} · {t.intervencion_nombre}</option>)}</select></Campo>
+        <Campo etiqueta="Taller (si no hay trabajo)"><select aria-label="Taller" className="campo-texto" value={v.taller} disabled={!!v.trabajo_id} onChange={e => setV({ ...v, taller: e.target.value })}><option value="">—</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option></select></Campo>
+      </div>
+      <datalist id="dl-art-varios">{(articulos || []).map(a => <option key={a.id} value={etiqueta(a)} />)}</datalist>
+      <div className="space-y-1.5" data-despacho-varios>
+        {filas.map((f, i) => { const a = artDe(f); return (
+          <div key={i} className={'grid grid-cols-12 gap-2 items-center ' + (f.estado === 'ok' ? 'opacity-60' : '')} data-fila-despacho={i}>
+            <input aria-label={`Repuesto ${i + 1}`} className="campo-texto col-span-12 sm:col-span-6" list="dl-art-varios" disabled={f.estado === 'ok'} placeholder={articulos ? 'Código o nombre del repuesto…' : 'Cargando artículos…'} value={f.texto} onChange={e => poner(i, { texto: e.target.value, estado: undefined })} />
+            <input aria-label={`Cantidad ${i + 1}`} className="campo-texto col-span-3 sm:col-span-1 text-right" inputMode="decimal" disabled={f.estado === 'ok'} value={f.cantidad} onChange={e => poner(i, { cantidad: e.target.value })} />
+            <select aria-label={`Trabajo ${i + 1}`} className="campo-texto col-span-9 sm:col-span-4 !text-xs" disabled={f.estado === 'ok'} value={f.trabajo_id} onChange={e => poner(i, { trabajo_id: e.target.value })}><option value="">{v.trabajo_id ? 'El de arriba' : '—'}</option>
+              {trabajos.map(t => <option key={t.id} value={t.id}>{t.numero_linea} · {t.intervencion_nombre}</option>)}</select>
+            <span className="col-span-12 sm:col-span-1 text-[10px] text-right">{f.estado === 'ok' ? <Pildora tipo="ok">Listo</Pildora> : a ? <span className={a.saldo <= 0 ? 'text-industrial-red font-bold' : 'text-slate-500'}>saldo {fN(a.saldo)}</span> : ''}</span>
+            {f.estado && f.estado !== 'ok' && <p className="col-span-12 text-[11px] text-industrial-red -mt-1">{f.estado}</p>}
+          </div>) })}
+      </div>
+      <Campo etiqueta="Observación (para todos)"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
+      {msg.vista}
+    </Modal>
   )
 }

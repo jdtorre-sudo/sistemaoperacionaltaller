@@ -6,6 +6,7 @@ import { configurado } from './lib/supabase'
 import { nombreRol } from './lib/formato'
 import { menuDe } from './lib/menu'
 import MiCuenta from './components/MiCuenta'
+import ListasMoviles from './components/ListasMoviles'
 import { Aviso, Cargando } from './components/ui'
 import Ingreso from './paginas/Ingreso'
 import Inicio from './paginas/Inicio'
@@ -30,6 +31,7 @@ import ActaNueva from './paginas/ActaNueva'
 import ActaFicha from './paginas/ActaFicha'
 import BodegaSoldadura from './paginas/BodegaSoldadura'
 import Friccion from './paginas/Friccion'
+import BodegaControlistas from './paginas/BodegaControlistas'
 import Nomina from './paginas/Nomina'
 import Ventas from './paginas/Ventas'
 import Flota from './paginas/Flota'
@@ -162,6 +164,7 @@ export default function App() {
             <Route path="/actas/:pestana" element={<ActasModulo />} />
             <Route path="/rescates" element={<Rescates />} />
             <Route path="/bodega-soldadura" element={<BodegaSoldadura />} />
+            <Route path="/bodega-controlistas" element={<BodegaControlistas />} />
             <Route path="/friccion" element={<Friccion />} />
             <Route path="/friccion/:pestana" element={<Friccion />} />
             <Route path="/ventas" element={<Ventas />} />
@@ -181,6 +184,7 @@ export default function App() {
           </Routes>
         </main>
         {cuenta && <MiCuenta onCerrar={() => setCuenta(false)} />}
+        <ListasMoviles />
       </div>
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-4 mt-auto border-t border-slate-800">

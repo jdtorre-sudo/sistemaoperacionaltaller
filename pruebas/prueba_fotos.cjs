@@ -19,8 +19,8 @@ const dlg = p => p.locator('[role=dialog]').last()
   const pc = await (await nav.newContext({ viewport: { width: 1280, height: 900 } })).newPage(); pc.on('pageerror', e => errores.push(String(e)))
   await pc.goto(BASE); await pc.screenshot({ path: `${SALIDA}/foto.png` }); const FOTO = `${SALIDA}/foto.png`
   // Bodega: foto del repuesto retirado al despachar
-  await ingresar(pc, 'bodega'); await pc.goto(BASE + '#/bodega'); await pc.click('[data-ot="OT-2026-00001"]'); await pc.waitForSelector('button:has-text("Despachar repuesto")')
-  await pc.click('button:has-text("Despachar repuesto")'); await dlg(pc).locator('input[placeholder^="Escriba el código"]').fill('FIL09'); await dlg(pc).locator('button:has-text("FILTRO DE AIRE")').click()
+  await ingresar(pc, 'bodega'); await pc.goto(BASE + '#/bodega'); await pc.click('[data-ot="OT-2026-00001"]'); await pc.waitForSelector('button:has-text("Un repuesto")')
+  await pc.click('button:has-text("Un repuesto")'); await dlg(pc).locator('input[placeholder^="Escriba el código"]').fill('FIL09'); await dlg(pc).locator('button:has-text("FILTRO DE AIRE")').click()
   await dlg(pc).locator('.etiqueta:has-text("Técnico que retira") + select').selectOption({ index: 1 }); await dlg(pc).locator('.etiqueta:has-text("Taller") + select').selectOption('mecanica')
   await dlg(pc).locator('input[aria-label="Foto del repuesto retirado"]').setInputFiles(FOTO); await dlg(pc).locator('text=lista (').waitFor()
   await dlg(pc).locator('button:has-text("Despachar")').last().click(); await pc.waitForSelector('text=Repuesto despachado')

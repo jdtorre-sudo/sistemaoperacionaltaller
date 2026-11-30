@@ -17,9 +17,10 @@ import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
 import Cuadrilla from './Cuadrilla'
 import FichasTecnicas, { SeccionFichaTecnica } from './FichasTecnicas'
+import PiezasEntreUnidades from './PiezasEntreUnidades'
 
 type R = any
-const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }, { k: 'fichas', n: 'Fichas técnicas', i: 'fa-oil-can' }]
+const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }, { k: 'fichas', n: 'Fichas técnicas', i: 'fa-oil-can' }, { k: 'piezas', n: 'Piezas entre unidades', i: 'fa-right-left' }]
 const TONO_EST: Record<string, 'ok' | 'info' | 'mal' | 'neutro' | 'alerta'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta' }
 export const nombreEstadoVeh = (k: string) => ESTADOS_VEHICULO.find(e => e.k === k)?.n || k
 
@@ -39,7 +40,7 @@ export default function Flota() {
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1 w-fit max-w-full overflow-x-auto">
         {PEST.map(x => <button key={x.k} onClick={() => nav(x.k === 'unidades' ? '/flota' : `/flota/v/${x.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ' + (x.k === p ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${x.i}`} />{x.n}</button>)}
       </div>
-      {p === 'unidades' ? <Unidades /> : p === 'parados' ? <Parados /> : p === 'fichas' ? <FichasTecnicas /> : <Cuadrilla />}
+      {p === 'unidades' ? <Unidades /> : p === 'parados' ? <Parados /> : p === 'fichas' ? <FichasTecnicas /> : p === 'piezas' ? <PiezasEntreUnidades /> : <Cuadrilla />}
     </section>
   )
 }
@@ -93,6 +94,7 @@ function FichaVehiculo({ id }: { id: string }) {
         {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
       </div>
       <SeccionFichaTecnica vehiculo={v} />
+      <details className="tarjeta p-4" data-piezas-vehiculo><summary className="font-extrabold text-industrial-navy text-sm cursor-pointer"><i className="fa-solid fa-right-left mr-1.5" />Piezas que salieron o llegaron de otras unidades</summary><div className="mt-3"><PiezasEntreUnidades vehiculoId={v.id} /></div></details>
       <div className="tarjeta p-4 grid sm:grid-cols-2 gap-4"><Fotos titulo="Fotos de la unidad" tabla="vehiculos" registro={v.id} categoria="unidad" carpeta={v.codigo} modulo="flota" puedeSubir={true} />
         <Fotos titulo="Fotos de las revisiones de cuadrilla" tabla="vehiculos" registro={v.id} categoria="revision" carpeta={v.codigo} modulo="flota" puedeSubir={false} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">

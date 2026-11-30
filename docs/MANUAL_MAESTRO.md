@@ -120,7 +120,7 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 
 | N.º | Segmento | Quién | Regla clave |
 |---|---|---|---|
-| 1 | Vehículo y recepción | Supervisor | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas |
+| 1 | Vehículo y recepción | Supervisor; la **revisión** (checklist y daños) también el técnico o el líder | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas. Botón *Hacer la revisión*: se completa o corrige mientras la OT esté abierta y guarda quién y cuándo (`guardar_revision_ot`) |
 | 2 | Solicitud del chofer | Supervisor | Cada línea termina *Atendida* (por un trabajo) o *No realizada* con motivo |
 | 3 | Hallazgos | Supervisor / líder | Lo que encuentra el taller; % de hallazgos es indicador |
 | 4 | Trabajos de mecánica | Supervisor / líder mecánica | Desde las cápsulas del ambiente Mecánica |
@@ -169,12 +169,40 @@ La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuari
 - El kardex se importó del archivo `inventario_datos.json` con verificación de saldos (debe decir “Todos los saldos coinciden”). El **saldo inicial** es el conteo oficial del 1 de agosto.
 - **Tipos de artículo:** CONTABLE (tiene costo, suma a costos) y EXTRACONTABLE (sin costo).
 - **Saldo:** saldo inicial + entradas − salidas. **No se despacha** un artículo con saldo 0 o insuficiente (ni a OT ni a rescates).
-- **Despacho a OT:** artículo, cantidad, técnico que retira, trabajo (o taller). Si el trabajo es de un sistema preventivo (embrague, frenos, aceite, inyección, llantas), se registra solo el componente.
+- **Despacho a OT:** artículo, cantidad, técnico que retira, trabajo (o taller). **Despachar varios:** técnico y trabajo (o taller) una vez y un repuesto por fila (cada fila puede ir a otro trabajo); valida el saldo sumando las filas del mismo artículo; cada fila es un movimiento del kardex; si una falla, las otras quedan y la que falló se marca. Si el trabajo es de un sistema preventivo (embrague, frenos, aceite, inyección, llantas), se registra solo el componente.
 - **Corregir o anular un despacho** queda **por aprobar** (maestro o permiso “Aprobar cambios de bodega”). Las **devoluciones** no necesitan aprobación.
 - **Foto del repuesto retirado:** el espacio está listo; se exige con el parámetro `exigir_foto_repuesto_retirado = si` cuando se activen las fotos.
 - **Conteos a ciegas** (no se ve el saldo), **ajustes** con clave, **comparación mensual** con el sistema contable y **cierre de mes** (con el mes cerrado no se registra nada con esa fecha).
 - **Componentes y preventivos:** registro por unidad y sistema, pronóstico con los km de Hunter (vencidos, próximos, bajo uso).
-- **Orígenes de los movimientos** (no se editan desde el kardex, solo desde su módulo): `ot`, `compra`, `rescate`, `caja`, `transferencia`.
+- **Orígenes de los movimientos** (no se editan desde el kardex, solo desde su módulo): `ot`, `compra`, `rescate`, `caja`, `transferencia`, `friccion`.
+- **Buscador de artículos en el celular:** los teléfonos no muestran bien las listas de sugerencias del navegador; el sistema pone su propia lista al tocar el campo y al escribir (sirve en todos los formularios con lista).
+
+### Salidas masivas para el S3 del Syscompsa
+
+Inventarios → Movimientos → **Salidas masivas Syscompsa (S3)** (`salidas_syscompsa`, `marcar_s3_masivo`).
+- Toma las **salidas** del kardex de artículos **CONTABLES** con código, **sin S3**, no anuladas y que no son ajustes, entre dos fechas.
+- Las **suma** por código + centro de consumo + subcentro y arma el Excel con las columnas del Syscompsa: `NO_PARTE · CENTRO DE CONSUMO · Sub-Centro · Cantidad` (hoja *Hoja1*).
+- **Centro de consumo** = el móvil o el código de la unidad. **Subcentro** = el subcentro del artículo; si no tiene, PREVENTIVO si la OT es preventiva y CORRECTIVO en los demás casos.
+- Las salidas sin unidad salen con el centro vacío (se avisa) para completarlo.
+- Después de cargarlo, se escribe el **número de S3** y se pone a todas: ya no vuelven a salir.
+
+### Bodega de controlistas
+
+```
+Bodega principal ──entrega──► Bodega controlistas ──uso en una unidad (y su OT abierta)──► costo de la unidad / OT
+                 ◄──devolución──
+```
+- Para lo que los controlistas se llevan para atender unidades fuera del taller. Entrega: bodega. Uso y devolución: el controlista, bodega o los jefes. Ven la bodega también actas/controlistas.
+- El **uso exige la unidad**; si tiene una **OT abierta**, se carga sola a esa OT y suma a *repuestos de mecánica* en el costo de la OT. Se guarda también el lugar.
+- No deja usar ni devolver más de lo que hay; lo anulado se anula con motivo.
+- *Decisión tomada sin respuesta del dueño (se puede cambiar):* el consumo va a la unidad y, si la tiene, a su OT abierta.
+
+### Piezas entre unidades
+
+Flota → **Piezas entre unidades** (y en la ficha de cada unidad). Cuando se saca una pieza de una unidad (normalmente parada) para que otra salga.
+- Se registra: de qué unidad sale, a cuál va, la pieza, la cantidad, el porqué, el técnico y la fecha. Si la unidad que se repara tiene OT abierta, se liga.
+- Queda **por reponer** hasta que se marca **Repuesta** (con cómo se repuso) o **No se repone** (con motivo). Se puede reabrir o anular con motivo.
+- No mueve el kardex (la pieza ya estaba montada en la otra unidad); es un control para que ninguna unidad se quede sin su pieza.
 
 ### Bodega de soldadura
 
@@ -218,7 +246,8 @@ Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegi
    → OC de Alpwin (se escribe en la factura) → Recepción (entra sola al kardex) → Factura con XML → Cartera por pagar
 ```
 
-- **Tipos:** repuesto, servicio, herramienta, EPP, insumo, **reparación** (se envía una pieza a reparar: el envío no sale del kardex; al volver reparada **entra** al kardex).
+- **Tipos:** repuesto, servicio, herramienta, EPP, insumo, **reparación** (se envía una pieza a reparar: el envío no sale del kardex; al volver reparada **entra** al kardex). En la reparación se puede elegir desde la solicitud **el proveedor que la hará**; sale ya puesto al registrar la cotización.
+- **Nombre comercial del proveedor:** en Maestros → Proveedores se escribe cómo se le conoce (ej. *VERGARA OTTO LUGO* = **TRUCKING**). Todos los buscadores de proveedor encuentran por razón social, nombre comercial o RUC.
 - **Factura:** se carga el XML del SRI (lee número, fecha, valor, RUC y clave de acceso) y se escribe la OC de Alpwin. Avisa si supera lo aprobado más la tolerancia (10 %).
 - **Pendiente por facturar** (maestro y compras): lo aprobado sin factura al cierre, por proveedor, terminado o en proceso.
 
@@ -265,7 +294,7 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 - **Terceros (segmento 7):** cotizando → aprobado → en taller externo → retornado → facturado. Se puede **invitar a proveedores** a cotizar desde su portal.
 - **Control de calidad:** checklist por taller (Maestros → Listas); rechazar devuelve el trabajo a *En proceso*. Al reabrir un trabajo se anula la calidad aprobada.
 - **Acta de entrega de la OT:** km de salida, combustible, checklist comparado con el ingreso, firmas.
-- **Rescates en ruta:** el supervisor crea el rescate y asigna técnicos → el técnico escribe la bitácora → bodega despacha y luego **liquida** (lo no usado vuelve al kardex) → al cerrar se ponen las **horas reales** del técnico; si requiere taller, se abre la OT con la bitácora. Lo usado es costo de la unidad (sale en el costo por km).
+- **Rescates en ruta:** el supervisor crea el rescate y asigna técnicos → el técnico escribe la bitácora → bodega despacha y luego **Usado / devolver lo que no se usó**: por artículo se escribe lo usado o lo que vuelve (el otro se calcula); lo usado se da de baja y lo que vuelve entra al kardex → al cerrar se ponen las **horas reales** del técnico; si requiere taller, se abre la OT con la bitácora. Lo usado es costo de la unidad (sale en el costo por km).
 
 ---
 
@@ -381,10 +410,29 @@ Descuento máximo = 1 − precio mínimo ÷ precio de lista
 ```
 **Por qué así:** con margen sobre el precio, 30 % de margen deja 30 % de cada venta. Si solo se suma 30 % al costo, la ganancia real es 23 %.
 
-- **Repuestos:** costo del kardex. **Mano de obra:** horas estándar × costo de la hora (`venta_costo_hora_mecanica/soldadura`; 0 = promedio de tarifas). **Líneas libres:** precio escrito; con costo se puede dar descuento.
-- **Líneas** (Ventas → Líneas y márgenes, las cambia el maestro): Repuestos 30/15, Llantas 18/8, Lubricantes 30/15, Filtros 35/18, Insumos 35/15, Mano de obra mecánica 45/25, Mano de obra soldadura 45/25, Servicios externos 20/10, Otros 30/15 (objetivo/mínimo %). Los artículos se asignan por palabras del nombre.
+- **Repuestos:** costo del kardex con el margen de su línea. **Líneas libres:** precio escrito; con costo se puede dar descuento.
+- **Mano de obra:** **horas estándar × precio de la hora de la tarifa del cliente** (por ahora $15 mecánica y soldadura). Ese precio **ya trae la ganancia**: no se le suma margen. Para el descuento, el mínimo es el costo interno de esas horas (`venta_costo_hora_mecanica/soldadura`; 0 = promedio de las tarifas de los técnicos) con el margen mínimo de la línea de mano de obra.
+- **Tarifas por tipo de cliente** (Ventas → Tarifas por tipo de cliente; las cambia el maestro): cada tarifa (EMPRESAS por defecto, PARTICULARES, y las que cree: empleados, flotas, etc.) tiene su precio de la hora de mecánica y de soldadura y, si quiere, **márgenes propios por línea**; donde no los pone, se usan los generales. Cada cliente tiene su tarifa (los nuevos toman la de su tipo); la cotización guarda con qué tarifa se calculó.
+- **Líneas** (Ventas → Líneas y márgenes, las cambia el maestro): Repuestos 30/15, Llantas 18/8, Lubricantes 30/15, Filtros 35/18, Insumos 35/15, Mano de obra mecánica y soldadura (solo cuenta el mínimo, 25 %), Servicios externos 20/10, Otros 30/15 (objetivo/mínimo %). Los artículos se asignan por palabras del nombre.
 
-### 12.2 Flujo
+### 12.3 Reporte de ventas
+
+Ventas → **Reporte de ventas** (diario, semanal, período 24–23, mes o rango; Excel y PDF). Una **venta** es una cotización aceptada (aceptada, facturada o finalizada), contada en la fecha en que el cliente aceptó; valores sin IVA.
+
+| Indicador | Cómo sale |
+|---|---|
+| Ventas, número de ventas, ticket promedio | Suma y promedio de lo aceptado |
+| **Costo de venta** | Repuestos al costo del kardex guardado en la cotización + mano de obra al costo interno de la hora |
+| **Utilidad bruta / margen bruto / recargo sobre costo** | Venta − costo; utilidad ÷ venta; utilidad ÷ costo |
+| Descuentos dados | Precio de lista − venta (y % de la lista) |
+| Mano de obra vendida | Horas, valor y precio promedio por hora |
+| Tasa de cierre | Aceptadas ÷ (aceptadas + rechazadas) de las cotizaciones del período |
+| Días para aceptar / para finalizar | Promedios de cotización → aceptada y aceptada → guía Syscompsa |
+| Por finalizar / en negociación | Aceptadas sin guía; enviadas vigentes |
+
+Y por **mes, línea, tipo de cliente (tarifa), cliente, vendedor, lo más vendido**, el **detalle** de cada venta y los **motivos de rechazo**. El costo y la utilidad los ven el maestro y el gerente; Ventas ve lo vendido sin costos.
+
+### 12.4 Flujo
 
 ```
 Borrador → Enviar → (con descuento) Por aprobar → maestro/gerente aprueba → Enviada → Aceptada / Rechazada (motivo)
@@ -518,8 +566,10 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Plantilla de vehículos y “Plantilla con los datos actuales” en todos los catálogos | Carga y corrección de la flota en bloque |
 | — | Logo, turnos día/noche, plantillas de Excel, manuales | Identidad de Distrilógico en toda la app |
 | — | Fotos en todos los módulos | Google Drive del Gmail del taller (gratis, sin tarjeta) |
+| — | Ventas: mano de obra a precio por hora ($15), tarifas por tipo de cliente y reporte de ventas | El precio de la hora ya trae la ganancia; cada tipo de cliente puede tener su tarifa |
 | 13 | Análisis de compras y ficha técnica de mantenimiento | Comprar por consumo real + tiempo de entrega + mantenimientos próximos; ficha por modelo con excepción por carro |
 | 14 | Taller de fricción | Reconstruye piezas (no trabaja en cápsulas); insumos salen de bodega principal; técnico con sueldo fijo; ahorro contra la pieza nueva |
+| 15 | Despacho de varios, bodega de controlistas, nombre comercial y proveedor en reparación, devolución en rescates, revisión del técnico, piezas entre unidades, S3 masivo, listas en el celular | Controlistas: el uso se carga a la unidad y a su OT abierta. Revisión del técnico = checklist de recepción + daños. S3: centro = unidad, subcentro = del artículo o tipo de OT |
 
 ---
 

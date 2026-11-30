@@ -153,7 +153,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
       <div className="tarjeta p-4 space-y-3" data-repuestos-rescate>
         <div className="flex flex-wrap items-center gap-2"><h3 className="font-extrabold text-industrial-navy text-sm flex-1"><i className="fa-solid fa-boxes-stacked mr-1 text-industrial-red" />Repuestos llevados</h3>
           {P.bodega && abierto && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('despachar')}><i className="fa-solid fa-plus" />Despachar</button>}
-          {P.bodega && porLiquidar.length > 0 && <button type="button" className="btn-marino !py-1 text-xs" onClick={() => setModal('liquidar')}><i className="fa-solid fa-scale-balanced" />Liquidar ({porLiquidar.length})</button>}</div>
+          {P.bodega && porLiquidar.length > 0 && <button type="button" className="btn-marino !py-1 text-xs" onClick={() => setModal('liquidar')}><i className="fa-solid fa-scale-balanced" />Usado / devolver lo que no se usó ({porLiquidar.length})</button>}</div>
         {!rep.length ? <p className="text-xs text-slate-400 italic">No se despacharon repuestos.</p> : (
           <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left py-1">Artículo</th><th className="text-right">Llevado</th><th className="text-right">Usado</th><th className="text-right">Devuelto</th><th className="text-left pl-3">Retira</th>{P.costos && <th className="text-right">Costo usado</th>}<th /></tr></thead>
             <tbody>{rep.map(x => <tr key={x.id} className="border-t border-slate-100"><td className="py-1.5"><b>{x.articulo}</b> <span className="text-slate-400">{x.codigo}</span></td><td className="text-right">{fN(x.cantidad)}</td>
@@ -166,7 +166,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
       {P.supervisor && abierto && <div className="flex justify-end"><button type="button" className="btn-marino" onClick={() => setModal('cerrar')}><i className="fa-solid fa-flag-checkered" />Cerrar rescate</button></div>}
       {modal === 'editar' && <ModalRescate cat={cat} inicial={r} onCerrar={() => setModal('')} onGuardado={() => { toast('Rescate actualizado'); void cargar() }} />}
       {modal === 'despachar' && <ModalDespachar rescate={r} cat={cat} onCerrar={() => setModal('')} onGuardado={async m => { toast('Repuesto despachado', m); await cargar() }} />}
-      {modal === 'liquidar' && <ModalLiquidar rescate={r} lineas={porLiquidar} onCerrar={() => setModal('')} onGuardado={async () => { toast('Liquidación registrada', 'Lo no usado volvió al kardex.'); await cargar() }} />}
+      {modal === 'liquidar' && <ModalLiquidar rescate={r} lineas={porLiquidar} onCerrar={() => setModal('')} onGuardado={async () => { toast('Registrado', 'Lo que no se usó volvió a bodega (kardex).'); await cargar() }} />}
       {modal === 'cerrar' && <ModalCerrar rescate={r} cat={cat} porLiquidar={porLiquidar.length} onCerrar={() => setModal('')} onGuardado={async x => { toast('Rescate cerrado', x.ot_numero ? `Se abrió la ${x.ot_numero}.` : undefined); await cargar() }} />}
     </section>
   )
@@ -207,18 +207,24 @@ function ModalDespachar({ rescate, cat, onCerrar, onGuardado }: { rescate: R; ca
 
 function ModalLiquidar({ rescate, lineas, onCerrar, onGuardado }: { rescate: R; lineas: R[]; onCerrar: () => void; onGuardado: () => Promise<void> }) {
   const msg = useMensaje()
+  // Por cada repuesto llevado: cuánto se usó y cuánto vuelve a bodega (siempre suman lo llevado)
   const [usado, setUsado] = useState<Record<string, string>>(() => Object.fromEntries(lineas.map(l => [l.id, String(l.cantidad)])))
+  const vuelve = (l: R) => Math.max(0, Number(l.cantidad) - (pNum(usado[l.id]) || 0))
+  const ponerVuelve = (l: R, x: string) => { const d = pNum(x); setUsado({ ...usado, [l.id]: x === '' ? String(l.cantidad) : String(Math.max(0, Number(l.cantidad) - (d || 0))) }) }
   async function guardar() {
+    for (const l of lineas) { const u = pNum(usado[l.id]); if (u == null || u < 0 || u > Number(l.cantidad)) { msg.mal(`${l.articulo}: lo usado debe estar entre 0 y ${fN(l.cantidad)}.`); return } }
     try { await rpc('liquidar_rescate', { p_rescate: rescate.id, p_items: lineas.map(l => ({ id: l.id, usado: String(pNum(usado[l.id]) ?? '') })) }); await onGuardado(); onCerrar() } catch (e) { msg.mal((e as Error).message) }
   }
+  const totalVuelve = lineas.reduce((a, l) => a + vuelve(l), 0)
   return (
-    <Modal titulo={`Liquidar repuestos del ${rescate.numero}`} icono="fa-scale-balanced" onCerrar={onCerrar}
-      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Liquidar</button></>}>
-      <p className="text-xs text-slate-500">Escriba cuánto se usó de cada repuesto. La diferencia vuelve a bodega (entrada en el kardex).</p>
-      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Artículo</th><th className="text-right">Llevado</th><th className="text-right">Usado</th><th className="text-right">Vuelve</th></tr></thead>
+    <Modal titulo={`Lo usado y lo que vuelve a bodega · ${rescate.numero}`} icono="fa-scale-balanced" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Guardar{totalVuelve > 0 ? ' y devolver a bodega' : ''}</button></>}>
+      <Aviso tipo="info">Cuando el técnico regresa: por cada repuesto escriba <b>cuánto se usó</b> en la unidad o <b>cuánto devuelve</b> (lo que no se usó). Lo usado queda como costo de la unidad; lo que vuelve <b>entra otra vez al kardex</b> en ese momento.</Aviso>
+      <table className="w-full text-xs" data-liquidar><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Repuesto</th><th className="text-right">Se llevó</th><th className="text-right">Se usó</th><th className="text-right">Vuelve a bodega</th></tr></thead>
         <tbody>{lineas.map(l => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.articulo}</td><td className="text-right">{fN(l.cantidad)}</td>
           <td className="text-right"><input aria-label={`Usado ${l.articulo}`} className="campo-texto w-20 text-right !py-1 inline-block" inputMode="decimal" value={usado[l.id]} onChange={e => setUsado({ ...usado, [l.id]: e.target.value })} /></td>
-          <td className="text-right font-bold">{fN(Math.max(0, Number(l.cantidad) - (pNum(usado[l.id]) || 0)))}</td></tr>)}</tbody></table>
+          <td className="text-right"><input aria-label={`Devuelve ${l.articulo}`} className="campo-texto w-20 text-right !py-1 inline-block font-bold" inputMode="decimal" value={String(vuelve(l))} onChange={e => ponerVuelve(l, e.target.value)} /></td></tr>)}</tbody></table>
+      {totalVuelve > 0 && <p className="text-xs font-bold text-emerald-700">Vuelven a bodega {fN(totalVuelve)} unidad(es) en total.</p>}
       {msg.vista}
     </Modal>
   )

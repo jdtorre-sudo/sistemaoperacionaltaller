@@ -493,7 +493,7 @@ export const CentrosCosto = () => <PantallaCatalogo tabla="centros_costo" titulo
 export const Proveedores = () => <PantallaCatalogo tabla="proveedores" titulo="Proveedores y talleres externos" orden="nombre" plantilla={['ruc', 'nombre']}
   nuevo={{ tipo: 'repuestos', tipo_contribuyente: 'sociedad', concepto_retencion: 'bienes', dias_credito: '30', criticidad: 'B' }}
   campos={[
-    { k: 'nombre', n: 'Razón social', requerido: true }, { k: 'ruc', n: 'RUC' },
+    { k: 'nombre', n: 'Razón social', requerido: true }, { k: 'nombre_comercial', n: 'Nombre comercial (como se le conoce)', ayuda: 'Ej. TRUCKING para VERGARA OTTO LUGO. Se puede buscar por este nombre.' }, { k: 'ruc', n: 'RUC' },
     { k: 'tipo', n: 'Tipo', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'repuestos', n: 'Repuestos' }, { k: 'taller_externo', n: 'Taller externo' }, { k: 'ambos', n: 'Ambos' }]) },
     { k: 'especialidad', n: 'Especialidad', tipo: 'seleccion', opciones: opcionesFijas(ESPECIALIDADES), si: f => f.tipo !== 'repuestos', mostrar: f => nombreTaller(f.especialidad) },
     { k: 'contacto', n: 'Contacto' }, { k: 'telefono', n: 'Teléfono' }, { k: 'correo', n: 'Correo', enLista: false },
