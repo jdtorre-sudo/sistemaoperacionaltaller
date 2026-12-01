@@ -155,11 +155,18 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 035 | `cartera_documentos.oc_numero`, `invitacion_id` y estado `por_gestionar`; `_falta_cartera()` ('revision' u 'oc'); `sincronizar_cartera()` trae también las facturas del portal por revisar, anula las rechazadas, copia la OC del origen y mueve entre `por_gestionar` y `pendiente`; `poner_oc_cartera()`; `programar_pagos` y `registrar_pago_cartera` rechazan lo que está en gestión; `v_cartera` con `oc_numero`, `invitacion_id`, `falta`; `tablero_cartera` con `por_gestionar` y `documentos_gestion`. Al instalar, lo pendiente sin OC pasa a gestión. |
 | 036 | `_invitacion_adjudicada()` ahora compara el proveedor de la cotización elegida (no el id de la cotización del portal); `_asegurar_adjudicadas(proveedor)` crea la invitación de lo adjudicado sin invitación y liga la cotización elegida; `portal_actualizar()` la corre al abrir el portal; al instalar se corre para todos los proveedores. |
 | 037 | `compras_solicitudes.solicitud_origen_id`; `compras_lineas.cantidad_cancelada/cancelado_motivo`; tabla `compras_devoluciones`; `_recibido_linea`, `_pendiente_linea`; `_estado_recepcion` y `recibir_compra` con lo devuelto y lo cancelado; `v_compras_lineas` con `cancelado`, `devuelto`; `cerrar_pendiente_compra`, `devolver_a_proveedor`, `nota_credito_devolucion`, `adjudicar_por_linea` (divide la SC; aprobación por el total); trigger `t5_lineas_con_cotizacion` (solo para usuarios del sistema). Pantalla `/tempario` (solo lectura de `intervenciones` y `complejidades`). |
+| 038 | Tabla `ventas_cotizacion_ediciones` y vista `v_ventas_ediciones`; `guardar_cotizacion_venta` deja al maestro editar cotizaciones enviadas, aceptadas, rechazadas o facturadas (no finalizadas) con `motivo_edicion`, sin cambiar su estado ni su aprobación, y registra la edición. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
 - Todos se pueden **ejecutar más de una vez** (`if not exists`, `create or replace`, `on conflict do nothing`).
 - `INSTALAR_TODO.sql` se genera con `sh base_de_datos/generar_instalar_todo.sh`. Ese archivo se usa para una base nueva; en una base en uso se ejecuta solo el script nuevo.
+
+### Ambiente de pruebas
+
+- Cloudflare Pages: rama `pruebas` como *Preview* (Branch control → Custom branches: `pruebas`), con variables propias en el ambiente **Preview**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (de un segundo proyecto de Supabase), `NODE_VERSION`, `VITE_AMBIENTE=pruebas` (franja amarilla en `src/main.tsx` y título "PRUEBAS · …") y `AMBIENTE=pruebas` (`functions/api/fotos` antepone `pruebas_` a la ruta en Drive/R2).
+- `.github/workflows/mantener-activo.yml` consulta también la base de pruebas si existen los secretos `PRUEBAS_SUPABASE_URL` y `PRUEBAS_SUPABASE_ANON_KEY`.
+- Base de pruebas: `INSTALAR_TODO.sql` (+ `900_datos_ejemplo.sql` opcional). Guía: `docs/AMBIENTE_PRUEBAS.md`.
 
 ### Convenciones (respételas en todo lo nuevo)
 
@@ -261,9 +268,10 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_035.sql` | `preparar_034.sql` | Cartera: factura del portal en gestión, aceptada sin OC, Poner OC → por pagar, no se programa lo que está en gestión, factura manual con y sin OC |
 | `prueba_036.sql` | `preparar_fase9.sql` | El proveedor ve y factura una compra que compras cotizó por su cuenta |
 | `prueba_037.sql` | `preparar_fase9.sql` | Proveedor por línea, líneas bloqueadas, cerrar lo pendiente, devolución con reposición y con nota de crédito |
+| `prueba_038.sql` | — | El maestro edita una cotización aceptada con motivo; ventas no puede; la finalizada no se edita |
 | `prueba_ventas_editar.sql` | — | Editar una cotización de venta (agregar y quitar líneas) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
-| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs`, `prueba_036.cjs`, `prueba_037.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs`, `prueba_036.cjs`, `prueba_037.cjs`, `prueba_038.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

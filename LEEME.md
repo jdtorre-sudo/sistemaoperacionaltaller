@@ -247,6 +247,10 @@ Este paso es opcional: el respaldo automático de cada domingo funciona aunque n
 
 Los conductores (choferes) **no tienen usuario**.
 
+### Ambiente de pruebas (recomendado)
+
+Una copia de la página con su propia base de datos, para probar cada entrega antes de pasarla a la original. Se reconoce por la **franja amarilla** arriba. Guía completa paso a paso: **`docs/AMBIENTE_PRUEBAS.md`**.
+
 ### Actualizar una base que ya está en uso
 
 Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR_TODO.sql`**. Haga esto una sola vez:
@@ -284,6 +288,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/035_cartera_gestion.sql` → **Run** (cartera: solo pasa a por pagar lo que tiene OC; el resto queda en pendiente de gestión).
    Y otra con `base_de_datos/036_portal_adjudicadas.sql` → **Run** (el proveedor ve y puede facturar todo lo que se le adjudicó).
    Y otra con `base_de_datos/037_compras_mejoras.sql` → **Run** (proveedor por línea, devoluciones a proveedores, cerrar lo pendiente y líneas bloqueadas con cotizaciones).
+   Y otra con `base_de_datos/038_ventas_editar_maestro.sql` → **Run** (el maestro puede editar una cotización de venta ya enviada o aceptada, con motivo).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

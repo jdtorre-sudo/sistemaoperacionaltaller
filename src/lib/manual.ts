@@ -258,6 +258,11 @@ export const MANUAL: Grupo[] = [
       flujo: ['Nueva cotización', 'Cliente y unidad', 'Repuestos y trabajos', 'Descuento', 'Enviar', 'Cliente acepta', 'Guía Syscompsa', 'Finalizada'],
       pasos: ['Ventas → Nueva cotización.', 'Cliente (o + para uno nuevo) y la unidad.', 'Agregue repuestos del kardex, trabajos del catálogo o líneas libres.', 'Si da descuento, no pase del “máx.” que aparece.', 'Guardar → Enviar al cliente → Cotización (PDF).', 'Cuando acepte: Formato para facturación → facturación emite en Alpwin → Registrar factura.'],
       ojo: ['Con descuento, la aprueba el maestro o el gerente antes de enviarse.', 'El precio ya trae la ganancia de cada línea.', 'Para cerrar la venta: Finalizar (guía Syscompsa) → número de guía y el correo al que se reporta para el descuento; se abre su correo con el reporte ya escrito.', 'Una venta finalizada ya no se edita ni se anula.'] },
+    { id: 'ventas_editar_maestro', titulo: 'Corregir una cotización ya enviada', icono: 'fa-pen', roles: ['maestro'], ruta: '/ventas',
+      para: 'Cambiar una cotización de venta después de enviada o aceptada (solo el maestro).',
+      flujo: ['Abrir la cotización', 'Editar (maestro)', 'Cambiar', 'Motivo', 'Guardar'],
+      pasos: ['Ventas → abra la cotización → Editar (maestro).', 'Cambie lo que haga falta y escriba el motivo del cambio.', 'Guardar: conserva su estado (enviada, aceptada…).'],
+      ojo: ['Queda en la ficha: quién la cambió, cuándo, por qué y el total antes y después.', 'Las líneas anteriores se anulan, no se borran.', 'Una venta finalizada (con guía del Syscompsa) ya no se edita.', 'Si ya estaba facturada en Alpwin y cambia el valor, corrija también la factura.'] },
     { id: 'ventas_aprobar', titulo: 'Aprobar descuentos', icono: 'fa-percent', roles: ['maestro', 'gerente'], ruta: '/ventas',
       para: 'Las cotizaciones con descuento esperan su visto bueno.',
       pasos: ['Ventas → filtro Por aprobar.', 'Abra la cotización: ve el costo y el margen.', 'Aprobar descuento o No aprobar (con motivo).'] },
@@ -286,6 +291,11 @@ export const MANUAL: Grupo[] = [
   ] },
 
   { titulo: 'Administración', icono: 'fa-database', fichas: [
+    { id: 'pruebas', titulo: 'Ambiente de pruebas', icono: 'fa-flask', roles: ['maestro'],
+      para: 'Probar cada entrega en una copia antes de pasarla a la página real del taller.',
+      flujo: ['Subir a la rama pruebas', 'Correr el script en la base de pruebas', 'Probar (franja amarilla)', 'Pull request a main', 'Correr el script en la original'],
+      pasos: ['La copia está en pruebas.taller-distrilogico.pages.dev y tiene una franja amarilla arriba.', 'Cada zip: súbalo primero a la rama pruebas y corra su script en el Supabase de pruebas.', 'Si todo está bien: Pull request (base main ← pruebas) → Merge, y el mismo script en el Supabase original.'],
+      ojo: ['Lo que haga en pruebas no toca los datos reales.', 'No la instale en los celulares del personal.', 'Guía completa: docs/AMBIENTE_PRUEBAS.md.'] },
     { id: 'maestros', titulo: 'Maestros y plantillas de Excel', icono: 'fa-database', roles: ['maestro'], ruta: '/maestros',
       para: 'Los catálogos del sistema: vehículos, choferes, técnicos, proveedores, clientes, listas y parámetros.',
       flujo: ['Descargar plantilla', 'Llenar en Excel', 'Cargar plantilla', 'Revisar', 'Guardar'],

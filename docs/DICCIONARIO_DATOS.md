@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 037. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 038. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -126,6 +126,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`turnos`](#turnos) — Turnos de trabajo: hora de inicio y fin (si termina antes de empezar, cruza la medianoche), descanso y días de la semana (1 = lunes … 7 = domingo).
 - [`usuarios`](#usuarios) — Personas que ingresan al sistema (unas 15).
 - [`vehiculos`](#vehiculos) — La flota.
+- [`ventas_cotizacion_ediciones`](#ventas_cotizacion_ediciones) — Historial de ediciones que hizo el maestro a cotizaciones de venta ya enviadas o aceptadas.
 - [`ventas_cotizacion_lineas`](#ventas_cotizacion_lineas) — Líneas: repuesto del kardex, trabajo del catálogo (horas × costo hora) o línea libre. El costo queda fijo al cotizar.
 - [`ventas_cotizaciones`](#ventas_cotizaciones) — Cotizaciones de servicios de mantenimiento a clientes externos. borrador → (si hay descuento) por_aprobar → enviada → aceptada / rechazada → facturada (en Alpwin).
 - [`ventas_tarifa_margenes`](#ventas_tarifa_margenes) — Margen propio de una línea en una tarifa. Vacío = el margen general de la línea.
@@ -2934,6 +2935,27 @@ La flota.
 | `fecha_ingreso_flota` | date | no | Mes y año en que la unidad ingresó a la flota (día 1). Sirve para calcular la edad. |
 | `tonelaje` | numeric(6,2) | no | Capacidad de carga en toneladas. |
 | `capacidad_bines` | integer | no | Capacidad en bines (contenedores). |
+
+## ventas_cotizacion_ediciones
+
+Historial de ediciones que hizo el maestro a cotizaciones de venta ya enviadas o aceptadas.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `cotizacion_id` | uuid | sí |  |
+| `estado` | text | sí |  |
+| `motivo` | text | sí |  |
+| `total_antes` | numeric(12,2) | no |  |
+| `total_despues` | numeric(12,2) | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ventas_cotizacion_lineas
 

@@ -421,6 +421,12 @@ Descuento máximo = 1 − precio mínimo ÷ precio de lista
 - **Tarifas por tipo de cliente** (Ventas → Tarifas por tipo de cliente; las cambia el maestro): cada tarifa (EMPRESAS por defecto, PARTICULARES, y las que cree: empleados, flotas, etc.) tiene su precio de la hora de mecánica y de soldadura y, si quiere, **márgenes propios por línea**; donde no los pone, se usan los generales. Cada cliente tiene su tarifa (los nuevos toman la de su tipo); la cotización guarda con qué tarifa se calculó.
 - **Líneas** (Ventas → Líneas y márgenes, las cambia el maestro): Repuestos 30/15, Llantas 18/8, Lubricantes 30/15, Filtros 35/18, Insumos 35/15, Mano de obra mecánica y soldadura (solo cuenta el mínimo, 25 %), Servicios externos 20/10, Otros 30/15 (objetivo/mínimo %). Los artículos se asignan por palabras del nombre.
 
+### 12.2 Editar una cotización ya enviada (038)
+
+- Ventas edita solo en **borrador**. Desde que se envía, **solo el maestro** puede editarla (botón *Editar (maestro)*), en cualquier estado salvo **finalizada**.
+- Pide **motivo**; la cotización **conserva su estado** (enviada, aceptada, rechazada o facturada) y su aprobación. Las líneas anteriores se anulan (no se borran) y queda en `ventas_cotizacion_ediciones` quién, cuándo, por qué y el total antes y después (se ve en la ficha).
+- Si ya está facturada en Alpwin y cambia el valor, hay que corregir también la factura.
+
 ### 12.3 Reporte de ventas
 
 Ventas → **Reporte de ventas** (diario, semanal, período 24–23, mes o rango; Excel y PDF). Una **venta** es una cotización aceptada (aceptada, facturada o finalizada), contada en la fecha en que el cliente aceptó; valores sin IVA.
@@ -543,6 +549,15 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 
 ---
 
+## 17b. Ambiente de pruebas
+
+- **Qué es:** una copia de la página (`https://pruebas.taller-distrilogico.pages.dev`, rama `pruebas` de GitHub) con un **segundo proyecto de Supabase**. Muestra una **franja amarilla** "AMBIENTE DE PRUEBAS" y el título de la pestaña empieza con *PRUEBAS*.
+- **Cómo funciona:** Cloudflare publica la rama `pruebas` como *Preview* con sus propias variables (las de la base de pruebas, `VITE_AMBIENTE=pruebas` y `AMBIENTE=pruebas`). Con `AMBIENTE=pruebas`, las fotos se guardan en subcarpetas `pruebas_…` de la misma carpeta de Drive, sin mezclarse con las reales.
+- **Regla de trabajo:** cada entrega se sube primero a `pruebas` y su script se corre en la base de pruebas; si está bien, se pasa a `main` con un *pull request* y se corre el mismo script en la base original.
+- **Datos:** empieza vacía (o con los datos de ejemplo); los catálogos se copian con *Plantilla con los datos actuales* → *Cargar plantilla*. Los usuarios de pruebas se crean aparte, con otras contraseñas.
+- La tarea diaria *Mantener activa la base* también consulta la base de pruebas si existen los secretos `PRUEBAS_SUPABASE_URL` y `PRUEBAS_SUPABASE_ANON_KEY`.
+- Guía paso a paso: `docs/AMBIENTE_PRUEBAS.md`.
+
 ## 18. Seguridad y respaldos
 
 - Reglas por rol en cada tabla (RLS) y funciones con validación propia.
@@ -581,6 +596,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Cartera: pendiente de gestión y por pagar (035) | Solo se paga lo que tiene OC (y, si la subió el proveedor, ya aceptada por compras) |
 | — | El proveedor ve y factura todo lo adjudicado (036) | Aunque compras cargue la cotización por su cuenta |
 | — | Compras: proveedor por línea, devoluciones, cerrar lo pendiente, líneas bloqueadas con cotizaciones; tempario para técnicos (037) | Cada proveedor con su propia SC; la aprobación usa el total |
+| — | Ambiente de pruebas (rama `pruebas` + segundo Supabase + franja amarilla) | Probar cada entrega antes de pasarla a la original |
+| — | El maestro edita cotizaciones de venta ya enviadas o aceptadas (038) | Con motivo e historial; no se duplica; la finalizada no se edita |
 
 ---
 

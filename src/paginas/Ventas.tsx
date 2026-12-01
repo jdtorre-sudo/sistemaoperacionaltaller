@@ -112,14 +112,17 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
   const subtotal = lineas.reduce((a, l) => a + pu(l) * (pNum(l.cantidad) || 0), 0)
   const lista = lineas.reduce((a, l) => a + l.precio_lista * (pNum(l.cantidad) || 0), 0)
   const malas = lineas.filter(l => pu(l) < l.precio_minimo - 0.001)
+  const yaEnviada = !!inicial.id && !['borrador', 'por_aprobar'].includes(inicial.estado)
+  const [motivo, setMotivo] = useState('')
   async function guardar() {
     if (!v.cliente_id) { msg.mal('Elija el cliente.'); return }
+    if (yaEnviada && motivo.trim().length < 3) { msg.mal('Escriba por qué edita una cotización que ya se envió.'); return }
     if (!veh && !v.vehiculo_texto.trim()) { msg.mal('Elija la unidad de la flota o escriba la del cliente (placa, marca).'); return }
     if (!lineas.length) { msg.mal('Agregue al menos una línea.'); return }
     if (malas.length) { msg.mal(`${malas.length} línea(s) con descuento por debajo del mínimo rentable.`); return }
     setOcupado(true)
     try {
-      const r = await rpc('guardar_cotizacion_venta', { p: { id: inicial.id || null, ...v, vehiculo_id: veh?.id || null, lineas: lineas.map(l => ({ tipo: l.tipo, articulo_id: l.articulo_id, intervencion_id: l.intervencion_id, descripcion: l.descripcion,
+      const r = await rpc('guardar_cotizacion_venta', { p: { id: inicial.id || null, ...v, motivo_edicion: yaEnviada ? motivo.trim() : null, vehiculo_id: veh?.id || null, lineas: lineas.map(l => ({ tipo: l.tipo, articulo_id: l.articulo_id, intervencion_id: l.intervencion_id, descripcion: l.descripcion,
         cantidad: pNum(l.cantidad), descuento_pct: pNum(l.descuento_pct) || 0, precio: l.tipo === 'libre' ? pNum(l.precio || '') : null, costo: l.tipo === 'libre' ? pNum(l.costo || '') : null, linea_venta_id: l.linea_venta_id })) } }) as R
       await onGuardado(r.id, `${r.numero} · ${fM(r.total)}${r.con_descuento ? ' · con descuento: al enviar la aprueba el maestro o el gerente' : ''}`)
     } catch (e) { msg.mal((e as Error).message) }
@@ -130,6 +133,10 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
   return (
     <Modal titulo={inicial.id ? `Editar ${inicial.numero}` : 'Nueva cotización'} icono="fa-file-invoice-dollar" ancho="max-w-5xl" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}><i className="fa-solid fa-floppy-disk" />Guardar</button></>}>
+      {yaEnviada && <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2" data-edicion-maestro>
+        <p className="text-xs text-amber-900"><i className="fa-solid fa-triangle-exclamation mr-1" />Esta cotización ya está <b>{inicial.estado}</b>. Como maestro puede editarla: conserva su estado y queda en el historial quién la cambió, cuándo, por qué y el total anterior.{inicial.estado === 'facturada' && <b> Ojo: ya tiene factura en Alpwin; si cambia el valor, corrija también la factura.</b>}</p>
+        <Campo etiqueta="Motivo del cambio"><input aria-label="Motivo del cambio" className="campo-texto" placeholder="Ej. el cliente pidió un trabajo más" value={motivo} onChange={e => setMotivo(e.target.value)} /></Campo>
+      </div>}
       <div className="grid sm:grid-cols-3 gap-3">
         <Campo etiqueta="Cliente"><div className="flex gap-1"><select aria-label="Cliente" className="campo-texto" value={v.cliente_id} onChange={e => setV({ ...v, cliente_id: e.target.value })}><option value="">— Elija —</option>
           {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.ruc ? ` · ${c.ruc}` : ''}</option>)}</select><button type="button" className="btn-gris !px-2" title="Cliente nuevo" onClick={() => setNuevoCli(true)}><i className="fa-solid fa-plus" /></button></div></Campo>
@@ -234,6 +241,8 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const gerencia = !!perfil && ['maestro', 'gerente'].includes(perfil.rol)
   const [lineas, setLineas] = useState<R[]>([])
   const [fin, setFin] = useState(false)
+  const [ediciones, setEdiciones] = useState<R[]>([])
+  useEffect(() => { supabase.from('v_ventas_ediciones').select('*').eq('cotizacion_id', c.id).order('creado_en', { ascending: false }).then(r => setEdiciones((r.data || []) as R[])) }, [c.id, c.total])
   useEffect(() => { supabase.from('v_ventas_lineas').select('*').eq('cotizacion_id', c.id).order('orden').then(r => setLineas((r.data || []) as R[])) }, [c.id, c.estado])
   const hacer = async (fn: string, args: Record<string, unknown>, okm: string) => { try { const r = await rpc(fn, args); toast(okm, typeof r === 'string' && r === 'por_aprobar' ? 'Tiene descuento: queda por aprobar del maestro o el gerente.' : undefined); await onCambio() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
   const filas = lineas.map((l, i) => [i + 1, esc(l.descripcion), fN(l.cantidad), fM(l.precio_lista), Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : '', fM(l.precio_unitario), fM(l.subtotal)])
@@ -259,6 +268,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
       <div className="flex justify-end gap-4 text-sm"><span>Subtotal {fM(c.subtotal)}</span>{Number(c.descuento) > 0 && <span className="text-amber-700">desc. {fM(c.descuento)}</span>}<span>IVA {fM(c.iva)}</span><b className="text-industrial-navy">Total {fM(c.total)}</b></div>
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
         <button type="button" className="btn-gris" onClick={imprimirCot}><i className="fa-solid fa-print" />Cotización (PDF)</button>
+        {perfil?.rol === 'maestro' && !['borrador', 'por_aprobar', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris" data-editar-maestro onClick={onEditar}><i className="fa-solid fa-pen" />Editar (maestro)</button>}
         {tiene('ventas') && c.estado === 'borrador' && <><button type="button" className="btn-gris" onClick={onEditar}><i className="fa-solid fa-pen" />Editar</button>
           <button type="button" className="btn-rojo" onClick={() => void hacer('enviar_cotizacion_venta', { p_id: c.id }, 'Cotización lista')}><i className="fa-solid fa-paper-plane" />Enviar al cliente</button></>}
         {gerencia && c.estado === 'por_aprobar' && <><button type="button" className="btn-rojo" onClick={() => { const m = prompt('Comentario (opcional):') ?? null; if (m !== null) void hacer('aprobar_descuento_venta', { p_id: c.id, p_aprobar: true, p_comentario: m }, 'Descuento aprobado') }}>Aprobar descuento</button>
@@ -271,6 +281,8 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
         {c.estado === 'finalizada' && c.correo_descuento && <a className="btn-gris" href={correoDescuento(c, c.correo_descuento)}><i className="fa-solid fa-envelope" />Reenviar correo de descuento</a>}
         {tiene('ventas') && !['facturada', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris ml-auto" onClick={() => { const m = prompt('Motivo para anular:'); if (m) void hacer('anular_cotizacion_venta', { p_id: c.id, p_motivo: m }, 'Anulada').then(onCerrar) }}>Anular</button>}
       </div>
+      {ediciones.length > 0 && <div className="text-xs space-y-1 border-t border-slate-100 pt-2" data-ediciones><p className="text-[10px] font-black uppercase text-slate-400">Ediciones después de enviada</p>
+        {ediciones.map(e => <p key={e.id}><b>{fecha(e.creado_en)}</b> · {e.editado_por} · <span className="text-slate-600">{e.motivo}</span> · total {fM(e.total_antes)} → <b>{fM(e.total_despues)}</b> <span className="text-slate-400">({e.estado})</span></p>)}</div>}
       {fin && <ModalFinalizar c={c} onCerrar={() => setFin(false)} onListo={async () => { setFin(false); toast('Venta finalizada'); await onCambio() }} />}
     </Modal>
   )
