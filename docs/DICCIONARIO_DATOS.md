@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 038. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 040. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -1984,7 +1984,7 @@ Segmento 3: trabajos que se encontraron en la revisión y que el chofer no repor
 | `descripcion` | text | sí | Qué se encontró. |
 | `taller` | text | sí | mecanica / soldadura. |
 | `sistema_id` | uuid | no | Cápsula relacionada (opcional). |
-| `estado` | text | sí | pendiente / aprobado (pasa a trabajo con origen hallazgo) / descartado. |
+| `estado` | text | sí | pendiente = por atender / aprobado = atendido (tiene trabajo con origen hallazgo) / descartado. Ya no hay aprobación previa. |
 | `motivo` | text | no | Motivo obligatorio si se descarta. |
 | `comentario` | text | no | Comentario libre. |
 | `resuelto_por` | uuid | no | Quién lo aprobó o descartó. |
@@ -2215,7 +2215,7 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `elemento_nombre` | text | no | Nombre del elemento al momento de registrar. |
 | `intervencion_nombre` | text | sí | Nombre de la intervención al momento de registrar. |
 | `horas_unitarias` | numeric(7,3) | sí | Horas estándar del catálogo al momento de registrar (3 decimales). |
-| `cantidad` | numeric(8,2) | sí | Cantidad de unidades intervenidas. |
+| `cantidad` | numeric(8,2) | sí | En modo bloques: cuántos bloques de tiempo tomó el trabajo (0 = todavía sin registrar). En modo tempario: unidades. |
 | `complejidad_id` | uuid | no | Complejidad (si la cápsula aplica complejidad). |
 | `complejidad_nombre` | text | no | Nombre de la complejidad al registrar. |
 | `multiplicador` | numeric(4,2) | sí | Multiplicador de complejidad usado (1 si no aplica). |
@@ -2239,6 +2239,8 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `modo_horas` | text | sí | bloques = horas_unitarias es el bloque (0:30) y cantidad = número de bloques; tempario = cálculo anterior (tempario × cantidad × complejidad). |
+| `horas_tempario` | numeric(6,2) | no | Horas del tempario del trabajo (referencia; en modo bloques no se usa para producción). |
 
 ## parados
 

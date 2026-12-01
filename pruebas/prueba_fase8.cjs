@@ -37,7 +37,7 @@ async function paso1(p, km, motivo) {
 
   // ------------------------------------------------ Controlista: entrega
   await ingresar(pc, 'control')
-  await pc.waitForSelector('text=Actas de entrega y recepción')
+  await pc.click('[data-capsula="actas"]'); await pc.waitForSelector('text=Actas de entrega y recepción')
   ok(await pc.locator('nav a:has-text("Órdenes de trabajo")').count() === 0, 'el controlista entra a Actas y no ve las OT')
   await pc.click('a:has-text("Entregar unidad")'); await pc.waitForSelector('#buscar-vehiculo')
   await paso1(pc, '360000', 'Contratación')
@@ -86,9 +86,9 @@ async function paso1(p, km, motivo) {
   // ------------------------------------------------ Supervisor: aviso, OT con hallazgos y llantas, descuento
   await ingresar(pc, 'jefe')
   await pc.waitForSelector('[data-aviso-actas]'); ok(true, 'el supervisor ve el aviso de novedades en Inicio')
-  await pc.locator('[data-aviso-actas] a:has-text("hallazgos en")').click(); await pc.waitForSelector('[data-segmento="3"]')
-  const s3 = pc.locator('[data-segmento="3"]'); if (await s3.getAttribute('open') === null) await s3.locator('summary').click()
-  ok(await s3.locator('text=Acta AR-2026-00001').count() === 3, 'la OT tiene 3 hallazgos del acta')
+  await pc.locator('[data-aviso-actas] a:has-text("hallazgos en")').click(); await pc.waitForSelector('[data-segmento="1"]')
+  const s3 = pc.locator('[data-segmento="1"]'); if (await s3.getAttribute('open') === null) await s3.locator('summary').click()
+  ok(await s3.locator('[data-hallazgos] >> text=Acta AR-2026-00001').count() === 3, 'la OT tiene 3 hallazgos del acta (en la recepción)')
   const ll = pc.locator('[data-segmento="LL"]'); await ll.locator('summary').click(); await pc.waitForSelector('[data-llantas-ot]')
   await ll.locator('button:has-text("Registrar estado al ingreso")').click()
   await pc.locator('[role=dialog] button:has-text("Guardar")').click(); await pc.waitForSelector('text=Estado al ingreso guardado')

@@ -8,19 +8,16 @@ import { Cargando, TituloSeccion } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 
 interface Fila { id: string; sistema_id: string; nombre: string; horas_estandar: number; orden: number }
-interface Complejidad { id: string; codigo: string; nombre: string; multiplicador: number; orden: number }
 
 export default function Tempario() {
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [filas, setFilas] = useState<Fila[] | null>(null)
-  const [comp, setComp] = useState<Complejidad[]>([])
   const [taller, setTaller] = useState('mecanica')
   const [q, setQ] = useState('')
   const [abierto, setAbierto] = useState<string | null>(null)
   useEffect(() => {
     void cargarCatalogos().then(setCat)
     void supabase.from('intervenciones').select('id, sistema_id, nombre, horas_estandar, orden').eq('activo', true).order('orden').order('nombre').then(r => setFilas((r.data || []) as Fila[]))
-    void supabase.from('complejidades').select('id, codigo, nombre, multiplicador, orden').eq('activo', true).order('orden').then(r => setComp((r.data || []) as Complejidad[]))
   }, [])
   if (!cat || !filas) return <Cargando />
   const t = norm(q)
@@ -28,13 +25,11 @@ export default function Tempario() {
   const grupos = sistemas.map(s => ({ s, l: filas.filter(f => f.sistema_id === s.id && (!t || norm(`${s.nombre} ${f.nombre}`).includes(t))) })).filter(g => g.l.length)
   return (
     <section className="space-y-4" data-tempario>
-      <TituloSeccion icono="fa-stopwatch" titulo="Tempario" subtitulo="Horas estándar de cada trabajo. Su producción se calcula con estas horas × la cantidad × la complejidad." />
+      <TituloSeccion icono="fa-stopwatch" titulo="Tempario" subtitulo="Horas estándar de referencia de cada trabajo. En la OT el trabajo se registra por bloques de 0:30 según lo que realmente tomó." />
       <div className="flex flex-wrap items-center gap-2">
         <ChipsFiltro opciones={[['mecanica', 'Mecánica'], ['soldadura', 'Soldadura']]} valor={taller} onChange={v => { setTaller(v); setAbierto(null) }} />
         <input className="campo-texto w-full sm:w-80" aria-label="Buscar en el tempario" placeholder="Buscar trabajo o sistema (ej. embrague, alternador)…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
-      {comp.length > 0 && <div className="flex flex-wrap gap-2 text-[11px] text-slate-600"><b className="uppercase text-slate-400">Complejidad:</b>
-        {comp.map(c => <span key={c.id} className="bg-slate-100 border border-slate-200 rounded-full px-2 py-0.5">{c.nombre} × {Number(c.multiplicador).toLocaleString('es-EC')}</span>)}</div>}
       <div className="space-y-2">
         {grupos.map(({ s, l }) => {
           const ver = !!t || abierto === s.id
@@ -54,7 +49,7 @@ export default function Tempario() {
         })}
         {!grupos.length && <p className="text-xs text-slate-400">Nada con “{q}”.</p>}
       </div>
-      <p className="text-[11px] text-slate-500">Las horas se leen como horas:minutos (1:30 = una hora y media). Si un tiempo no le parece real, coménteselo al supervisor: el tempario lo ajusta el maestro.</p>
+      <p className="text-[11px] text-slate-500">Las horas se leen como horas:minutos (1:30 = una hora y media). Sirven de referencia: su producción se registra en la OT por bloques de 0:30 (ej. 2:30 = 5 bloques).</p>
     </section>
   )
 }

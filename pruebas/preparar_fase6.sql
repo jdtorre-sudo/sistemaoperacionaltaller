@@ -3,6 +3,8 @@
 -- OT atrasada, km de Hunter y asistencia del técnico M01.
 \set ON_ERROR_STOP 1
 -- Artículo con costo y saldo (como si viniera del kardex)
+-- Estos datos representan trabajos registrados ANTES del 039 (horas del tempario × cantidad × complejidad).
+alter table ot_trabajos alter column modo_horas set default 'tempario';
 insert into articulos (id, codigo, nombre, tipo) values ('aaaaaaaa-6666-0000-0000-000000000001', 'PL003', 'PLANCHA ACERO 3MM', 'CONTABLE');
 insert into articulos_costos (articulo_id, costo) values ('aaaaaaaa-6666-0000-0000-000000000001', 45);
 insert into movimientos_inventario (fecha, articulo_id, entrada, salida, origen) values (current_date - 10, 'aaaaaaaa-6666-0000-0000-000000000001', 50, 0, 'manual');
@@ -55,3 +57,5 @@ update ordenes_trabajo set fecha_apertura = now() - interval '6 days', inmoviliz
 -- Km de Hunter y asistencia
 insert into recorrido_hunter (fecha, km) select d::date, jsonb_build_object('DP1034', 150, 'DP151', 200, 'DP176', 180) from generate_series(current_date - 5, current_date - 1, interval '1 day') d;
 insert into asistencia (fecha, tecnico_id, estado, horas_presentes) select (now() at time zone 'America/Guayaquil')::date, id, 'presente', 9 from tecnicos where codigo in ('M01','S01','S02');
+
+alter table ot_trabajos alter column modo_horas set default 'bloques';

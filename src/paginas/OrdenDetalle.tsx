@@ -130,7 +130,7 @@ export default function OrdenDetalle() {
       </div>
 
       {/* SEGMENTO 1 */}
-      <Segmento n={1} titulo="Vehículo y recepción" icono="fa-truck-front" estado="Recibido" tono="ok" abierto={false}>
+      <Segmento n={1} titulo="Recepción: unidad, chofer y hallazgos" icono="fa-truck-front" estado={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? `${sols.filter(x => x.estado === 'pendiente').length + hall.filter(h => h.estado === 'pendiente').length} por atender` : 'Recibido'} tono={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'ok'} abierto={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente')}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           {[['Vehículo', tituloOT(ot)], ['Tipo', ot.tipo_vehiculo || '—'], ['Marca / modelo', veh ? [veh.marca, veh.modelo].filter(Boolean).join(' ') : '—'], ['Centro de costo', ot.centro_costo || '—'],
             ['Chofer', nombreConductor(cat.conductores.find(c => c.id === ot.conductor_id)) || '—'], ['Ingreso', fechaHora(ot.fecha_apertura)],
@@ -148,16 +148,8 @@ export default function OrdenDetalle() {
           <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-rojo" onClick={() => setRevision(true)}><i className="fa-solid fa-list-check" />{d.checklist.length ? 'Completar o corregir la revisión' : 'Hacer la revisión (checklist y daños)'}</button>
             {(ot as any).revision_en && <span className="text-[11px] text-slate-500">Última revisión: {fechaHora((ot as any).revision_en)}</span>}</div>}
         <Fotos titulo="Fotos de la recepción" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')} />
-      </Segmento>
-      {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
-
-      {/* LLANTAS */}
-      {ot.vehiculo_id && <Segmento n="LL" titulo="Llantas" icono="fa-circle-dot" estado="Por posición" tono="info" abierto={false}>
-        <SegmentoLlantas ot={ot} cerrada={cerrada} cat={cat} />
-      </Segmento>}
-
-      {/* SEGMENTO 2 */}
-      <Segmento n={2} titulo="Solicitud del chofer" icono="fa-comment-dots" estado={sols.some(s => s.estado === 'pendiente') ? `${sols.filter(s => s.estado === 'pendiente').length} pendientes` : sols.length ? 'Resuelto' : 'Sin líneas'} tono={sols.some(s => s.estado === 'pendiente') ? 'alerta' : 'ok'}>
+        {/* Lo que dice el chofer (antes segmento 2) */}
+        <div className="space-y-2 border-t border-slate-100 pt-3" data-chofer><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-comment-dots mr-1" />Lo que dice el chofer</p>
         {!sols.length && <p className="text-slate-400 italic text-xs">El chofer no reportó novedades.</p>}
         <div className="space-y-2">
           {sols.map(s => {
@@ -178,16 +170,16 @@ export default function OrdenDetalle() {
           })}
         </div>
         {puede && <button className="btn-gris" onClick={() => setModal('solicitud')}><i className="fa-solid fa-plus" />Agregar línea</button>}
-      </Segmento>
+        </div>
 
-      {/* SEGMENTO 3 */}
-      <Segmento n={3} titulo="Hallazgos en la revisión" icono="fa-magnifying-glass" estado={hall.some(h => h.estado === 'pendiente') ? `${hall.filter(h => h.estado === 'pendiente').length} por aprobar` : `${hall.length} hallazgos`} tono={hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'info'}>
+        {/* Hallazgos (antes segmento 3): sin aprobación */}
+        <div className="space-y-2 border-t border-slate-100 pt-3" data-hallazgos><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-magnifying-glass mr-1" />Hallazgos (del asesor y del técnico)</p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">Trabajos por solicitud del chofer</p><p className="text-xl font-black text-industrial-navy">{deChofer}</p></div>
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">Trabajos por hallazgos</p><p className="text-xl font-black text-industrial-red">{deHallazgo}</p></div>
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">% de hallazgos</p><p className="text-xl font-black text-amber-600">{deChofer + deHallazgo ? Math.round(deHallazgo / (deChofer + deHallazgo) * 100) : 0} %</p></div>
         </div>
-        {!hall.length && <p className="text-slate-400 italic text-xs">Sin hallazgos registrados. El supervisor los registra aquí o desde la cápsula (origen “Hallazgo”).</p>}
+        {!hall.length && <p className="text-slate-400 italic text-xs">Sin hallazgos. El asesor o el técnico los anotan aquí (o desde la cápsula, origen “Hallazgo”).</p>}
         <div className="space-y-2">
           {hall.map(h => (
             <div key={h.id} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center gap-2">
@@ -196,14 +188,22 @@ export default function OrdenDetalle() {
                 <p className="text-[11px] text-slate-500">{nombreTaller(h.taller)}{activos.some(t => t.hallazgo_id === h.id) ? ` · trabajo(s): ${activos.filter(t => t.hallazgo_id === h.id).map(t => '#' + t.numero_linea).join(', ')}` : ''}{h.motivo ? ` · Motivo: ${h.motivo}` : ''}</p></div>
               <Pildora tipo={h.estado === 'aprobado' ? 'ok' : h.estado === 'pendiente' ? 'alerta' : 'neutro'}>{ESTADOS_HALLAZGO[h.estado]}</Pildora>
               {puede && h.estado === 'pendiente' && <div className="flex gap-1">
-                <Link to={`/ambiente/${h.taller}?ot=${ot.id}`} className="btn-azul py-1.5 px-2.5" title="Se aprueba al registrar su trabajo con origen Hallazgo">Aprobar y registrar trabajo</Link>
+                <Link to={`/ambiente/${h.taller}?ot=${ot.id}`} className="btn-azul py-1.5 px-2.5" title="Registre su trabajo con origen Hallazgo">Registrar trabajo</Link>
                 <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ descartarH: h.id })}>Descartar</button>
               </div>}
             </div>
           ))}
         </div>
-        {puede && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Registrar hallazgo</button>}
+        {!cerrada && (puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Anotar hallazgo</button>}
+        </div>
       </Segmento>
+      {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
+
+      {/* LLANTAS */}
+      {ot.vehiculo_id && <Segmento n="LL" titulo="Llantas" icono="fa-circle-dot" estado="Por posición" tono="info" abierto={false}>
+        <SegmentoLlantas ot={ot} cerrada={cerrada} cat={cat} />
+      </Segmento>}
+
 
       {/* SEGMENTOS 4 Y 5 */}
       {(['mecanica', 'soldadura'] as Taller[]).map(tl => {
@@ -213,7 +213,8 @@ export default function OrdenDetalle() {
           <Segmento key={tl} n={tl === 'mecanica' ? 4 : 5} titulo={`Trabajos de ${nombreTaller(tl).toLowerCase()}`} icono={tl === 'mecanica' ? 'fa-screwdriver-wrench' : 'fa-fire-flame-curved'} estado={e.t} tono={e.tono}>
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <TablaTrabajos trabajos={trabajos.filter(t => t.taller === tl)} puedeOperar={puede} onEditar={t => setModal({ editar: t })} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
-                onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)} />
+                onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)}
+                onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} bloque(s).`)} />
             </div>
             {puede && <Link to={`/ambiente/${tl}?ot=${ot.id}`} className="btn-azul"><i className="fa-solid fa-cubes" />Abrir ambiente {nombreTaller(tl)}</Link>}
             {porTaller(tl).length > 0 && (
@@ -310,7 +311,7 @@ export default function OrdenDetalle() {
       {(modal === 'hallazgo' || modal === 'solicitud') && <ModalLinea titulo={modal === 'hallazgo' ? 'Registrar hallazgo' : 'Agregar línea de la solicitud del chofer'} onCerrar={() => setModal(null)}
         onGuardar={async (descripcion, taller) => {
           const r = modal === 'hallazgo'
-            ? await accion(() => supabase.from('ot_hallazgos').insert({ orden_trabajo_id: ot.id, descripcion, taller }), 'Hallazgo registrado', 'Queda pendiente de aprobar.')
+            ? await accion(() => supabase.rpc('registrar_hallazgo_ot', { p_ot: ot.id, p_descripcion: descripcion, p_taller: taller }), 'Hallazgo registrado', 'Queda por atender: registre su trabajo cuando corresponda.')
             : await accion(() => supabase.from('ot_solicitudes').insert({ orden_trabajo_id: ot.id, descripcion, taller_sugerido: taller }), 'Línea agregada')
           if (r) setModal(null)
         }} />}

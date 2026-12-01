@@ -12,7 +12,7 @@ import { horasTxt, leerLista, leerOTsAbiertas, leerTrabajos, nombreTipoOT, titul
 import type { Elemento, Intervencion, Sistema, Taller } from '../lib/tipos'
 import { Aviso, BotonAnular, Cargando, Kpi, Modal, Pildora, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
-import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar,
+import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar, useBloqueTrabajo,
   type ContextoOT, type DatosTrabajo } from '../components/ot/Trabajos'
 
 interface Catalogo { sistemas: Sistema[]; elementos: Elemento[]; intervenciones: Intervencion[] }
@@ -89,6 +89,7 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
 
 function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[]; taller: Taller; cat: Catalogo; onCambiarOT: (id: string) => void }) {
   const toast = useToast()
+  const bloque = useBloqueTrabajo()
   const nav = useNavigate()
   const { tiene } = useSesion()
   const [ctx, setCtx] = useState<ContextoOT | null>(null)
@@ -140,10 +141,13 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
     const r = paraGuardar(f.d, taller)
     if (r.error) { toast('Faltan datos', r.error, 'alerta'); return }
     try {
-      ok(await supabase.rpc('guardar_trabajo', { p: { ...r.p, orden_trabajo_id: ot.id, intervencion_id: f.intervencion!.id, elemento_id: f.elemento?.id || null } }))
+      ok(await supabase.rpc('guardar_trabajo', { p: { ...r.p, cantidad: 0, orden_trabajo_id: ot.id, intervencion_id: f.intervencion!.id, elemento_id: f.elemento?.id || null } }))
       cerrar(s); await cargar()
       toast('Trabajo agregado', `Se registró “${f.intervencion!.nombre}” en ${s.nombre.toUpperCase()} exitosamente.`)
     } catch (e) { toast('No se pudo agregar', mensajeError(e), 'alerta') }
+  }
+  async function cambiarTiempo(t: Trabajo, bloques: number) {
+    try { ok(await supabase.from('ot_trabajos').update({ cantidad: bloques }).eq('id', t.id)); toast('Tiempo registrado', `Trabajo #${t.numero_linea}: ${bloques} bloque(s).`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   async function cambiarEstado(t: Trabajo, estado: string) {
     try { ok(await supabase.from('ot_trabajos').update({ estado }).eq('id', t.id)); toast('Estado actualizado', `Trabajo #${t.numero_linea}: ${estado.replace('_', ' ')}.`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
@@ -287,7 +291,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
                           </div>
                           <span className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider">Datos</span>
                         </div>
-                        <FormTrabajo d={f.d} set={d => setFlujo(s, { d })} ctx={ctx} taller={taller} aplicaComplejidad={s.aplica_complejidad} horasUnitarias={Number(f.intervencion!.horas_estandar)} />
+                        <FormTrabajo d={f.d} set={d => setFlujo(s, { d })} ctx={ctx} taller={taller} aplicaComplejidad={s.aplica_complejidad} horasUnitarias={Number(f.intervencion!.horas_estandar)} bloque={bloque} horasTempario={Number(f.intervencion!.horas_estandar)} sinTiempo />
                         <button onClick={() => agregar(s, f)} className="w-full bg-industrial-red hover:bg-industrial-darkred text-white py-2.5 rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-2"><i className="fa-solid fa-plus" />AGREGAR TRABAJO</button>
                       </>}
                     </div>
@@ -301,7 +305,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
       {/* INDICADORES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi titulo="Total intervenciones" valor={activos.length} icono="fa-clipboard-check" />
-        <Kpi titulo="Unidades totales" valor={activos.reduce((a, t) => a + Number(t.cantidad), 0).toLocaleString('es-EC')} icono="fa-hashtag" tono="verde" />
+        <Kpi titulo="Trabajos registrados" valor={activos.length.toLocaleString("es-EC")} icono="fa-hashtag" tono="verde" />
         <Kpi titulo="Producción estándar" valor={<span className="text-industrial-red">{horasTxt(activos.filter(t => t.estado !== 'no_realizado').reduce((a, t) => a + Number(t.horas_estandar), 0))}</span>} icono="fa-clock" tono="rojo" />
         <Kpi titulo="Estado OT" valor={<span className="text-sm font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded inline-block">EN INSPECCIÓN</span>} icono="fa-shield-halved" tono="ambar" />
       </div>
@@ -316,7 +320,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
             <p className="text-xs text-slate-500 mt-0.5">Segmento {taller === 'mecanica' ? 4 : 5} de la OT {ot.numero}: trabajos de {nombreTaller(taller).toLowerCase()}.</p></div>
           <Pildora tipo="marino">{ot.numero}</Pildora>
         </div>
-        <TablaTrabajos trabajos={propios} puedeOperar onEditar={t => setModal({ editar: t })} onEstado={cambiarEstado} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })} />
+        <TablaTrabajos trabajos={propios} puedeOperar onEditar={t => setModal({ editar: t })} onEstado={cambiarEstado} onTiempo={cambiarTiempo} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })} />
       </div>
       </>}
 

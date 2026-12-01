@@ -54,7 +54,7 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   ok(await pc.locator('text=GOLPE / SINIESTRO').count() + await pc.locator('text=Golpe / siniestro').count() > 0, 'tipo de OT: golpe / siniestro')
   ok(true, 'OT abierta con segmentos 1 y 2'); await foto(pc, 'ot_abierta')
   // Foto de la recepción
-  await pc.click('[data-segmento="1"] summary')
+  if (await pc.locator('[data-segmento="1"]').getAttribute('open') === null) await pc.click('[data-segmento="1"] summary')
   await pc.locator('[data-segmento="1"] input[type=file]').setInputFiles(`${SALIDA}/prueba.png`)
   await pc.waitForSelector('[data-segmento="1"] img'); ok(true, 'foto de la recepción subida y mostrada')
 
@@ -64,15 +64,18 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Compuertas').locator('button:has-text("Inspeccionar")').click()
   await capsula(pc, 'Compuertas').locator('button:has-text("Bisagras")').click()
   await capsula(pc, 'Compuertas').locator('button:has-text("Resoldar")').click()
-  await capsula(pc, 'Compuertas').locator('button:has-text("Grave")').click()
-  await capsula(pc, 'Compuertas').locator('[aria-label="Más"]').click()
+  ok(await capsula(pc, 'Compuertas').locator('button:has-text("Grave")').count() === 0, 'por bloques de 0:30 ya no se pide complejidad')
+  ok(await capsula(pc, 'Compuertas').locator('[data-solo-asignar]').count() === 1 && await capsula(pc, 'Compuertas').locator('[aria-label="Más"]').count() === 0, 'en la cápsula solo se asigna (el tiempo va en la OT)')
   await capsula(pc, 'Compuertas').locator('button:has-text("S01")').click(); await capsula(pc, 'Compuertas').locator('button:has-text("S02")').click()
   await capsula(pc, 'Compuertas').locator('select[aria-label="Causa"]').selectOption('Golpe')
   await foto(pc, 'capsula_datos')
   await capsula(pc, 'Compuertas').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
-  await pc.waitForSelector('td:has-text("Resoldar")'); ok(await pc.locator('td:has-text("1:24 h")').count() > 0, 'trabajo agregado: 0,5 h × 2 × grave 1,4 = 1:24 h')
-  ok(await pc.locator('text=0:42 h').count() >= 2, 'reparto en partes iguales: 0:42 h a cada técnico')
+  await pc.waitForSelector('td:has-text("Resoldar")'); ok(await pc.locator('[data-tiempo-trabajo="1"] >> text=Sin tiempo').count() === 1, 'asignado sin tiempo')
+  await pc.click('[aria-label="Más tiempo 1"]'); await pc.waitForSelector('[data-tiempo-trabajo="1"] >> text=1 ×')
+  await pc.click('[aria-label="Más tiempo 1"]'); await pc.waitForSelector('[data-tiempo-trabajo="1"] >> text=2 ×')
+  ok(await pc.locator('td:has-text("1:00 h")').count() > 0, 'tiempo registrado en la OT: 2 bloques × 0:30 = 1:00 h')
+  ok(await pc.locator('text=0:30 h').count() >= 2, 'reparto en partes iguales: 0:30 h a cada técnico')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Tanque (sin complejidad), hallazgo nuevo, reparto 70/30 con el técnico M01 (usuario "tecnico")
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("Inspeccionar")').click()
@@ -87,7 +90,8 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Tanque de lixiviados').locator('input[placeholder^="¿Qué se encontró"]').fill('Válvula del tanque con fuga')
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
-  await pc.waitForSelector('td:has-text("Reparación de válvula")'); ok(await pc.locator('text=0:50 h').count() > 0, 'reparto 70/30: 0:50 h para S01')
+  await pc.waitForSelector('td:has-text("Reparación de válvula")'); await pc.click('[aria-label="Más tiempo 2"]'); await pc.waitForSelector('[data-tiempo-trabajo="2"] >> text=1 ×')
+  ok(await pc.locator('text=0:21 h').count() > 0, 'reparto 70/30 de un bloque de 0:30: 0:21 h para S01')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Inspeccionado OK en Cabina
   await pc.click('[aria-label="Inspeccionado OK Cabina"]'); await pc.waitForSelector('[data-capsula="Cabina"] >> text=Inspeccionado OK')
@@ -110,7 +114,9 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Refrigeración').locator('button:has-text("M02")').click()
   await capsula(pc, 'Refrigeración').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
-  await pc.waitForSelector('td:text-is("MONTAJE DE BOMBA DE AGUA")'); ok(await pc.locator('td:has-text("2:00 h")').count() > 0, 'tempario: montaje de bomba de agua (cápsula Refrigeración) 2 h registrado')
+  await pc.waitForSelector('td:text-is("MONTAJE DE BOMBA DE AGUA")'); const fila = await pc.locator('tr', { has: pc.locator('td:text-is("MONTAJE DE BOMBA DE AGUA")') }).locator('[data-tiempo-trabajo]').getAttribute('data-tiempo-trabajo')
+  for (let i = 1; i <= 4; i++) { await pc.click(`[aria-label="Más tiempo ${fila}"]`); await pc.waitForSelector(`[data-tiempo-trabajo="${fila}"] >> text=${i} ×`) }
+  ok(await pc.locator('td:has-text("2:00 h")').count() > 0, 'montaje de bomba de agua: 4 bloques × 0:30 = 2:00 h')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Eléctricos: checklist en minutos
   await capsula(pc, 'Sistema eléctrico').locator('button:has-text("Inspeccionar")').click()
@@ -118,9 +124,10 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await foto(pc, 'ambiente_mecanica')
 
   // ---------------------------------------------------------------- La OT por segmentos
-  await pc.click('button:has-text("Ver OT")'); await pc.waitForSelector('[data-segmento="3"]')
-  ok(await pc.locator('[data-segmento="3"] >> text=Válvula del tanque con fuga').count() === 1, 'el hallazgo quedó en el segmento 3')
-  ok(await pc.locator('[data-segmento="2"] >> text=Atendida').count() === 2, 'línea 2 del chofer atendida por el trabajo de mecánica')
+  await pc.click('button:has-text("Ver OT")'); await pc.waitForSelector('[data-segmento="1"]')
+  { const s1 = pc.locator('[data-segmento="1"]'); if (await s1.getAttribute('open') === null) await s1.locator('summary').click() }
+  ok(await pc.locator('[data-segmento="1"] [data-hallazgos] >> text=Válvula del tanque con fuga').count() === 1, 'el hallazgo quedó en la recepción (parte 1)')
+  ok(await pc.locator('[data-segmento="1"] [data-chofer] >> text=Atendida').count() === 2, 'línea 2 del chofer atendida por el trabajo de mecánica')
   await pc.locator('select[aria-label="Estado del trabajo 1"]').selectOption('terminado'); await pc.waitForSelector('text=Estado actualizado')
   await pc.fill('[data-segmento="5"] textarea', 'Revisar escuadra de la compuerta'); await pc.click('[data-segmento="5"] button:has-text("Guardar observación")')
   await pc.waitForSelector('text=Observación guardada'); ok(true, 'supervisor: trabajo terminado y observación del segmento 5')

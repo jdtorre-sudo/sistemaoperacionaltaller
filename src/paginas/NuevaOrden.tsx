@@ -37,6 +37,7 @@ export default function NuevaOrden() {
   const [checklist, setChecklist] = useState<FilaChecklist[]>([])
   const [danos, setDanos] = useState<Dano[]>([])
   const [sols, setSols] = useState<{ descripcion: string; taller_sugerido: string }[]>([{ descripcion: '', taller_sugerido: 'mecanica' }])
+  const [halls, setHalls] = useState<{ descripcion: string; taller: string }[]>([{ descripcion: '', taller: 'mecanica' }])
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => { cargarCatalogos(true).then(setCat).catch(e => setError(mensajeError(e))) }, [])
@@ -66,7 +67,7 @@ export default function NuevaOrden() {
         fecha_hora: new Date(f.fecha_hora).toISOString(), lectura: veh ? lect : null, combustible: veh ? f.combustible || null : null,
         prioridad: f.prioridad, inmovilizado: f.inmovilizado, observaciones: f.observaciones,
         fabricacion_descripcion: fabricacion ? f.fabricacion_descripcion : null, fabricacion_cantidad: fabricacion ? Number(f.fabricacion_cantidad) || null : null,
-        checklist: veh ? checklist : [], danos: veh ? danos : [], solicitudes: sols.filter(s => s.descripcion.trim())
+        checklist: veh ? checklist : [], danos: veh ? danos : [], solicitudes: sols.filter(s => s.descripcion.trim()), hallazgos: halls.filter(h => h.descripcion.trim())
       } })) as { ot_id: string; ot_numero: string }
       invalidarCatalogos()
       toast('OT abierta', `Se abrió la orden ${r.ot_numero}.`)
@@ -114,7 +115,8 @@ export default function NuevaOrden() {
         <Campo etiqueta="Observaciones de la recepción"><textarea className="campo-texto" rows={2} value={f.observaciones} onChange={e => setF({ ...f, observaciones: e.target.value })} /></Campo>
       </Bloque>
 
-      <Bloque n={2} titulo="Solicitud del chofer" ayuda="Lo que reporta el chofer. Cada línea terminará atendida (con trabajos), no realizada o descartada.">
+      <Bloque n={2} titulo="Lo que dice el chofer y hallazgos" ayuda="Lo que reporta el chofer y lo que usted ve al recibir la unidad. Cada línea terminará atendida (con trabajos), no realizada o descartada.">
+        <p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-comment-dots mr-1" />Lo que dice el chofer</p>
         {sols.map((s, i) => (
           <div key={i} className="flex flex-col sm:flex-row gap-2 sm:items-center">
             <span className="text-xs font-mono text-slate-400 w-6">#{i + 1}</span>
@@ -124,6 +126,17 @@ export default function NuevaOrden() {
           </div>
         ))}
         <button type="button" className="btn-gris" onClick={() => setSols([...sols, { descripcion: '', taller_sugerido: 'mecanica' }])}><i className="fa-solid fa-plus" />Agregar línea</button>
+        <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 pt-3 border-t border-slate-100" data-hallazgos-recepcion><i className="fa-solid fa-magnifying-glass mr-1" />Hallazgos al recibir la unidad</p>
+        {halls.map((h, i) => (
+          <div key={i} className="flex flex-col sm:flex-row gap-2 sm:items-center">
+            <span className="text-xs font-mono text-slate-400 w-6">H{i + 1}</span>
+            <input aria-label={`Hallazgo ${i + 1}`} className="campo-texto flex-1" placeholder="Ej. Llanta delantera izquierda lisa" value={h.descripcion} onChange={e => setHalls(halls.map((x, j) => j === i ? { ...x, descripcion: e.target.value } : x))} />
+            <div className="flex gap-1">{TALLERES.map(t => <button type="button" key={t.k} className={chip(h.taller === t.k)} onClick={() => setHalls(halls.map((x, j) => j === i ? { ...x, taller: t.k } : x))}>{t.n}</button>)}</div>
+            <button type="button" className="p-2 text-slate-400 hover:text-industrial-red" aria-label="Quitar hallazgo" onClick={() => setHalls(halls.length > 1 ? halls.filter((_, j) => j !== i) : [{ descripcion: '', taller: 'mecanica' }])}><i className="fa-solid fa-xmark" /></button>
+          </div>
+        ))}
+        <button type="button" className="btn-gris" onClick={() => setHalls([...halls, { descripcion: '', taller: 'mecanica' }])}><i className="fa-solid fa-plus" />Agregar hallazgo</button>
+        <p className="text-[11px] text-slate-500">Los hallazgos no necesitan aprobación. El técnico puede sumar más cuando revise la unidad.</p>
       </Bloque>
 
       {error && <Aviso tipo="mal">{error}</Aviso>}

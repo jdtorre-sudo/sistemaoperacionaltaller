@@ -66,7 +66,7 @@ export default function Ordenes() {
                 <Pildora tipo={o.anulado ? 'neutro' : o.estado === 'entregado' ? 'ok' : 'info'}>{o.anulado ? 'Anulada' : nombreEstado(o.estado)}</Pildora>
                 {o.prioridad === 'alta' && <Pildora tipo="mal">Prioridad alta</Pildora>}
                 {o.solicitudes_pendientes > 0 && <Pildora tipo="alerta">{o.solicitudes_pendientes} solicitudes pendientes</Pildora>}
-                {o.hallazgos_pendientes > 0 && <Pildora tipo="alerta">{o.hallazgos_pendientes} hallazgos por aprobar</Pildora>}
+                {o.hallazgos_pendientes > 0 && <Pildora tipo="alerta">{o.hallazgos_pendientes} hallazgos por atender</Pildora>}
                 {o.imprevistos_pendientes > 0 && <Pildora tipo="alerta">{o.imprevistos_pendientes} imprevistos</Pildora>}
               </div>
             </button>

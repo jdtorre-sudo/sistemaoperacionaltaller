@@ -31,7 +31,10 @@ const tarjeta = (p, k) => p.locator('.tarjeta').filter({ has: p.locator(`p:text-
   await pc.waitForSelector('text=EN CURSO'); ok(await pc.locator('text=Últimos períodos oficiales').count() === 1, 'últimos 5 períodos oficiales')
   ok(await pc.locator('svg[aria-label="Gráfico de barras"] rect').count() > 0, 'gráfico de barras de horas estándar'); await foto(pc, 'tecnico_produccion')
   await pc.click('button:has-text("Mes")'); await pc.waitForTimeout(600)
-  ok((await tarjeta(pc, 'Trabajos realizados').innerText()).includes('2'), 'en el mes: 2 trabajos')
+  // Uno de hoy y otro de hace 20 días: el segundo solo cae en "este mes" si hoy es después del día 20
+  const mesEc = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' }).slice(0, 7)
+  const esperados = mesEc(Date.now() - 20 * 864e5) === mesEc(Date.now()) ? '2' : '1'
+  ok((await tarjeta(pc, 'Trabajos realizados').innerText()).includes(esperados), `en el mes: ${esperados} trabajo(s)`)
   const [dl] = await Promise.all([pc.waitForEvent('download'), pc.click('button:has-text("Excel")')])
   ok(dl.suggestedFilename().endsWith('.xlsx'), 'exporta su producción a Excel')
   await pc.click('nav a:has-text("Historial de trabajos")'); await pc.waitForSelector('text=Intervención ejecutada')
@@ -84,7 +87,9 @@ const tarjeta = (p, k) => p.locator('.tarjeta').filter({ has: p.locator(`p:text-
   await pc.goto(BASE + '#/tableros/soldadura'); await pc.waitForSelector('text=Fabricar o comprar')
   ok(await pc.locator('text=Pieza nueva').count() > 0, 'fabricar o comprar: conviene pieza nueva en DP1034'); await foto(pc, 'tablero_soldadura')
   await pc.goto(BASE + '#/tableros/mecanica'); await pc.waitForSelector('text=Costo por km por unidad')
-  await pc.click('button:has-text("Mes")'); await pc.waitForSelector('td:has-text("52")')
+  // Rango de los últimos 30 días (con "Mes" depende de qué día del mes se corra la prueba)
+  await pc.click('button:has-text("Rango")'); await pc.fill('input[aria-label="Desde"]', new Date(Date.now() - 30 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' }))
+  await pc.waitForSelector('td:has-text("52")')
   ok(await pc.locator('td:has-text("$0,052")').count() > 0 || await pc.locator('td:has-text("$0.052")').count() > 0, 'DP151: $0,052 por km')
   await pc.goto(BASE + '#/tableros/taller'); await pc.waitForSelector('text=OT atrasadas')
   ok((await tarjeta(pc, 'OT atrasadas').innerText()).includes('0'), 'con la nueva fecha ya no hay OT atrasadas')

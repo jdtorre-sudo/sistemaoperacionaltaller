@@ -156,6 +156,8 @@ herramientas/    Apps Script de Google Drive (respaldos)
 | 036 | `_invitacion_adjudicada()` ahora compara el proveedor de la cotización elegida (no el id de la cotización del portal); `_asegurar_adjudicadas(proveedor)` crea la invitación de lo adjudicado sin invitación y liga la cotización elegida; `portal_actualizar()` la corre al abrir el portal; al instalar se corre para todos los proveedores. |
 | 037 | `compras_solicitudes.solicitud_origen_id`; `compras_lineas.cantidad_cancelada/cancelado_motivo`; tabla `compras_devoluciones`; `_recibido_linea`, `_pendiente_linea`; `_estado_recepcion` y `recibir_compra` con lo devuelto y lo cancelado; `v_compras_lineas` con `cancelado`, `devuelto`; `cerrar_pendiente_compra`, `devolver_a_proveedor`, `nota_credito_devolucion`, `adjudicar_por_linea` (divide la SC; aprobación por el total); trigger `t5_lineas_con_cotizacion` (solo para usuarios del sistema). Pantalla `/tempario` (solo lectura de `intervenciones` y `complejidades`). |
 | 038 | Tabla `ventas_cotizacion_ediciones` y vista `v_ventas_ediciones`; `guardar_cotizacion_venta` deja al maestro editar cotizaciones enviadas, aceptadas, rechazadas o facturadas (no finalizadas) con `motivo_edicion`, sin cambiar su estado ni su aprobación, y registra la edición. |
+| 039 | Parámetro `minutos_bloque_trabajo` (30); `ot_trabajos.modo_horas` (`bloques` por defecto para los nuevos; los existentes quedan `tempario`) y `horas_tempario`; `tg_ot_trabajo` en modo bloques usa `horas_unitarias` = bloque, cantidad entera (0 = sin tiempo; no se termina sin tiempo) y sin complejidad; `ot_trabajos_cantidad_check` permite 0 solo en bloques; `v_ot_trabajos` recreada. Pantalla: la cápsula solo asigna (`FormTrabajo` con `bloque` y `sinTiempo`, hook `useBloqueTrabajo`); el tiempo se pone en `TablaTrabajos` (`onTiempo`, −/+). |
+| 040 | `abrir_ot` acepta `hallazgos` [{descripcion, taller}]; `registrar_hallazgo_ot(ot, descripción, taller)` (operar_ot, técnico asignado o líder); los hallazgos ya no se aprueban (`pendiente` = por atender, `aprobado` = atendido). Pantalla: segmentos 2 y 3 dentro del 1 (`data-chofer`, `data-hallazgos`); pieza entre unidades con buscador del kardex (`articulo_id`) o línea libre. |
 | 020 | Actas de unidades (rol `controlista`, firmas en la base, comparación con la última entrega, descuentos) y llantas por posición en actas y OT. |
 
 Sobre los scripts:
@@ -269,9 +271,11 @@ Usuarios de prueba: `admin` (maestro), `jefe` (supervisor), `bodega`, `compras`,
 | `prueba_036.sql` | `preparar_fase9.sql` | El proveedor ve y factura una compra que compras cotizó por su cuenta |
 | `prueba_037.sql` | `preparar_fase9.sql` | Proveedor por línea, líneas bloqueadas, cerrar lo pendiente, devolución con reposición y con nota de crédito |
 | `prueba_038.sql` | — | El maestro edita una cotización aceptada con motivo; ventas no puede; la finalizada no se edita |
+| `prueba_039.sql` | — | Trabajo por bloques (0:30 × 5 = 2:30), bloques enteros, trabajo antiguo sin cambios, bloque configurable |
+| `prueba_040.sql` | — | Hallazgos al abrir la OT, técnico asignado anota hallazgos, pieza del kardex y libre |
 | `prueba_ventas_editar.sql` | — | Editar una cotización de venta (agregar y quitar líneas) |
 | `prueba_fase13.sql` | — | Fase 13 (ficha técnica por modelo y vehículo, plantilla, análisis de compras, precios, gasto, mín/máx) |
-| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs`, `prueba_036.cjs`, `prueba_037.cjs`, `prueba_038.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
+| `prueba_fase1.cjs` … `prueba_fase13.cjs`, `prueba_friccion.cjs`, `prueba_plantillas.cjs`, `prueba_033.cjs`, `prueba_034.cjs`, `prueba_036.cjs`, `prueba_037.cjs`, `prueba_038.cjs`, `prueba_040.cjs` (Playwright) | `preparar_faseN.sql` cuando existe | Flujo en el navegador, por rol |
 
 Notas:
 - Las pruebas SQL se ejecutan con `psql -v ON_ERROR_STOP=1 -f pruebas/<archivo>.sql`. Si algo no cuadra, cortan con el mensaje del `assert`.

@@ -289,6 +289,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/036_portal_adjudicadas.sql` → **Run** (el proveedor ve y puede facturar todo lo que se le adjudicó).
    Y otra con `base_de_datos/037_compras_mejoras.sql` → **Run** (proveedor por línea, devoluciones a proveedores, cerrar lo pendiente y líneas bloqueadas con cotizaciones).
    Y otra con `base_de_datos/038_ventas_editar_maestro.sql` → **Run** (el maestro puede editar una cotización de venta ya enviada o aceptada, con motivo).
+   Y otra con `base_de_datos/039_trabajos_bloques.sql` → **Run** (los trabajos de la OT se registran por bloques de 0:30; el tempario queda de referencia).
+   Y otra con `base_de_datos/040_recepcion_unificada.sql` → **Run** (hallazgos en la recepción, sin aprobación; el técnico también los anota).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

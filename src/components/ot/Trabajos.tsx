@@ -1,8 +1,9 @@
 // Piezas de la OT compartidas entre los ambientes (cápsulas) y la vista de la OT:
 // formulario de datos del trabajo, tabla resumen de trabajos y novedades (imprevistos / no realizados).
 // Estilo y textos tomados de referencias/gestion_produccion_soldadura.html.
+import { cargarCatalogos } from '../../lib/catalogos'
 import { useSesion } from '../../lib/sesion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import type { Tecnico, Taller } from '../../lib/tipos'
 import { ESTADOS_TRABAJO, MATERIALES, ORIGENES_TRABAJO, estadoTrabajo, horasTxt, nombreMaterial, nombreOrigenTrabajo,
@@ -23,6 +24,13 @@ export interface DatosTrabajo {
   tecnicos: { tecnico_id: string; porcentaje: number }[]; repartoManual: boolean
   observacion: string; origen: string; solicitud_id: string; hallazgo_id: string; hallazgo_nuevo: string
   causa: string; material_base: string
+}
+
+/** Horas de cada bloque de tiempo para registrar trabajos (parámetro minutos_bloque_trabajo, 30 min por defecto). */
+export function useBloqueTrabajo() {
+  const [b, setB] = useState(0.5)
+  useEffect(() => { void cargarCatalogos().then(c => { const m = Number(c.config?.minutos_bloque_trabajo || 30); if (m > 0) setB(Math.round(m / 60 * 100) / 100) }).catch(() => undefined) }, [])
+  return b
 }
 
 export const datosIniciales = (ctx: ContextoOT, taller: Taller): DatosTrabajo => {
@@ -62,9 +70,16 @@ export function paraGuardar(d: DatosTrabajo, taller: Taller): { error?: string; 
 const btnOpcion = (on: boolean) => 'py-1.5 px-2 border rounded-xl text-xs font-bold transition-all ' + (on ? 'bg-industrial-blue text-white border-industrial-blue shadow' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100')
 
 /** Formulario de "Datos" del trabajo (paso 3 de la cápsula y edición en la OT). */
-export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad, horasUnitarias, conOrigen = true }: {
+export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplejidad, horasUnitarias: horasTemp, conOrigen = true, bloque, horasTempario, sinTiempo = false }: {
   d: DatosTrabajo; set: (d: DatosTrabajo) => void; ctx: ContextoOT; taller: Taller; aplicaComplejidad: boolean; horasUnitarias: number; conOrigen?: boolean
+  /** Si viene: el trabajo se registra por bloques de este tiempo (horas), sin complejidad. */
+  bloque?: number; horasTempario?: number | null
+  /** Solo asignar (cápsula): el tiempo se registra después en la OT. */
+  sinTiempo?: boolean
 }) {
+  const porBloques = !!bloque
+  const aplicaComplejidad = conComplejidad && !porBloques
+  const horasUnitarias = porBloques ? bloque! : horasTemp
   const [todos, setTodos] = useState(false)
   const mult = aplicaComplejidad ? Number(ctx.complejidades.find(c => c.id === d.complejidad_id)?.multiplicador || 1) : 1
   const total = Math.round(horasUnitarias * d.cantidad * mult * 100) / 100
@@ -83,15 +98,18 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad, horasUnita
 
   return (
     <div className="space-y-3 text-xs">
-      <div className="flex items-center justify-between">
-        <label className="font-bold text-slate-600 uppercase">Cantidad:</label>
+      {porBloques && sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" data-solo-asignar>Aquí solo se <b>asigna</b> el trabajo y el técnico. Cuando se sepa cuánto tomó, el tiempo se registra en la OT (bloques de {horasTxt(horasUnitarias)}).{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
+      {porBloques && !sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">Cada bloque vale <b>{horasTxt(horasUnitarias)}</b>. Ponga cuántos bloques tomó el trabajo (ej. 2:30 = 5 bloques).{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
+      {!(porBloques && sinTiempo) && <div className="flex items-center justify-between" data-bloques={porBloques ? 'si' : undefined}>
+        <label className="font-bold text-slate-600 uppercase">{porBloques ? `Bloques de ${horasTxt(horasUnitarias)}:` : 'Cantidad:'}</label>
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Menos" onClick={() => set({ ...d, cantidad: Math.max(1, d.cantidad - 1) })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">-</button>
-          <input aria-label="Cantidad" inputMode="decimal" className="font-bold text-sm w-12 text-center border border-slate-300 rounded-lg py-1" value={d.cantidad}
-            onChange={e => { const n = Number(e.target.value.replace(',', '.')); if (!isNaN(n) && n > 0) set({ ...d, cantidad: n }) }} />
+          <input aria-label="Cantidad" inputMode={porBloques ? 'numeric' : 'decimal'} className="font-bold text-sm w-12 text-center border border-slate-300 rounded-lg py-1" value={d.cantidad}
+            onChange={e => { const n = Number(e.target.value.replace(',', '.')); if (!isNaN(n) && n > 0) set({ ...d, cantidad: porBloques ? Math.max(1, Math.round(n)) : n }) }} />
           <button type="button" aria-label="Más" onClick={() => set({ ...d, cantidad: d.cantidad + 1 })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">+</button>
+          {porBloques && <b className="text-industrial-red text-sm w-14 text-right" data-tiempo-total>{horasTxt(total)}</b>}
         </div>
-      </div>
+      </div>}
       {aplicaComplejidad && (
         <div>
           <label className="block font-bold text-slate-600 uppercase mb-1">Complejidad:</label>
@@ -115,7 +133,7 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad, horasUnita
         {d.tecnicos.length > 1 && (
           <div className="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1.5">
             <div className="flex justify-between items-center">
-              <span className="font-bold text-slate-600">Reparto de {horasTxt(total)}-hombre</span>
+              <span className="font-bold text-slate-600">{sinTiempo && porBloques ? 'Reparto entre técnicos' : `Reparto de ${horasTxt(total)}-hombre`}</span>
               <label className="flex items-center gap-1 text-[11px] text-slate-500"><input type="checkbox" checked={d.repartoManual}
                 onChange={e => set({ ...d, repartoManual: e.target.checked, tecnicos: e.target.checked ? d.tecnicos : iguales(d.tecnicos.map(x => x.tecnico_id)) })} />Cambiar reparto</label>
             </div>
@@ -128,7 +146,7 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad, horasUnita
                     ? <span className="flex items-center gap-1"><input aria-label={`Porcentaje de ${t?.codigo}`} inputMode="decimal" className="w-14 text-right border border-slate-300 rounded-lg px-1.5 py-0.5 font-bold" value={x.porcentaje}
                         onChange={e => set({ ...d, tecnicos: d.tecnicos.map(y => y.tecnico_id === x.tecnico_id ? { ...y, porcentaje: Number(e.target.value.replace(',', '.')) || 0 } : y) })} />%</span>
                     : <span className="font-bold">{x.porcentaje.toLocaleString('es-EC')} %</span>}
-                  <span className="font-mono w-16 text-right">{horasTxt(total * x.porcentaje / 100)}</span>
+                  {!(sinTiempo && porBloques) && <span className="font-mono w-16 text-right">{horasTxt(total * x.porcentaje / 100)}</span>}
                 </div>
               )
             })}
@@ -167,15 +185,17 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad, horasUnita
         <label className="block font-bold text-slate-600 uppercase mb-1">Observación (opcional):</label>
         <input className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-industrial-blue" placeholder="Ej. Soldadura en cordón..." value={d.observacion} onChange={e => set({ ...d, observacion: e.target.value })} />
       </div>
-      <p className="text-[11px] text-slate-500">Producción estándar: {horasTxt(horasUnitarias)} × {d.cantidad.toLocaleString('es-EC')}{aplicaComplejidad ? ` × ${mult.toLocaleString('es-EC')}` : ''} = <b className="text-industrial-red">{horasTxt(total)}</b>-hombre</p>
+      {!(sinTiempo && porBloques) && <p className="text-[11px] text-slate-500">{porBloques ? 'Tiempo registrado' : 'Producción estándar'}: {horasTxt(horasUnitarias)} × {d.cantidad.toLocaleString('es-EC')}{aplicaComplejidad ? ` × ${mult.toLocaleString('es-EC')}` : ''} = <b className="text-industrial-red">{horasTxt(total)}</b>-hombre</p>}
     </div>
   )
 }
 
 /** Tabla resumen de trabajos (como "Resumen de Trabajos Registrados" de la maqueta). */
-export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoRealizado, onAnular, mostrarTaller }: {
+export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoRealizado, onAnular, mostrarTaller, onTiempo }: {
   trabajos: Trabajo[]; puedeOperar: boolean; mostrarTaller?: boolean
   onEditar: (t: Trabajo) => void; onEstado: (t: Trabajo, e: string) => void; onNoRealizado: (t: Trabajo) => void; onAnular: (t: Trabajo) => void
+  /** Registrar el tiempo (bloques) de un trabajo por bloques. */
+  onTiempo?: (t: Trabajo, bloques: number) => void
 }) {
   const visibles = trabajos.filter(t => !t.anulado)
   if (!visibles.length) return (
@@ -187,7 +207,7 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
       <table className="w-full text-left border-collapse text-xs">
         <thead><tr className="bg-slate-100/80 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200 text-[11px]">
           <th className="py-3 px-3">#</th>{mostrarTaller && <th className="py-3 px-3">Taller</th>}<th className="py-3 px-3">Componente</th><th className="py-3 px-3">Elemento</th><th className="py-3 px-3">Intervención</th>
-          <th className="py-3 px-3 text-center">Cant.</th><th className="py-3 px-3 text-center">Complejidad</th><th className="py-3 px-3">Técnicos</th>
+          <th className="py-3 px-3 text-center">Tiempo</th><th className="py-3 px-3 text-center">Complejidad</th><th className="py-3 px-3">Técnicos</th>
           <th className="py-3 px-3 text-right">Prod. estándar</th><th className="py-3 px-3">Estado</th><th className="py-3 px-3">Origen / causa</th><th className="py-3 px-3">Observación</th>
           {puedeOperar && <th className="py-3 px-3 text-center">Acciones</th>}
         </tr></thead>
@@ -201,7 +221,14 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
                 <td className="py-3 px-3 font-bold text-slate-800 uppercase">{t.sistema_nombre}</td>
                 <td className="py-3 px-3 text-slate-600">{t.elemento_nombre || '—'}</td>
                 <td className="py-3 px-3 font-semibold text-industrial-blue">{t.intervencion_nombre}</td>
-                <td className="py-3 px-3 text-center font-bold">{Number(t.cantidad).toLocaleString('es-EC')}</td>
+                <td className="py-3 px-3 text-center font-bold whitespace-nowrap" data-tiempo-trabajo={t.numero_linea}>{t.modo_horas !== 'bloques' ? `${Number(t.cantidad).toLocaleString('es-EC')} u.`
+                  : puedeOperar && onTiempo && t.estado !== 'no_realizado'
+                    ? <span className="inline-flex items-center gap-1">
+                        <button type="button" aria-label={`Menos tiempo ${t.numero_linea}`} disabled={Number(t.cantidad) <= 0} onClick={() => onTiempo(t, Number(t.cantidad) - 1)} className="bg-slate-200 hover:bg-slate-300 disabled:opacity-40 w-6 h-6 rounded-md">-</button>
+                        <span className={'w-20 ' + (Number(t.cantidad) === 0 ? 'text-amber-600' : '')}>{Number(t.cantidad) === 0 ? 'Sin tiempo' : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</span>
+                        <button type="button" aria-label={`Más tiempo ${t.numero_linea}`} onClick={() => onTiempo(t, Number(t.cantidad) + 1)} className="bg-slate-200 hover:bg-slate-300 w-6 h-6 rounded-md">+</button>
+                      </span>
+                    : Number(t.cantidad) === 0 ? <span className="text-amber-600">Sin tiempo</span> : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</td>
                 <td className="py-3 px-3 text-center"><span className={'px-2 py-0.5 rounded text-[10px] font-bold ' + (t.complejidad_nombre === 'Grave' ? 'bg-red-100 text-industrial-red' : t.complejidad_nombre === 'Moderado' ? 'bg-amber-100 text-amber-700' : t.complejidad_nombre ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500')}>{t.complejidad_nombre || 'No aplica'}</span></td>
                 <td className="py-3 px-3">{t.tecnicos.map(x => <div key={x.tecnico_id} className="whitespace-nowrap"><span className="bg-slate-100 px-1.5 py-0.5 rounded font-bold">{x.codigo}</span> <span className="text-slate-500">{Number(x.porcentaje).toLocaleString('es-EC')}% · {horasTxt(x.horas)}</span></div>)}</td>
                 <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">{horasTxt(t.horas_estandar)}</td>
@@ -376,7 +403,8 @@ export function ModalEditarTrabajo({ t, ctx, aplicaComplejidad, onCerrar, onList
         catch (e) { setError(mensajeError(e)) }
       }}>Guardar cambios</button></>}>
       <p className="text-xs font-bold text-slate-700">{t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
-      <FormTrabajo d={d} set={setD} ctx={ctx} taller={t.taller} aplicaComplejidad={aplicaComplejidad} horasUnitarias={Number(t.horas_unitarias)} />
+      <FormTrabajo d={d} set={setD} ctx={ctx} taller={t.taller} aplicaComplejidad={aplicaComplejidad} horasUnitarias={Number(t.horas_unitarias)}
+        bloque={t.modo_horas === 'bloques' ? Number(t.horas_unitarias) : undefined} horasTempario={t.horas_tempario} />
       {error && <Aviso tipo="mal">{error}</Aviso>}
     </Modal>
   )

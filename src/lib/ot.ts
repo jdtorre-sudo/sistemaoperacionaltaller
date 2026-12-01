@@ -21,13 +21,14 @@ export const MATERIALES = [{ k: 'hierro_negro', n: 'Hierro negro' }, { k: 'inoxi
 export const nombreMaterial = (k?: string | null) => MATERIALES.find(m => m.k === k)?.n || ''
 
 export const ESTADOS_SOLICITUD = { pendiente: 'Pendiente', atendida: 'Atendida', no_realizada: 'No realizada', descartada: 'Descartada' } as Record<string, string>
-export const ESTADOS_HALLAZGO = { pendiente: 'Pendiente', aprobado: 'Aprobado', descartado: 'Descartado' } as Record<string, string>
+export const ESTADOS_HALLAZGO = { pendiente: 'Por atender', aprobado: 'Atendido', descartado: 'Descartado' } as Record<string, string>
 
 export interface TecnicoTrabajo { tecnico_id: string; codigo: string; nombre: string; porcentaje: number; horas: number }
 export interface Trabajo {
   id: string; orden_trabajo_id: string; numero_linea: number; taller: Taller; sistema_id: string; elemento_id: string | null; intervencion_id: string
   sistema_nombre: string; elemento_nombre: string | null; intervencion_nombre: string; horas_unitarias: number; cantidad: number
   complejidad_id: string | null; complejidad_nombre: string | null; multiplicador: number; horas_estandar: number
+  modo_horas?: 'bloques' | 'tempario'; horas_tempario?: number | null
   estado: string; origen: string; solicitud_id: string | null; hallazgo_id: string | null; causa: string | null; material_base: string | null
   observacion: string | null; motivo_no_realizado: string | null; detalle_no_realizado: string | null; anulado: boolean
   tecnicos: TecnicoTrabajo[]; solicitud_linea: number | null; solicitud_descripcion: string | null; hallazgo_linea: number | null; hallazgo_descripcion: string | null

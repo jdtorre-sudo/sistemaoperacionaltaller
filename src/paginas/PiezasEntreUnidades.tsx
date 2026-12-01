@@ -66,7 +66,7 @@ export default function PiezasEntreUnidades({ vehiculoId }: { vehiculoId?: strin
       </div>
       <div className="space-y-2">{vis.map(x => <div key={x.id} className="tarjeta p-3 text-xs flex flex-wrap items-center gap-x-3 gap-y-1" data-pieza={x.pieza}>
         <Pildora tipo={EST[x.estado][1]}>{EST[x.estado][0]}</Pildora>
-        <b className="text-slate-800">{fN(x.cantidad, 0)} × {x.pieza}</b>
+        <b className="text-slate-800">{fN(x.cantidad, 0)} × {x.pieza}</b>{x.articulo_codigo && <span className="font-mono text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 rounded px-1">{x.articulo_codigo}</span>}
         <span><b className="font-mono">{x.origen}</b> <i className="fa-solid fa-arrow-right text-industrial-red mx-1" /> <b className="font-mono">{x.destino}</b></span>
         {x.ot_numero && <span className="text-slate-500">{x.ot_numero}</span>}
         <span className="text-slate-500 flex-1 truncate">{x.motivo}{x.repuesta_como ? ` · ${x.repuesta_como}` : ''}</span>
@@ -87,12 +87,16 @@ function ModalPieza({ cat, vehiculoId, onCerrar, onListo }: { cat: Catalogos; ve
   const [destino, setDestino] = useState<R>(vehiculoId ? cat.vehiculos.find(v => v.id === vehiculoId) || null : null)
   const [v, setV] = useState({ pieza: '', cantidad: '1', motivo: '', tecnico_id: '', observacion: '', fecha: hoyISO() })
   const [ocupado, setOcupado] = useState(false)
+  const [arts, setArts] = useState<{ id: string; codigo: string | null; nombre: string }[]>([])
+  useEffect(() => { void supabase.from('articulos').select('id, codigo, nombre').eq('anulado', false).order('nombre').limit(10000).then(r => setArts((r.data || []) as typeof arts)) }, [])
+  const etiqueta = (a: { codigo: string | null; nombre: string }) => a.codigo ? `${a.codigo} · ${a.nombre}` : a.nombre
+  const art = arts.find(a => etiqueta(a) === v.pieza.trim()) || null
   async function guardar() {
     msg.limpiar()
     if (!origen || !destino) { msg.mal('Elija de qué unidad sale la pieza y a qué unidad va.'); return }
     if (!v.pieza.trim()) { msg.mal('Escriba qué pieza se pasó.'); return }
     setOcupado(true)
-    try { await rpc('guardar_pieza_entre_unidades', { p: { ...v, vehiculo_origen_id: origen.id, vehiculo_destino_id: destino.id, tecnico_id: v.tecnico_id || null } }); await onListo() }
+    try { await rpc('guardar_pieza_entre_unidades', { p: { ...v, pieza: art ? art.nombre : v.pieza, articulo_id: art?.id || null, vehiculo_origen_id: origen.id, vehiculo_destino_id: destino.id, tecnico_id: v.tecnico_id || null } }); await onListo() }
     catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
   return (
@@ -103,7 +107,11 @@ function ModalPieza({ cat, vehiculoId, onCerrar, onListo }: { cat: Catalogos; ve
         <Campo etiqueta="Va a la unidad (la que se repara)"><BuscadorVehiculo cat={cat} valor={destino} onChange={setDestino} /></Campo>
       </div>
       <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-2"><Campo etiqueta="Pieza"><input aria-label="Pieza" className="campo-texto" placeholder="Ej. motor de arranque, alternador, compresor" value={v.pieza} onChange={e => setV({ ...v, pieza: e.target.value })} /></Campo></div>
+        <div className="col-span-2"><Campo etiqueta="Pieza (busque en el kardex o escriba una línea libre)">
+          <input aria-label="Pieza" className="campo-texto" list="dl-piezas-kardex" autoComplete="off" placeholder="Código o nombre del kardex… o escriba la pieza" value={v.pieza} onChange={e => setV({ ...v, pieza: e.target.value })} />
+          <datalist id="dl-piezas-kardex">{arts.map(a => <option key={a.id} value={etiqueta(a)} />)}</datalist>
+          {v.pieza.trim() && <p className="text-[11px] mt-1" data-tipo-pieza>{art ? <span className="text-emerald-700"><i className="fa-solid fa-box mr-1" />Del kardex: <b>{art.codigo || art.nombre}</b></span> : <span className="text-slate-500"><i className="fa-solid fa-pen mr-1" />Línea libre (no está en el kardex)</span>}</p>}
+        </Campo></div>
         <Campo etiqueta="Cantidad"><input className="campo-texto" inputMode="decimal" value={v.cantidad} onChange={e => setV({ ...v, cantidad: e.target.value })} /></Campo>
       </div>
       <Campo etiqueta="Por qué"><input aria-label="Motivo" className="campo-texto" placeholder="Ej. la otra está parada esperando repuesto; esta tiene viaje" value={v.motivo} onChange={e => setV({ ...v, motivo: e.target.value })} /></Campo>

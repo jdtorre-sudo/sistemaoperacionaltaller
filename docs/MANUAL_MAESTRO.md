@@ -120,9 +120,9 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 
 | N.º | Segmento | Quién | Regla clave |
 |---|---|---|---|
-| 1 | Vehículo y recepción | Supervisor; la **revisión** (checklist y daños) también el técnico o el líder | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas. Botón *Hacer la revisión*: se completa o corrige mientras la OT esté abierta y guarda quién y cuándo (`guardar_revision_ot`) |
-| 2 | Solicitud del chofer | Supervisor | Cada línea termina *Atendida* (por un trabajo) o *No realizada* con motivo |
-| 3 | Hallazgos | Supervisor / líder | Lo que encuentra el taller; % de hallazgos es indicador |
+| 1 | Recepción: unidad, chofer y hallazgos | Asesor de servicio (supervisor); la **revisión** (checklist y daños) también el técnico o el líder | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas. Botón *Hacer la revisión*: se completa o corrige mientras la OT esté abierta y guarda quién y cuándo (`guardar_revision_ot`) |
+| 1 (cont.) | Lo que dice el chofer (antes segmento 2) | Asesor de servicio (supervisor) | Va en la recepción. Cada línea termina *Atendida* (por un trabajo), *No realizada* o *Descartada* con motivo |
+| 1 (cont.) | Hallazgos (antes segmento 3) | Asesor al recibir; técnico asignado o líder al revisar | Van en la recepción. **Sin aprobación (040):** quedan *Por atender* hasta que se registra su trabajo (*Atendido*) o se descartan; % de hallazgos es indicador |
 | 4 | Trabajos de mecánica | Supervisor / líder mecánica | Desde las cápsulas del ambiente Mecánica |
 | 5 | Trabajos de soldadura | Supervisor / líder soldadura | Desde las cápsulas del ambiente Soldadura |
 | 6 | Repuestos | Bodega | Cada línea es la salida del kardex con OT, móvil y km |
@@ -135,11 +135,13 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 ### 5.2 Horas estándar (producción)
 
 ```
-Horas del trabajo = horas del tempario × cantidad × multiplicador de complejidad (si la cápsula aplica complejidad)
+Horas del trabajo = bloques × 0:30          (039: ej. DESMONTAJE DE FRENOS que tomó 2:30 = 0:30 × 5)
 Reparto entre técnicos = partes iguales, o el % que se ponga (debe sumar 100)
 ```
 
-- Las horas estándar están en el **catálogo** (Maestros → Catálogo de mecánica / soldadura). Mecánica usa el tempario importado.
+- **Desde el 039** cada trabajo de la OT se registra por **bloques de tiempo** (parámetro `minutos_bloque_trabajo`, 30 min). En la **cápsula solo se asigna** el trabajo y el técnico (nace con 0 bloques, *Sin tiempo*); cuando se sabe cuánto tomó, en la **tabla de trabajos de la OT** (o del ambiente) se ponen los bloques con − y +, en números enteros. **No se puede marcar Terminado un trabajo sin tiempo.** **Ya no se usa la complejidad** en los trabajos nuevos.
+- El **tempario** (Maestros → Catálogo de mecánica / soldadura; cápsula *Tempario* para consultar) **se mantiene** como referencia: se guarda en cada trabajo (`horas_tempario`) y es lo que usa **Ventas** para cotizar la mano de obra.
+- Los trabajos registrados **antes** del 039 conservan su cálculo anterior (tempario × cantidad × complejidad); cada trabajo guarda su modo (`modo_horas`).
 - La producción cuenta cuando el trabajo queda **Terminado**.
 - Un **imprevisto aprobado** suma sus minutos a la producción del **técnico afectado** (no al trabajo), para que la demora no le baje el indicador.
 
@@ -200,7 +202,7 @@ Bodega principal ──entrega──► Bodega controlistas ──uso en una uni
 ### Piezas entre unidades
 
 Flota → **Piezas entre unidades** (y en la ficha de cada unidad). Cuando se saca una pieza de una unidad (normalmente parada) para que otra salga.
-- Se registra: de qué unidad sale, a cuál va, la pieza, la cantidad, el porqué, el técnico y la fecha. Si la unidad que se repara tiene OT abierta, se liga.
+- Se registra: de qué unidad sale, a cuál va, la pieza (**artículo del kardex o línea libre**, 040), la cantidad, el porqué, el técnico y la fecha. Si la unidad que se repara tiene OT abierta, se liga.
 - Queda **por reponer** hasta que se marca **Repuesta** (con cómo se repuso) o **No se repone** (con motivo). Se puede reabrir o anular con motivo.
 - No mueve el kardex (la pieza ya estaba montada en la otra unidad); es un control para que ninguna unidad se quede sin su pieza.
 
@@ -572,7 +574,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | Fase | Qué se construyó | Decisiones del dueño |
 |---|---|---|
 | 1 | Maestros, usuarios, catálogos, PWA | El estilo replica las maquetas de referencia |
-| 2 | OT por segmentos, ambientes de cápsulas, producción | Horas = tempario × cantidad × complejidad |
+| 2 | OT por segmentos, ambientes de cápsulas, producción | Horas = tempario × cantidad × complejidad (hasta el 039; desde ahí, bloques de 0:30) |
 | 3a–3c | Kardex completo, bodega en la OT, conteos, cierre de mes | Lo despachado a la OT es la salida del kardex |
 | 4 | Terceros, calidad, acta de entrega, cierre, costos | Supervisor aprueba hasta $300 y 2 por semana |
 | 5 | Gestión de personal | Período 24 a 23 |
@@ -598,6 +600,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Compras: proveedor por línea, devoluciones, cerrar lo pendiente, líneas bloqueadas con cotizaciones; tempario para técnicos (037) | Cada proveedor con su propia SC; la aprobación usa el total |
 | — | Ambiente de pruebas (rama `pruebas` + segundo Supabase + franja amarilla) | Probar cada entrega antes de pasarla a la original |
 | — | El maestro edita cotizaciones de venta ya enviadas o aceptadas (038) | Con motivo e historial; no se duplica; la finalizada no se edita |
+| — | Trabajos por bloques de 0:30 (039) | El tempario queda de referencia y para ventas; en la OT se registra bloques × 0:30 según lo que tomó; sin complejidad |
+| — | Recepción unificada: chofer y hallazgos en la parte 1; hallazgos sin aprobación; técnico anota hallazgos; pieza entre unidades del kardex o libre (040) | El primer contacto lo hace el asesor con el chofer |
 
 ---
 
