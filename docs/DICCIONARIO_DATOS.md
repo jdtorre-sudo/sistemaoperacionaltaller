@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 035. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 037. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -39,6 +39,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`compras`](#compras) — Solicitudes de compra de bodega con hasta 3 proveedores y precios.
 - [`compras_cotizacion_items`](#compras_cotizacion_items) — Precio unitario de cada línea en cada cotización (cuadro comparativo).
 - [`compras_cotizaciones`](#compras_cotizaciones) — Cotización de un proveedor; el total sale de los precios por línea más IVA.
+- [`compras_devoluciones`](#compras_devoluciones) — Lo que se devuelve al proveedor (fallado, equivocado, sobrante…). reposicion = el proveedor lo vuelve a entregar (la línea queda pendiente otra vez); nota_credito = se descuenta del pago con la nota de crédito del proveedor. Si había entrado al kardex, sale del kardex.
 - [`compras_lineas`](#compras_lineas) — Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripción libre (servicios, herramientas, EPP…).
 - [`compras_recepcion_items`](#compras_recepcion_items) — Cantidad recibida por línea y la entrada del kardex que generó.
 - [`compras_recepciones`](#compras_recepciones) — Recepciones (totales o parciales) con su factura o guía y el E2 de bodega.
@@ -879,6 +880,33 @@ Cotización de un proveedor; el total sale de los precios por línea más IVA.
 | `actualizado_por` | uuid | no |  |
 | `origen` | text | sí |  |
 
+## compras_devoluciones
+
+Lo que se devuelve al proveedor (fallado, equivocado, sobrante…). reposicion = el proveedor lo vuelve a entregar (la línea queda pendiente otra vez); nota_credito = se descuenta del pago con la nota de crédito del proveedor. Si había entrado al kardex, sale del kardex.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `solicitud_id` | uuid | sí |  |
+| `linea_id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `cantidad` | numeric(14,3) | sí |  |
+| `motivo` | text | sí |  |
+| `tipo` | text | sí |  |
+| `documento` | text | no |  |
+| `valor` | numeric(12,2) | sí |  |
+| `movimiento_id` | uuid | no |  |
+| `nota_credito_numero` | text | no |  |
+| `nota_credito_fecha` | date | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## compras_lineas
 
 Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripción libre (servicios, herramientas, EPP…).
@@ -901,6 +929,8 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `cantidad_cancelada` | numeric(14,3) | sí | Lo que el proveedor ya no va a entregar (se cerró lo pendiente con motivo). |
+| `cancelado_motivo` | text | no |  |
 
 ## compras_recepcion_items
 
@@ -985,6 +1015,7 @@ Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicit
 | `factura_ruc` | text | no |  |
 | `factura_clave_acceso` | text | no | Clave de acceso de la factura electrónica. |
 | `proveedor_id` | uuid | no | Proveedor elegido al pedir (en reparaciones: a quién se manda la pieza). Se propone al cotizar. |
+| `solicitud_origen_id` | uuid | no | Si se dividió al elegir proveedores por línea: la solicitud de la que salió. |
 
 ## conductores
 

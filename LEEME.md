@@ -283,6 +283,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/034_factura_adjuntos.sql` → **Run** (el proveedor adjunta el PDF y el XML de su factura; compras los abre).
    Y otra con `base_de_datos/035_cartera_gestion.sql` → **Run** (cartera: solo pasa a por pagar lo que tiene OC; el resto queda en pendiente de gestión).
    Y otra con `base_de_datos/036_portal_adjudicadas.sql` → **Run** (el proveedor ve y puede facturar todo lo que se le adjudicó).
+   Y otra con `base_de_datos/037_compras_mejoras.sql` → **Run** (proveedor por línea, devoluciones a proveedores, cerrar lo pendiente y líneas bloqueadas con cotizaciones).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

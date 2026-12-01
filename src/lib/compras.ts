@@ -27,7 +27,7 @@ export interface Compra {
   monto_aprobado: number | null; factura_valor: number | null; total_propuesto: number | null; lineas: number; detalle: string | null; cotizaciones: number
   ultima_recepcion: string | null; vehiculo_parado: boolean; dias_abierta: number; creado_por?: string
 }
-export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number }
+export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number }
 
 export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   let q = supabase.from('v_compras').select('*').eq('anulado', false).order('fecha', { ascending: false }).order('numero', { ascending: false }).limit(1000)
@@ -35,17 +35,19 @@ export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   return ok(await q) as Compra[]
 }
 export async function leerCompra(id: string) {
-  const [c, lineas, cots, items, recs, ritems, sol, invs] = await Promise.all([
+  const [c, lineas, cots, items, recs, ritems, sol, invs, devs, hijas] = await Promise.all([
     supabase.from('v_compras').select('*').eq('id', id).single().then(r => ok(r) as Compra),
     supabase.from('v_compras_lineas').select('*').eq('solicitud_id', id).order('numero_linea').then(r => ok(r) as LineaCompra[]),
     supabase.from('compras_cotizaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).order('total').then(r => (r.data || []) as any[]),
     supabase.from('compras_cotizacion_items').select('*, compras_cotizaciones!inner(solicitud_id)').eq('compras_cotizaciones.solicitud_id', id).then(r => (r.data || []) as any[]),
     supabase.from('compras_recepciones').select('*').eq('solicitud_id', id).order('fecha').then(r => ok(r) as any[]),
     supabase.from('compras_recepcion_items').select('*, compras_recepciones!inner(solicitud_id)').eq('compras_recepciones.solicitud_id', id).then(r => ok(r) as any[]),
-    supabase.from('compras_solicitudes').select('creado_por, envio_fecha, envio_guia, factura_clave_acceso, factura_ruc').eq('id', id).single().then(r => r.data as any),
-    supabase.from('proveedor_invitaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).then(r => (r.data || []) as any[])
+    supabase.from('compras_solicitudes').select('creado_por, envio_fecha, envio_guia, factura_clave_acceso, factura_ruc, solicitud_origen_id, origen:solicitud_origen_id(numero)').eq('id', id).single().then(r => r.data as any),
+    supabase.from('proveedor_invitaciones').select('*, proveedores(nombre)').eq('solicitud_id', id).eq('anulado', false).then(r => (r.data || []) as any[]),
+    supabase.from('compras_devoluciones').select('*').eq('solicitud_id', id).order('fecha').then(r => (r.data || []) as any[]),
+    supabase.from('compras_solicitudes').select('id, numero').eq('solicitud_origen_id', id).eq('anulado', false).order('numero').then(r => (r.data || []) as { id: string; numero: string }[])
   ])
-  return { c: { ...c, ...sol }, lineas, cots, items, recs, ritems, invs }
+  return { c: { ...c, ...sol, numero_origen: sol?.origen?.numero || null }, lineas, cots, items, recs, ritems, invs, devs, hijas }
 }
 export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, nombre_comercial, ruc, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string }[]
 export const accion = (fn: string, args: Record<string, unknown>) => rpc(fn, args)

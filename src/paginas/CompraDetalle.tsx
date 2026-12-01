@@ -25,13 +25,14 @@ export default function CompraDetalle() {
   const toast = useToast()
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
-  const [modal, setModal] = useState<null | 'editar' | 'cotizacion' | 'recepcion' | 'envio' | 'factura' | 'invitar' | { cot: R } | { devolver: true }>(null)
+  const [modal, setModal] = useState<null | 'editar' | 'cotizacion' | 'recepcion' | 'envio' | 'factura' | 'invitar' | { cot: R } | { devolver: true } | 'devolucion'>(null)
+  const [porLinea, setPorLinea] = useState<Record<string, string> | null>(null)
   const [ocProv, setOcProv] = useState('')
   const cargar = () => leerCompra(id!).then(setD).catch(e => setError((e as Error).message))
   useEffect(() => { void cargar() }, [id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d) return <Cargando />
-  const { c, lineas, cots, items, recs, ritems, invs } = d
+  const { c, lineas, cots, items, recs, ritems, invs, devs, hijas } = d
   const e = estadoCompra(c.estado)
   const precio = (cot: string, linea: string) => items.find(i => i.cotizacion_id === cot && i.linea_id === linea)?.precio_unitario
   const minimo = cots.length ? Math.min(...cots.map(x => Number(x.total))) : null
@@ -40,7 +41,8 @@ export default function CompraDetalle() {
     catch (x) { toast('No se pudo', (x as Error).message, 'alerta'); return false }
   }
   const editable = ['solicitado', 'cotizando'].includes(c.estado)
-  const puedeEditar = editable && (P.compras || P.jefe || c.creado_por === perfil?.id)
+  // con cotizaciones, solo compras o el maestro cambian las líneas
+  const puedeEditar = editable && (P.compras || P.maestro || (!cots.length && (P.jefe || c.creado_por === perfil?.id)))
   const pdf = () => {
     const sec: Seccion[] = [{ titulo: 'Líneas', cab: ['#', 'Código', 'Descripción', 'Cantidad', 'Unidad', ...cots.map(x => x.proveedores?.nombre || 'Proveedor')], num: [3, ...cots.map((_, i) => 5 + i)],
       filas: lineas.map(l => [l.numero_linea, l.articulo_codigo || '', l.descripcion, Number(l.cantidad), l.unidad, ...cots.map(x => { const p = precio(x.id, l.id); return p == null ? '—' : `${fN(p)} → ${fN(Number(p) * Number(l.cantidad))}` })]) },
@@ -65,13 +67,17 @@ export default function CompraDetalle() {
         <p className="text-xs text-slate-300">{ORIGENES[c.origen]} · pedido por {c.solicitante || '—'} el {fechaHora(c.creado_en)}{c.taller ? ` · ${nombreTaller(c.taller)}` : ''}
           {c.ot_numero && <> · <Link className="underline" to={`/ot/${c.orden_trabajo_id}`}>{c.ot_numero}</Link> {c.vehiculo}</>}{!c.ot_numero && c.vehiculo ? ` · ${c.vehiculo}` : ''}</p>
         {c.justificacion && <p className="text-xs text-slate-200"><b>Para:</b> {c.justificacion}</p>}
+        {(c.solicitud_origen_id || hijas.length > 0) && <p className="text-xs text-amber-200" data-division><i className="fa-solid fa-code-branch mr-1" />
+          {c.solicitud_origen_id && <>Salió de <Link className="underline font-bold" to={`/compras/sc/${c.solicitud_origen_id}`}>{c.numero_origen}</Link> al elegir proveedores por línea. </>}
+          {hijas.length > 0 && <>Se dividió por proveedor: {hijas.map((h, i) => <span key={h.id}>{i ? ', ' : ''}<Link className="underline font-bold" to={`/compras/sc/${h.id}`}>{h.numero}</Link></span>)}.</>}</p>}
       </div>
 
       {/* LÍNEAS */}
       <Bloque n={1} titulo="Qué se compra" extra={puedeEditar && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('editar')}><i className="fa-solid fa-pen" />Editar</button>}>
-        <Tabla cab={['#', 'Artículo / descripción', 'Cantidad', 'Recibido', 'Pendiente']} num={[2, 3, 4]} filas={lineas.map(l => [l.numero_linea,
+        <Tabla cab={['#', 'Artículo / descripción', 'Cantidad', 'Recibido', 'Pendiente', ...(lineas.some(l => Number(l.devuelto) || Number(l.cancelado)) ? ['Devuelto', 'No llegará'] : [])]} num={[2, 3, 4, 5, 6]} filas={lineas.map(l => [l.numero_linea,
           <span key="d">{l.articulo_codigo && <Pildora tipo="ok">{l.articulo_codigo}</Pildora>} {l.descripcion}{l.observacion && <span className="text-slate-400"> · {l.observacion}</span>}</span>,
-          `${fN(l.cantidad)} ${l.unidad}`, fN(l.recibido), <b key="p" className={Number(l.pendiente) > 0 ? 'text-amber-600' : 'text-emerald-600'}>{fN(l.pendiente)}</b>])} />
+          `${fN(l.cantidad)} ${l.unidad}`, fN(l.recibido), <b key="p" className={Number(l.pendiente) > 0 ? 'text-amber-600' : 'text-emerald-600'}>{fN(l.pendiente)}</b>,
+          ...(lineas.some(x => Number(x.devuelto) || Number(x.cancelado)) ? [Number(l.devuelto) ? fN(l.devuelto) : '—', Number(l.cancelado) ? <span key="c" title={l.cancelado_motivo || ''}>{fN(l.cancelado)}</span> : '—'] : [])])} />
       </Bloque>
 
       {/* COTIZACIONES */}
@@ -83,12 +89,12 @@ export default function CompraDetalle() {
             <tbody className="divide-y divide-slate-100">
               {lineas.map(l => { const ps = cots.map(x => precio(x.id, l.id)).filter(p => p != null).map(Number), mn = ps.length ? Math.min(...ps) : null
                 return <tr key={l.id}><td className="p-2">{l.descripcion}</td><td className="p-2 text-right">{fN(l.cantidad)}</td>
-                  {cots.map(x => { const p = precio(x.id, l.id); return <td key={x.id} className={'p-2 text-right ' + (p != null && Number(p) === mn && ps.length > 1 ? 'font-bold text-emerald-700' : '')}>{p == null ? <span className="text-slate-300">—</span> : <>{fM(p)}<span className="block text-[10px] text-slate-400">{fM(Number(p) * Number(l.cantidad))}</span></>}</td> })}</tr> })}
+                  {cots.map(x => { const p = precio(x.id, l.id); return <td key={x.id} className={'p-2 text-right ' + (p != null && Number(p) === mn && ps.length > 1 ? 'font-bold text-emerald-700' : '') + (porLinea?.[l.id] === x.id ? ' bg-blue-50 ring-2 ring-inset ring-industrial-blue' : '')}>{p == null ? <span className="text-slate-300">—</span> : <>{porLinea && <input type="radio" className="mr-1 align-middle" name={`pl-${l.id}`} aria-label={`${l.descripcion} con ${x.proveedores?.nombre}`} checked={porLinea[l.id] === x.id} onChange={() => setPorLinea({ ...porLinea, [l.id]: x.id })} />}{fM(p)}<span className="block text-[10px] text-slate-400">{fM(Number(p) * Number(l.cantidad))}</span></>}</td> })}</tr> })}
               <tr className="bg-slate-50"><td className="p-2 font-bold" colSpan={2}>Subtotal · IVA</td>{cots.map(x => <td key={x.id} className="p-2 text-right">{fM(x.subtotal)} <span className="text-slate-400">+{fN(x.iva_pct, 0)}%</span></td>)}</tr>
               <tr className="bg-slate-50"><td className="p-2 font-black" colSpan={2}>TOTAL</td>{cots.map(x => <td key={x.id} className={'p-2 text-right font-black ' + (Number(x.total) === minimo ? 'text-emerald-700' : '')}>{fM(x.total)}{Number(x.total) === minimo && cots.length > 1 && <span className="block text-[9px]">MÁS BARATA</span>}{x.origen === 'proveedor' && <span className="block text-[9px] text-industrial-blue">DESDE EL PORTAL</span>}</td>)}</tr>
               <tr><td className="p-2 text-slate-500" colSpan={2}>Plazo · referencia</td>{cots.map(x => <td key={x.id} className="p-2 text-right text-slate-500">{x.plazo_entrega_dias != null ? `${x.plazo_entrega_dias} días` : '—'}{x.referencia ? ` · ${x.referencia}` : ''}</td>)}</tr>
               {['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && (P.compras || P.maestro) && <tr><td colSpan={2} />{cots.map(x => <td key={x.id} className="p-2 text-right space-x-1 whitespace-nowrap">
-                {x.id !== c.cotizacion_id && <button type="button" className="btn-verde !py-1 !px-2 text-[11px]" onClick={() => void hacer('elegir_cotizacion_compra', { p_cotizacion: x.id, p_comentario: null }, P.maestro ? 'Compra aprobada' : 'Cotización elegida')}>Elegir</button>}
+                {!porLinea && x.id !== c.cotizacion_id && <button type="button" className="btn-verde !py-1 !px-2 text-[11px]" onClick={() => void hacer('elegir_cotizacion_compra', { p_cotizacion: x.id, p_comentario: null }, P.maestro ? 'Compra aprobada' : 'Cotización elegida')}>Elegir</button>}
                 {P.compras && x.id !== c.cotizacion_id && <button type="button" className="btn-gris !py-1 !px-2 text-[11px]" onClick={() => setModal({ cot: x })}>Editar</button>}
               </td>)}</tr>}
             </tbody>
@@ -100,6 +106,22 @@ export default function CompraDetalle() {
           {invs.map(i => <Pildora key={i.id} tipo={i.cotizacion_compra_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.cotizacion_compra_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}
           {P.compras && ['solicitado', 'cotizando'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('invitar')}><i className="fa-solid fa-paper-plane" />Invitar proveedores</button>}
         </div>
+        {cots.length > 1 && ['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && (P.compras || P.maestro) && <div className="border-t border-slate-100 pt-2 space-y-2" data-por-linea>
+          {!porLinea ? <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setPorLinea(Object.fromEntries(lineas.map(l => { const op = cots.map(x => ({ x, p: precio(x.id, l.id) })).filter(o => o.p != null).sort((a, b) => Number(a.p) - Number(b.p)); return [l.id, op[0]?.x.id || ''] })))}>
+            <i className="fa-solid fa-code-branch" />Elegir proveedor por línea (lo más barato de cada uno)</button>
+            : <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs space-y-2">
+              <p>Marque en el cuadro el proveedor de cada línea (ya viene marcado el más barato). <b>Cada proveedor queda con su propia solicitud</b> (su OC, recepción, factura y pago). La aprobación se calcula con el total de todo.</p>
+              <div className="flex flex-wrap gap-3">{cots.filter(x => Object.values(porLinea).includes(x.id)).map(x => { const ls = lineas.filter(l => porLinea[l.id] === x.id); const sub = ls.reduce((a, l) => a + Number(precio(x.id, l.id) || 0) * Number(l.cantidad), 0)
+                return <span key={x.id}><b>{x.proveedores?.nombre}</b>: {ls.length} línea(s) · {fM(sub * (1 + Number(x.iva_pct) / 100))}</span> })}
+                <b>Total: {fM(cots.reduce((a, x) => a + lineas.filter(l => porLinea[l.id] === x.id).reduce((b, l) => b + Number(precio(x.id, l.id) || 0) * Number(l.cantidad), 0) * (1 + Number(x.iva_pct) / 100), 0))}</b></div>
+              <div className="flex gap-2"><button type="button" className="btn-verde !py-1" onClick={async () => {
+                if (lineas.some(l => !porLinea[l.id])) { toast('Falta elegir', 'Hay líneas sin proveedor.', 'alerta'); return }
+                try { const r = await accion('adjudicar_por_linea', { p_solicitud: c.id, p_asignacion: lineas.map(l => ({ linea_id: l.id, cotizacion_id: porLinea[l.id] })), p_comentario: null }) as R
+                  toast(r.estado === 'por_aprobar' ? 'Enviado a aprobación del maestro' : 'Compras aprobadas', (r.solicitudes || []).map((x: R) => `${x.numero}: ${x.proveedor} ${fM(x.total)}`).join(' · ') || undefined)
+                  setPorLinea(null); await cargar() } catch (x) { toast('No se pudo', (x as Error).message, 'alerta') } }}>Adjudicar por línea</button>
+                <button type="button" className="btn-gris !py-1" onClick={() => setPorLinea(null)}>Cancelar</button></div>
+            </div>}
+        </div>}
         {P.compras && cots.length > 0 && editable && <p className="text-[11px] text-slate-500">Al elegir: hasta <b>$500</b> queda aprobada por usted; por encima, pasa al maestro para su aprobación.</p>}
       </Bloque>}
 
@@ -129,7 +151,11 @@ export default function CompraDetalle() {
       </div>
 
       {/* RECEPCIONES */}
-      <Bloque n={5} titulo="Recepción" extra={(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}>
+      <Bloque n={5} titulo="Recepción" extra={<span className="flex flex-wrap gap-1">
+        {(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}
+        {P.compras && c.estado === 'recibido_parcial' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => { const m = prompt('¿Por qué no va a llegar lo pendiente? (ej. el proveedor no tiene más stock)'); if (m) void hacer('cerrar_pendiente_compra', { p_id: c.id, p_motivo: m }, 'Pendiente cerrado', 'La compra queda recibida con lo que llegó y el monto baja a eso.') }}><i className="fa-solid fa-ban" />Cerrar lo pendiente</button>}
+        {(P.compras || P.bodega) && ['recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('devolucion')}><i className="fa-solid fa-rotate-left" />Devolver al proveedor</button>}
+      </span>}>
         {!recs.length ? <p className="text-xs text-slate-400 italic">{['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) ? 'Se recibe después de aprobar.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
           <div key={r.id} className={'border border-slate-200 rounded-xl p-3 text-xs space-y-1 ' + (r.anulado ? 'opacity-50' : '')}>
             <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
@@ -137,6 +163,14 @@ export default function CompraDetalle() {
             {ritems.filter(i => i.recepcion_id === r.id).map(i => { const l = lineas.find(x => x.id === i.linea_id); return <p key={i.id}>{fN(i.cantidad)} {l?.unidad} · {l?.descripcion}{i.movimiento_id && <span className="text-emerald-700"> · entrada en el kardex</span>}</p> })}
             {r.observacion && <p className="text-slate-500">{r.observacion}</p>}
           </div>))}
+        {c.estado === 'recibido_parcial' && <p className="text-[11px] text-amber-700">Falta llegar una parte: queda <b>pendiente</b> hasta que llegue. Si el proveedor ya no lo va a entregar, compras toca <b>Cerrar lo pendiente</b>.</p>}
+        {devs.length > 0 && <div className="space-y-1" data-devoluciones><p className="text-[11px] font-bold uppercase text-slate-500">Devoluciones al proveedor</p>
+          {devs.map(x => { const l = lineas.find(y => y.id === x.linea_id); return <div key={x.id} className={'border border-amber-200 bg-amber-50 rounded-xl p-2 text-xs flex flex-wrap items-center gap-2 ' + (x.anulado ? 'opacity-50' : '')}>
+            <b>{fecha(x.fecha)}</b><span>{fN(x.cantidad)} {l?.unidad} · {l?.descripcion}</span><span className="text-slate-500">{x.motivo}</span>
+            <Pildora tipo={x.tipo === 'reposicion' ? 'info' : 'alerta'}>{x.tipo === 'reposicion' ? 'Lo repone' : `Nota de crédito${P.precios ? ` · ${fM(x.valor)}` : ''}`}</Pildora>
+            {x.movimiento_id && <span className="text-emerald-700">salió del kardex</span>}{x.documento && <span>Doc. {x.documento}</span>}
+            {x.tipo === 'nota_credito' && (x.nota_credito_numero ? <span>NC <b>{x.nota_credito_numero}</b></span> : P.compras && <button type="button" className="btn-gris !py-0.5 !px-2" onClick={() => { const n = prompt('Número de la nota de crédito del proveedor:'); if (n) void hacer('nota_credito_devolucion', { p_id: x.id, p_numero: n, p_fecha: hoyISO() }, 'Nota de crédito registrada') }}>Registrar NC</button>)}
+          </div> })}</div>}
       </Bloque>
 
       {/* FACTURA */}
@@ -158,6 +192,7 @@ export default function CompraDetalle() {
       {['solicitado', 'cotizando', 'por_aprobar', 'aprobado', 'ordenado'].includes(c.estado) && (P.compras || P.jefe || c.creado_por === perfil?.id) && !recs.some(r => !r.anulado) &&
         <div className="flex justify-end"><BotonAnular texto="Anular solicitud" onAnular={async m => { if (await hacer('anular_solicitud_compra', { p_id: c.id, p_motivo: m }, 'Solicitud anulada')) history.back() }} /></div>}
 
+      {modal === 'devolucion' && <ModalDevolucion c={c} lineas={lineas} onCerrar={() => setModal(null)} onListo={async (r: R) => { setModal(null); toast('Devolución registrada', r.estado === 'recibido_parcial' ? 'Queda pendiente hasta que el proveedor lo reponga.' : 'Se descontará con la nota de crédito.'); await cargar() }} />}
       {modal === 'editar' && <ModalSolicitud inicial={{ c, lineas }} onCerrar={() => setModal(null)} onGuardado={() => { toast('Solicitud actualizada'); void cargar() }} />}
       {(modal === 'cotizacion' || (modal && typeof modal === 'object' && 'cot' in modal)) && <ModalCotizacion sol={c.id} lineas={lineas} cot={modal !== 'cotizacion' ? (modal as R).cot : null} items={items} onCerrar={() => setModal(null)} onGuardado={async () => { toast('Cotización guardada'); await cargar() }} />}
       {modal === 'envio' && <ModalSimple titulo="Envío del repuesto al proveedor" campos={[['fecha', 'Fecha de envío', 'date', c.envio_fecha || hoyISO()], ['guia', 'Guía o documento de salida', 'text', c.envio_guia || '']]}
@@ -321,3 +356,35 @@ function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string
   )
 }
 export { ModalInvitar }
+
+function ModalDevolucion({ c, lineas, onCerrar, onListo }: { c: R; lineas: LineaCompra[]; onCerrar: () => void; onListo: (r: R) => Promise<void> }) {
+  const msg = useMensaje()
+  const [v, setV] = useState({ tipo: 'reposicion', motivo: '', documento: '', fecha: hoyISO() })
+  const [cant, setCant] = useState<Record<string, string>>({})
+  const [ocupado, setOcupado] = useState(false)
+  const neto = (l: LineaCompra) => Number(l.recibido) - Number(l.devuelto || 0)
+  async function guardar() {
+    msg.limpiar(); setOcupado(true)
+    try { const r = await accion('devolver_a_proveedor', { p: { ...v, solicitud_id: c.id, items: lineas.filter(l => pNum(cant[l.id] || '')).map(l => ({ linea_id: l.id, cantidad: pNum(cant[l.id]) })) } }); await onListo(r) }
+    catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo={`Devolver al proveedor · ${c.numero}`} icono="fa-rotate-left" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}>Registrar devolución</button></>}>
+      <p className="text-xs text-slate-500">Lo que se devuelve <b>sale del kardex</b> (si había entrado). Elija qué hace el proveedor:</p>
+      <div className="grid sm:grid-cols-2 gap-2">
+        {[['reposicion', 'Lo repone', 'Manda otro: la compra vuelve a quedar pendiente por recibir.'], ['nota_credito', 'Nota de crédito', 'No lo repone: se descuenta del pago (registre luego el número de la NC).']].map(([k, n, d]) =>
+          <label key={k} className={'border rounded-xl p-3 text-xs cursor-pointer ' + (v.tipo === k ? 'border-industrial-blue bg-blue-50' : 'border-slate-200')}><input type="radio" className="mr-1" checked={v.tipo === k} onChange={() => setV({ ...v, tipo: k })} /><b>{n}</b><span className="block text-slate-500">{d}</span></label>)}
+      </div>
+      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Línea</th><th className="text-right">Recibido</th><th className="text-right">Devuelve</th></tr></thead>
+        <tbody>{lineas.filter(l => neto(l) > 0).map(l => <tr key={l.id} className="border-t border-slate-100"><td className="py-1">{l.descripcion}</td><td className="text-right">{fN(neto(l))} {l.unidad}</td>
+          <td className="text-right"><input aria-label={`Devuelve ${l.descripcion}`} className="campo-texto w-20 text-right !py-1 inline-block" inputMode="decimal" value={cant[l.id] || ''} onChange={e => setCant({ ...cant, [l.id]: e.target.value })} /></td></tr>)}</tbody></table>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <div className="sm:col-span-2"><Campo etiqueta="Motivo"><input aria-label="Motivo de la devolución" className="campo-texto" placeholder="Ej. vino roto, no es la medida, sobró" value={v.motivo} onChange={e => setV({ ...v, motivo: e.target.value })} /></Campo></div>
+        <Campo etiqueta="Fecha"><input type="date" className="campo-texto" max={hoyISO()} value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
+      </div>
+      <Campo etiqueta="Guía o documento (opcional)"><input className="campo-texto" value={v.documento} onChange={e => setV({ ...v, documento: e.target.value })} /></Campo>
+      {msg.vista}
+    </Modal>
+  )
+}

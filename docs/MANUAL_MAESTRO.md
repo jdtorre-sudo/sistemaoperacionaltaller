@@ -58,7 +58,7 @@ Principios que se respetan en todo el sistema:
 | **Gerente de mantenimiento** | Gerencia | Opera todo como el maestro, ve costos, aprueba descuentos de ventas y planes de pago | Cambiar Maestros, usuarios y parámetros; ver la nómina |
 | **Supervisor** | Asesor de servicio / jefe de patio | Abre y cierra OT, trabajos, imprevistos, terceros, asistencia, actas, parados, tablero del día | Costos (salvo permiso), nómina, cartera |
 | **Líder de taller** | Ojos del supervisor en mecánica o soldadura | Trabajos, técnicos, novedades (no las aprueba), inspección, calidad **solo de su taller**; bodega de soldadura | Abrir/cerrar OT, terceros, rescates, compras, costos |
-| **Técnico** | Mecánicos, soldadores y técnico de fricción | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates. El de fricción entra directo a su taller e inicia/termina sus piezas | Cambiar estados, ver costos; sacar insumos del kardex |
+| **Técnico** | Mecánicos, soldadores y técnico de fricción | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates y el **tempario** (solo consulta). El de fricción entra directo a su taller e inicia/termina sus piezas | Cambiar estados, ver costos; sacar insumos del kardex |
 | **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura, llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
@@ -248,6 +248,10 @@ Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegi
 
 - **Tipos:** repuesto, servicio, herramienta, EPP, insumo, **reparación** (se envía una pieza a reparar: el envío no sale del kardex; al volver reparada **entra** al kardex). En la reparación se puede elegir desde la solicitud **el proveedor que la hará**; sale ya puesto al registrar la cotización.
 - **Nombre comercial del proveedor:** en Maestros → Proveedores se escribe cómo se le conoce (ej. *VERGARA OTTO LUGO* = **TRUCKING**). Todos los buscadores de proveedor encuentran por razón social, nombre comercial o RUC.
+- **Proveedor por línea (037):** con dos o más cotizaciones, compras (o el maestro) toca *Elegir proveedor por línea*; viene marcado lo más barato de cada línea. Al adjudicar, **la solicitud se divide**: el proveedor con más líneas se queda en la original y cada otro proveedor pasa a una **SC nueva** (enlazada con `solicitud_origen_id`) con sus líneas y su cotización; en la original esas líneas quedan anuladas con el motivo. La aprobación usa el **total de todo** (no se parte para esquivar el límite de $500). Si el proveedor estaba invitado por el portal, su invitación pasa a la SC nueva.
+- **Líneas bloqueadas (037):** desde que compras tiene cotizaciones, solo compras o el maestro cambian las líneas; desde que está por aprobar o aprobada, nadie (si falta algo, se pide otra compra).
+- **Entrega incompleta (037):** lo que no llega queda **pendiente** (estado *Recibida parcial*). Si el proveedor ya no lo entregará, compras toca **Cerrar lo pendiente** con motivo: la línea guarda lo cancelado, la compra queda *Recibida* y el **monto aprobado baja** a lo que llegó (precio × cantidad + IVA).
+- **Devoluciones a proveedores (037):** *Devolver al proveedor* (bodega o compras), solo de lo recibido: cantidad, motivo, guía y si el proveedor **lo repone** (la compra vuelve a quedar pendiente por recibir) o da **nota de crédito** (baja el monto aprobado; luego se registra el número de la NC). Lo devuelto **sale del kardex** con origen *compra*. Tabla `compras_devoluciones`.
 - **Factura:** se carga el XML del SRI (lee número, fecha, valor, RUC y clave de acceso) y se escribe la OC de Alpwin. Avisa si supera lo aprobado más la tolerancia (10 %).
 - **Pendiente por facturar** (maestro y compras): lo aprobado sin factura al cierre, por proveedor, terminado o en proceso.
 
@@ -576,6 +580,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Factura del proveedor con PDF y XML adjuntos (034) | El proveedor adjunta al menos uno; compras los ve antes de aceptar |
 | — | Cartera: pendiente de gestión y por pagar (035) | Solo se paga lo que tiene OC (y, si la subió el proveedor, ya aceptada por compras) |
 | — | El proveedor ve y factura todo lo adjudicado (036) | Aunque compras cargue la cotización por su cuenta |
+| — | Compras: proveedor por línea, devoluciones, cerrar lo pendiente, líneas bloqueadas con cotizaciones; tempario para técnicos (037) | Cada proveedor con su propia SC; la aprobación usa el total |
 
 ---
 

@@ -28,6 +28,8 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Cápsulas de componentes estructurales sobre una OT abierta: elemento → intervención con horas → cantidad, complejidad, técnicos y observación; “Inspeccionado OK” y novedades.' },
   { k: 'mecanica', n: 'Mecánica', icono: 'fa-screwdriver-wrench', ruta: '/ambiente/mecanica', ver: (r, t, tl) => r === 'lider_taller' ? tl === 'mecanica' : operan(r) || t('operar_ot'),
     descripcion: 'El mismo formato de cápsulas que Soldadura, con los sistemas mecánicos del catálogo de Maestros.' },
+  { k: 'tempario', n: 'Tempario', icono: 'fa-stopwatch', ruta: '/tempario', ver: r => ['tecnico', 'lider_taller', 'supervisor', 'maestro', 'gerente'].includes(r),
+    descripcion: 'Horas estándar de cada trabajo, por taller y sistema (solo consulta).' },
   { k: 'tareas', n: 'Trabajos asignados', icono: 'fa-list-check', ruta: '/mis-trabajos', ver: r => r === 'tecnico',
     descripcion: 'Sus trabajos activos en las OT donde está asignado, y el espacio para escribir su observación de técnico.' },
   { k: 'bodega', n: 'Bodega · OT abiertas', icono: 'fa-boxes-stacked', ruta: '/bodega', ver: (r, t) => r === 'maestro' || t('bodega'),
