@@ -30,7 +30,8 @@ export interface CentroCosto { id: string; codigo: string; nombre: string; costo
 export interface Area { id: string; nombre: string; es_externo: boolean; requiere_cotizacion: boolean; orden: number; activo: boolean }
 export interface Tecnico {
   id: string; codigo: string; nombres: string; usuario_id: string | null; area_taller_id: string | null; activo: boolean
-  especialidad: 'mecanica' | 'soldadura' | 'ambas'; cargo: string | null; jornada_horas: number
+  especialidad: 'mecanica' | 'soldadura' | 'ambas' | 'friccion' | null; cargo: string | null; jornada_horas: number
+  tipo_personal?: 'tecnico' | 'administrativo'
   telefono?: string | null; contacto_emergencia?: string | null
   turno_id?: string | null; saldo_vacaciones_inicial?: number | null; saldo_vacaciones_fecha?: string | null; saldo_libres_inicial?: number | null; fecha_ingreso?: string | null
 }

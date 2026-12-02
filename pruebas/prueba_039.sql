@@ -5,7 +5,7 @@ set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select abrir_ot(jsonb_build_object('id_local','39393939-0000-0000-0000-000000000001','vehiculo_id',(select id from vehiculos where codigo='DP176'),'lectura',99999,'motivo_ingreso','correctivo',
   'solicitudes','[{"descripcion":"Frenos","taller_sugerido":"mecanica"}]'::jsonb))->>'ot_numero';
 \set ot '(select id from ordenes_trabajo where id_local=''39393939-0000-0000-0000-000000000001'')'
-\set inter '(select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = ''mecanica'' and s.aplica_complejidad and i.horas_estandar = 2 limit 1)'
+\set inter '(select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = ''mecanica'' and s.aplica_complejidad and i.horas_estandar = 4 limit 1)'
 select guardar_trabajo(jsonb_build_object('orden_trabajo_id', :ot, 'intervencion_id', :inter, 'cantidad', 5, 'origen', 'chofer',
   'solicitud_id', (select id from ot_solicitudes where orden_trabajo_id = :ot limit 1),
   'tecnicos', jsonb_build_array(jsonb_build_object('tecnico_id', (select id from tecnicos where codigo = 'M01')))))->>'horas_estandar' as horas;
@@ -13,7 +13,7 @@ do $$ declare t ot_trabajos; ok boolean := false; begin
   select * into t from ot_trabajos where numero_linea = 1;
   assert t.modo_horas = 'bloques', 'los trabajos nuevos van por bloques';
   assert t.horas_unitarias = 0.5 and t.horas_estandar = 2.5, '0:30 × 5 = 2:30';
-  assert t.horas_tempario = 2, 'guarda el tiempo del tempario como referencia';
+  assert t.horas_tempario = 4, 'guarda el tiempo del tempario como referencia';
   assert t.complejidad_id is null and t.multiplicador = 1, 'sin complejidad';
   assert (select horas from ot_trabajo_tecnicos where trabajo_id = t.id) = 2.5, 'el técnico produce 2:30';
   begin update ot_trabajos set cantidad = 2.5 where id = t.id; exception when others then ok := true; end;
@@ -32,9 +32,9 @@ reset role;
 alter table ot_trabajos alter column modo_horas set default 'bloques';
 set role authenticated;
 do $$ begin
-  assert (select modo_horas || '|' || horas_estandar from ot_trabajos where numero_linea = 2) = 'tempario|2.00', 'el trabajo antiguo sigue con tempario × complejidad (moderado × 1)';
+  assert (select modo_horas || '|' || horas_estandar from ot_trabajos where numero_linea = 2) = 'tempario|4.00', 'el trabajo antiguo sigue con tempario × complejidad (moderado × 1)';
   update ot_trabajos set estado = 'en_proceso' where numero_linea = 2;
-  assert (select modo_horas || '|' || horas_estandar from ot_trabajos where numero_linea = 2) = 'tempario|2.00', 'al editarlo no cambia de modo';
+  assert (select modo_horas || '|' || horas_estandar from ot_trabajos where numero_linea = 2) = 'tempario|4.00', 'al editarlo no cambia de modo';
 end $$;
 reset role;
 -- El bloque se puede cambiar en Parámetros (ej. 15 minutos): aplica a los trabajos nuevos

@@ -46,7 +46,7 @@ begin
   begin perform produccion_tecnico((select id from tecnicos where codigo = 'S01'), current_date - 30, current_date); exception when others then ok := true; end;
   assert ok, 'ni la producción de otro técnico';
   assert (select count(*) from recorrido_hunter) = 0, 'ni el kardex';
-  assert (select count(*) from contactos_taller()) = 5, 'pero sí el directorio';
+  assert (select count(*) from contactos_taller()) = (select count(*) from tecnicos where activo), 'pero sí el directorio (técnicos y personal de apoyo)';
   assert (select count(*) from contactos_taller() where contacto_emergencia is not null and codigo <> 'M01') = 0, 'sin los contactos de emergencia de otros';
   raise notice 'Portal del técnico: OK';
 end $$;

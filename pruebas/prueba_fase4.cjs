@@ -77,7 +77,7 @@ async function firmar(p, canvas) {
   await dlg(pc).locator('.etiqueta:has-text("Km de salida") + input').fill('99150')
   await dlg(pc).locator('button').filter({ hasText: /^F$/ }).click()
   await dlg(pc).locator('button:has-text("Marcar todo OK")').click()
-  await dlg(pc).locator('button:has-text("Firmar y guardar")').click(); await pc.waitForSelector('text=Faltan las firmas'); ok(true, 'el acta exige las dos firmas')
+  await dlg(pc).locator('button:has-text("Firmar y guardar")').click(); await pc.waitForSelector('text=Falta la firma'); ok(true, 'el acta exige al menos una firma')
   const lienzos = dlg(pc).locator('canvas'); await firmar(pc, lienzos.nth(0)); await firmar(pc, lienzos.nth(1))
   await foto(pc, 'acta_firmas')
   await dlg(pc).locator('button:has-text("Firmar y guardar")').click(); await pc.waitForSelector('text=Acta de entrega registrada')

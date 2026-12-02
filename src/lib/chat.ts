@@ -1,0 +1,32 @@
+// Chat interno (042): un canal "General" para todo el personal y conversaciones privadas de dos.
+// Los proveedores no tienen chat. Nada se borra: quitar un mensaje lo deja como "(mensaje quitado)".
+import { useEffect, useState } from 'react'
+import { supabase } from './supabase'
+
+export interface Conversacion {
+  canal: string; persona_id: string | null; nombre: string; rol: string | null
+  ultimo: { texto: string; en: string; autor_id: string } | null; sin_leer: number
+}
+export interface MensajeChat { id: string; canal: string; autor_id: string; autor: string; autor_rol: string; texto: string | null; anulado: boolean; creado_en: string }
+
+export async function leerConversaciones(): Promise<Conversacion[]> {
+  const { data, error } = await supabase.rpc('chat_conversaciones')
+  if (error) throw error
+  return (data || []) as Conversacion[]
+}
+
+/** Total de mensajes sin leer (para el globito del menú). Se revisa cada minuto. */
+export function useSinLeer(activo: boolean) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!activo) return
+    let vivo = true
+    const revisar = () => leerConversaciones().then(l => { if (vivo) setN(l.reduce((a, c) => a + Number(c.sin_leer || 0), 0)) }).catch(() => undefined)
+    revisar()
+    const t = window.setInterval(revisar, 60000)
+    const alVolver = () => revisar()
+    window.addEventListener('chat-leido', alVolver)
+    return () => { vivo = false; window.clearInterval(t); window.removeEventListener('chat-leido', alVolver) }
+  }, [activo])
+  return n
+}

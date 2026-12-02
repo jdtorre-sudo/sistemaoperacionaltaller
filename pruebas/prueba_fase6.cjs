@@ -40,7 +40,8 @@ const tarjeta = (p, k) => p.locator('.tarjeta').filter({ has: p.locator(`p:text-
   await pc.click('nav a:has-text("Historial de trabajos")'); await pc.waitForSelector('text=Intervención ejecutada')
   await pc.waitForSelector('td:has-text("CAMBIO DE KIT DE EMBRAGUE")'); ok(true, 'historial con sus intervenciones'); await foto(pc, 'tecnico_historial')
   await pc.click('nav a:has-text("Contactos del taller")'); await pc.waitForSelector('[data-contacto]')
-  ok(await pc.locator('[data-contacto]').count() === 5, 'directorio con los 5 técnicos')
+  { const total = Number(require('child_process').execSync("psql -h /tmp/pgtest -p 55432 -U postgres -d taller -tAq -c \"select count(*) from tecnicos where activo\"").toString().trim())
+    ok(await pc.locator('[data-contacto]').count() === total, `directorio con todo el personal activo (${total}: técnicos y personal de apoyo)`) }
   ok(await pc.locator('[data-contacto="S01"] >> text=Disponible').count() === 1, 'disponibilidad de hoy'); await foto(pc, 'contactos')
   ok(await pc.locator('nav a:has-text("Tableros")').count() === 0, 'el técnico no ve Tableros')
   await salir(pc)

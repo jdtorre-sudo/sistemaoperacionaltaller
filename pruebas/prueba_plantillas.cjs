@@ -90,15 +90,22 @@ const dlg = p => p.locator('[role=dialog]').last()
   const ru = `${SALIDA}/usuarios_plantilla.xlsx`; await du.saveAs(ru)
   const cabU = XLSX.utils.sheet_to_json(XLSX.readFile(ru).Sheets.Plantilla, { header: 1 })[0]
   const filasU = [['splantilla', 'Soldador Plantilla', 'Técnico', 'clave1234', '0990000001', '', '', 'S09'], ['lplantilla', 'Líder Mecánica', 'Líder de taller', 'clave1234', '', 'Mecánica', '', ''],
-    ['admin', 'Repetido', 'Maestro', 'clave1234', '', '', '', ''], ['corto', 'Clave corta', 'Bodega', '123', '', '', '', '']]
+    ['admin', 'Repetido', 'Maestro', 'clave1234', '', '', '', ''], ['corto', 'Clave corta', 'Bodega', '123', '', '', '', ''],
+    ['0992223334001', 'FERRETERIA PLANTILLA', 'Proveedor', 'clave1234', '', '', '', ''], ['torno', 'TORNO PLANTILLA', 'Proveedor', 'clave1234', '', '', '', ''], ['nadie', 'Proveedor Inexistente', 'Proveedor', 'clave1234', '', '', '', '']]
   const lu = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(lu, XLSX.utils.aoa_to_sheet([cabU, ...filasU]), 'Plantilla'); XLSX.writeFile(lu, `${SALIDA}/usuarios_llena.xlsx`)
   await pc.locator('input[aria-label="Cargar plantilla de usuarios"]').setInputFiles(`${SALIDA}/usuarios_llena.xlsx`)
   r = await dlg(pc).locator('[data-resumen-carga]').innerText()
-  ok(r.includes('2 listo') && r.includes('2 con error'), 'usuarios: 2 listos, 2 con error (ya existe y clave corta)')
-  await dlg(pc).locator('button:has-text("Crear 2 usuario")').click(); await dlg(pc).locator('[data-fila="3"] >> text=Creado').waitFor(); await dlg(pc).locator('[data-fila="2"] >> text=Creado').waitFor()
+  ok(r.includes('4 usuario(s) nuevo') && r.includes('3 con error'), 'usuarios: 4 listos, 3 con error (ya existe, clave corta, proveedor que no existe)')
+  ok((await dlg(pc).locator('[data-fila="6"]').innerText()).includes('→ Ferretería Plantilla') && (await dlg(pc).locator('[data-fila="7"]').innerText()).includes('→ Torno Plantilla'), 'el proveedor se reconoce por el RUC del usuario o por el nombre')
+  await dlg(pc).locator('button:has-text("Crear 4 usuario")').click(); await dlg(pc).locator('[data-fila="7"] >> text=Creado').waitFor(); await dlg(pc).locator('[data-fila="3"] >> text=Creado').waitFor(); await dlg(pc).locator('[data-fila="2"] >> text=Creado').waitFor()
   await pc.screenshot({ path: `${SALIDA}/02_usuarios.png` })
   await dlg(pc).locator('button:has-text("Cerrar")').click()
   await pc.waitForSelector('td:has-text("Líder Mecánica")'); ok(true, 'usuarios creados')
+  await pc.fill('input[aria-label="Buscar usuario"]', 'torno'); await pc.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1)
+  ok((await pc.locator('tbody tr').innerText()).includes('TORNO PLANTILLA'), 'el buscador de usuarios encuentra por nombre')
+  await pc.fill('input[aria-label="Buscar usuario"]', '0992223334001'); await pc.waitForSelector('tbody tr:has-text("FERRETERIA PLANTILLA")')
+  await pc.fill('input[aria-label="Buscar usuario"]', ''); await pc.selectOption('select[aria-label="Filtrar por rol"]', 'proveedor')
+  ok(await pc.locator('tbody tr').count() === 3, 'filtro por rol: 3 proveedores'); await pc.selectOption('select[aria-label="Filtrar por rol"]', '')
   await pc.goto(BASE + '#/maestros/tecnicos'); await pc.waitForSelector('td:has-text("S09")')
   ok((await pc.locator('tr:has(td:has-text("S09"))').innerText()).includes('Soldador Plantilla'), 'el técnico S09 quedó vinculado a su usuario')
 

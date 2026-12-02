@@ -294,6 +294,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/039_trabajos_bloques.sql` → **Run** (los trabajos de la OT se registran por bloques de 0:30; el tempario queda de referencia).
    Y otra con `base_de_datos/040_recepcion_unificada.sql` → **Run** (hallazgos en la recepción, sin aprobación; el técnico también los anota).
    Y otra con `base_de_datos/041_sincronizar_flota.sql` → **Run** (sincronización con el sistema de flota: unidades, km, choferes y WhatsApp). Luego agregue el secreto `FLOTA_API_URL` en GitHub (paso 5).
+   Y otra con `base_de_datos/042_personal_chat_y_mas.sql` → **Run** (personal de apoyo en asistencia, tope de bloques, acta flexible y chat interno).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

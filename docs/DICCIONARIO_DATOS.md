@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 041. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 042. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -29,6 +29,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`cartera_planes`](#cartera_planes) — Plan de pagos semanal: facturas programadas para pagar en la semana; lo aprueba el maestro o el gerente.
 - [`categorias_gasto`](#categorias_gasto) — Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
 - [`centros_costo`](#centros_costo) — Centros de costo a los que se carga el gasto de los vehículos.
+- [`chat_lecturas`](#chat_lecturas) — 
+- [`chat_mensajes`](#chat_mensajes) — Chat interno. canal = general (todos) o dm:<usuario1>:<usuario2> (conversación entre dos). Los mensajes no se borran: se anulan.
 - [`checklist_entrega`](#checklist_entrega) — Resultado de cada ítem del checklist en el acta de entrega.
 - [`checklist_recepcion`](#checklist_recepcion) — Resultado de cada ítem del checklist en el acta de recepción.
 - [`clave_aprobacion`](#clave_aprobacion) — Clave de aprobación de ajustes del kardex, cifrada. Nadie la puede leer; se fija y se verifica con funciones.
@@ -680,6 +682,37 @@ Centros de costo a los que se carga el gasto de los vehículos.
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## chat_lecturas
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `usuario_id` | uuid | sí |  |
+| `canal` | text | sí |  |
+| `leido_hasta` | timestamptz | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## chat_mensajes
+
+Chat interno. canal = general (todos) o dm:<usuario1>:<usuario2> (conversación entre dos). Los mensajes no se borran: se anulan.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `canal` | text | sí |  |
+| `autor_id` | uuid | sí |  |
+| `texto` | text | sí |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## checklist_entrega
 
@@ -1915,14 +1948,14 @@ Acta de entrega del vehículo: km de salida, combustible, quién recibe, checkli
 | `id` | uuid | sí |  |
 | `orden_trabajo_id` | uuid | sí |  |
 | `fecha_hora` | timestamptz | sí |  |
-| `km_salida` | numeric(10,1) | sí |  |
-| `combustible` | text | sí |  |
+| `km_salida` | numeric(10,1) | no |  |
+| `combustible` | text | no |  |
 | `conductor_id` | uuid | no |  |
-| `recibe_nombre` | text | sí |  |
+| `recibe_nombre` | text | no |  |
 | `checklist` | jsonb | sí |  |
 | `observaciones` | text | no |  |
-| `firma_recibe` | text | sí |  |
-| `firma_entrega` | text | sí |  |
+| `firma_recibe` | text | no |  |
+| `firma_entrega` | text | no |  |
 | `entregado_por` | uuid | no |  |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
@@ -2266,6 +2299,8 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `modo_horas` | text | sí | bloques = horas_unitarias es el bloque (0:30) y cantidad = número de bloques; tempario = cálculo anterior (tempario × cantidad × complejidad). |
 | `horas_tempario` | numeric(6,2) | no | Horas del tempario del trabajo (referencia; en modo bloques no se usa para producción). |
+| `horas_registradas` | numeric(8,2) | no | Bloques × 0:30 que se registraron (en modo bloques). |
+| `excede_sin_novedad` | boolean | sí | Se registró más tiempo que el tempario sin un imprevisto aprobado: se reconoce solo el tempario (horas_estandar). |
 
 ## parados
 
@@ -2840,7 +2875,7 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `codigo` | text | sí | Código corto del técnico (ej. T01). Aparece en sus observaciones y en la producción. |
-| `especialidad` | text | sí | mecanica / soldadura / ambas. |
+| `especialidad` | text | no | mecanica / soldadura / ambas. |
 | `cargo` | text | no | Cargo (ej. mecánico A, soldador, ayudante). |
 | `jornada_horas` | numeric(4,1) | sí | Horas de trabajo por día. Base de las horas disponibles. |
 | `fecha_ingreso` | date | no | Fecha de ingreso a la empresa (para el saldo de vacaciones). |
@@ -2849,6 +2884,7 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `saldo_vacaciones_inicial` | numeric(6,2) | no | Días de vacaciones pendientes a la fecha de arranque (saldo_vacaciones_fecha). Desde ahí el sistema suma 15 días por año y resta lo tomado. |
 | `saldo_vacaciones_fecha` | date | no |  |
 | `saldo_libres_inicial` | numeric(6,2) | no | Días libres a favor (feriados trabajados) a la fecha de arranque. |
+| `tipo_personal` | text | sí | tecnico = trabaja en las OT (producción, nómina del taller) / administrativo = personal de apoyo: solo asistencia, vacaciones, libres y horas extras. |
 
 ## tecnicos_nomina
 

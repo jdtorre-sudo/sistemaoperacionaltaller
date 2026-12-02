@@ -231,7 +231,9 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
                     : Number(t.cantidad) === 0 ? <span className="text-amber-600">Sin tiempo</span> : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</td>
                 <td className="py-3 px-3 text-center"><span className={'px-2 py-0.5 rounded text-[10px] font-bold ' + (t.complejidad_nombre === 'Grave' ? 'bg-red-100 text-industrial-red' : t.complejidad_nombre === 'Moderado' ? 'bg-amber-100 text-amber-700' : t.complejidad_nombre ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500')}>{t.complejidad_nombre || 'No aplica'}</span></td>
                 <td className="py-3 px-3">{t.tecnicos.map(x => <div key={x.tecnico_id} className="whitespace-nowrap"><span className="bg-slate-100 px-1.5 py-0.5 rounded font-bold">{x.codigo}</span> <span className="text-slate-500">{Number(x.porcentaje).toLocaleString('es-EC')}% · {horasTxt(x.horas)}</span></div>)}</td>
-                <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">{horasTxt(t.horas_estandar)}</td>
+                <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">{horasTxt(t.horas_estandar)}
+                  {t.modo_horas === 'bloques' && Number(t.horas_tempario) > 0 && <div className="text-[10px] font-normal text-slate-400">Estándar {horasTxt(t.horas_tempario)}</div>}
+                  {t.excede_sin_novedad && <div data-excede={t.numero_linea} className="text-[10px] font-bold text-industrial-red whitespace-normal max-w-[10rem] ml-auto" title="Registró más tiempo que el estándar sin una novedad (imprevisto) aprobada: solo se le reconoce el estándar.">Registró {horasTxt(t.horas_registradas)}: pasó el estándar sin novedad, se reconoce {horasTxt(t.horas_tempario)}</div>}</td>
                 <td className="py-3 px-3">
                   {puedeOperar && t.estado !== 'no_realizado'
                     ? <select aria-label={`Estado del trabajo ${t.numero_linea}`} className="bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-[11px] font-bold" value={t.estado}

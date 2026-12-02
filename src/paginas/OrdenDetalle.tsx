@@ -268,12 +268,12 @@ export default function OrdenDetalle() {
         {!miTecnico && perfil?.rol === 'tecnico' && !cerrada && <Aviso tipo="alerta">Su usuario no está vinculado a su ficha de técnico, por eso no puede escribir observaciones. El maestro lo vincula en <b>Maestros → Técnicos</b>, campo <b>Usuario vinculado</b>.</Aviso>}
       </Segmento>
 
-      {/* FASE 4: CONTROL DE CALIDAD, ACTA Y CIERRE */}
-      <Segmento n="QC" titulo="Control de calidad" icono="fa-clipboard-check" estado="Antes de entregar" tono="info" abierto={false}>
-        <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />
-      </Segmento>
-      <Segmento n="AE" titulo="Acta de entrega" icono="fa-file-signature" abierto={false}>
+      {/* FASE 4: ACTA DE ENTREGA → CONTROL DE CALIDAD → CIERRE */}
+      <Segmento n="AE" titulo="Acta de entrega" icono="fa-file-signature" estado="Checklist y firma" tono="info" abierto={false}>
         <SegmentoActa ot={ot} cerrada={cerrada} cat={cat} checklistIngreso={d.checklist as any} onCambio={cargar} />
+      </Segmento>
+      <Segmento n="QC" titulo="Control de calidad" icono="fa-clipboard-check" estado="Después del acta" tono="info" abierto={false}>
+        <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />
       </Segmento>
       <Segmento n="✓" titulo="Cierre de la OT y costos" icono="fa-lock" estado={cerrada ? 'Cerrada' : 'Abierta'} tono={cerrada ? 'ok' : 'alerta'} abierto={cerrada}>
         <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} />

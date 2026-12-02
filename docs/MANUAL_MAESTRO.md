@@ -137,11 +137,14 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 ```
 Horas del trabajo = bloques × 0:30          (039: ej. DESMONTAJE DE FRENOS que tomó 2:30 = 0:30 × 5)
 Reparto entre técnicos = partes iguales, o el % que se ponga (debe sumar 100)
+Tope (042): si bloques × 0:30 > tempario y el trabajo NO tiene un imprevisto aprobado → se reconoce solo el tempario
+           (ej. bajar caja, tempario 4:00: hecho en 3:00 → 3:00; registra 5:00 sin novedad → 4:00; con imprevisto aprobado → 5:00)
 ```
 
 - **Desde el 039** cada trabajo de la OT se registra por **bloques de tiempo** (parámetro `minutos_bloque_trabajo`, 30 min). En la **cápsula solo se asigna** el trabajo y el técnico (nace con 0 bloques, *Sin tiempo*); cuando se sabe cuánto tomó, en la **tabla de trabajos de la OT** (o del ambiente) se ponen los bloques con − y +, en números enteros. **No se puede marcar Terminado un trabajo sin tiempo.** **Ya no se usa la complejidad** en los trabajos nuevos.
 - El **tempario** (Maestros → Catálogo de mecánica / soldadura; cápsula *Tempario* para consultar) **se mantiene** como referencia: se guarda en cada trabajo (`horas_tempario`) y es lo que usa **Ventas** para cotizar la mano de obra.
 - Los trabajos registrados **antes** del 039 conservan su cálculo anterior (tempario × cantidad × complejidad); cada trabajo guarda su modo (`modo_horas`).
+- **Tope por el tempario (042):** cada trabajo guarda `horas_registradas` (bloques × 0:30). Si pasan el tempario y **no** hay un imprevisto **aprobado ligado a ese trabajo**, `horas_estandar` = tempario y `excede_sin_novedad` = sí: la OT lo muestra en rojo (*Registró 5:00: pasó el estándar sin novedad, se reconoce 4:00*). Al aprobar (o anular) el imprevisto el trabajo se recalcula solo. Si lo hace en menos tiempo, se le reconoce lo que registró. Los trabajos sin tempario (0) no tienen tope.
 - La producción cuenta cuando el trabajo queda **Terminado**.
 - Un **imprevisto aprobado** suma sus minutos a la producción del **técnico afectado** (no al trabajo), para que la demora no le baje el indicador.
 
@@ -301,7 +304,7 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 
 - **Terceros (segmento 7):** cotizando → aprobado → en taller externo → retornado → facturado. Se puede **invitar a proveedores** a cotizar desde su portal.
 - **Control de calidad:** checklist por taller (Maestros → Listas); rechazar devuelve el trabajo a *En proceso*. Al reabrir un trabajo se anula la calidad aprobada.
-- **Acta de entrega de la OT:** km de salida, combustible, checklist comparado con el ingreso, firmas.
+- **Acta de entrega de la OT (042):** obligatorio solo el **checklist** (comparado con el ingreso) y **una firma** (la de quien entrega, o la de quien recibe). Chofer, nombre de quien recibe, km de salida y combustible son **opcionales**, porque no siempre se lleva el carro el mismo chofer que lo trajo. Al guardarla, si la OT está en recepción, en proceso o esperando repuestos, **pasa sola a Control de calidad** (queda en el historial). Orden en la OT: Acta de entrega → Control de calidad → Cierre.
 - **Rescates en ruta:** el supervisor crea el rescate y asigna técnicos → el técnico escribe la bitácora → bodega despacha y luego **Usado / devolver lo que no se usó**: por artículo se escribe lo usado o lo que vuelve (el otro se calcula); lo usado se da de baja y lo que vuelve entra al kardex → al cerrar se ponen las **horas reales** del técnico; si requiere taller, se abre la OT con la bitácora. Lo usado es costo de la unidad (sale en el costo por km).
 
 ---
@@ -385,6 +388,8 @@ Datos (marca, modelo, año, tonelaje, bines, chofer, centro de costo), OT con su
 - **Asistencia del día:** todos empiezan presentes; se marca lo distinto (falta, atraso con horas de descuento, permiso…). Feriado trabajado = +1 día libre.
 - **Vacaciones:** saldo de arranque + 15 días por año − tomadas. **Días libres:** feriados trabajados − tomados.
 - **Calendario:** alerta si faltan más de 2 técnicos del mismo taller.
+- **Personal de apoyo (042):** en asistencia, vacaciones, libres, novedades y horas extras aparece **todo el personal**, no solo los técnicos: compras, bodega, controlistas, ventas, supervisión, gerencia (todos los usuarios activos menos proveedores; los técnicos y líderes siguen saliendo de Maestros → Técnicos). Al crear o activar un usuario se le crea solo su ficha de personal (`tecnicos.tipo_personal = 'administrativo'`, código A01, A02…, cargo según el rol). **No cuentan** para producción, indicador de tiempo estándar ni nómina del taller.
+- **Filtro por grupo:** arriba de la asistencia y al elegir la persona en ausencias, novedades y horas extras: Técnicos de mecánica / soldadura / fricción, Líderes de taller, Compras, Bodega, Controlistas, Ventas, Supervisión, Gerencia (ej. *Bodega* muestra solo a los de bodega).
 
 ### 11.2 Indicador de tiempo estándar (utilización)
 
@@ -506,6 +511,7 @@ Todo exporta a **Excel y PDF**.
 - **Plantillas de Excel:** técnicos, choferes, proveedores, clientes, **vehículos**, **usuarios** y **fichas técnicas** (en Flota → Fichas técnicas) se pueden cargar en bloque (*Descargar plantilla* → llenar → *Cargar plantilla* → revisar → guardar). Lo que ya existe se actualiza, no se duplica (los vehículos se reconocen por el **código**); las celdas vacías no borran lo guardado.
 - **Contraseñas:** el maestro las pone al crear el usuario y las cambia con 🔑. Cada usuario puede cambiar la suya desde **Mi cuenta** (su círculo con iniciales, arriba a la derecha), escribiendo la actual, mientras el parámetro `permitir_cambio_clave` esté en *si*; en *no* solo el maestro las cambia. En la lista de usuarios se ve **quién la cambió y cuándo** (*La cambió la persona* en ámbar: la del Excel del maestro ya no sirve). **Nadie puede ver una contraseña** (ni el maestro ni un programador): Supabase las guarda codificadas; si alguien la olvida, el maestro le pone una nueva.
 - **Tarifas por hora:** cada cambio es un registro nuevo con fecha (las OT anteriores conservan su tarifa). **Misma tarifa para todos** la pone a todos los técnicos activos, o solo a mecánica, soldadura o fricción, desde la fecha elegida; si alguno ya tenía tarifa con esa misma fecha, se corrige en vez de duplicarse.
+- **Usuarios actuales (042, solo el maestro):** *Descargar usuarios actuales* baja un Excel con usuario, nombre, rol, celular, taller, proveedor, activo, permisos extra y cuándo se cambió la contraseña. **Las contraseñas no se pueden descargar**: Supabase las guarda cifradas y nadie puede leerlas. El Excel trae la columna *Contraseña nueva* vacía: lo que se escriba ahí (mínimo 8) se pone como nueva contraseña al cargar ese mismo archivo con *Cargar plantilla*; las filas sin contraseña nueva no se tocan. En la plantilla en blanco, un usuario que ya existe sigue siendo un error (para no cambiar claves por accidente).
 - **Lista de usuarios:** buscador (nombre, usuario, RUC, teléfono o proveedor) y filtros por rol y por estado; la explicación de cada rol queda plegada en “¿Qué hace cada rol?”.
 - **Usuarios de proveedores por plantilla:** el proveedor tiene que existir antes en Maestros → Proveedores. Se liga por la columna *Proveedor* (nombre o RUC); si está vacía, por el usuario cuando es el RUC, o por el nombre completo (sin importar tildes, mayúsculas ni puntos). La revisión muestra a qué proveedor quedó ligado cada usuario.
 - **Plantilla con los datos actuales:** la misma plantilla ya llena con lo guardado, para corregir muchos registros a la vez (por ejemplo, escribir igual la marca y el modelo de todos los carros para que hereden su ficha técnica). Tipo, propiedad, estado, cliente, centro de costo y chofer se escriben como en la lista (o el prefijo del tipo, ej. *DC*); el ingreso a la flota como mm/aaaa. Una unidad rentada exige cliente.
@@ -549,6 +555,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
    → la base guarda solo el índice (tabla archivos: ruta, registro, quién la subió)
 ```
 - **Dónde hay fotos:** recepción de la OT, antes y después de cada trabajo (mecánica y soldadura), repuesto retirado (al despachar), llantas de la OT y de las actas, daños y unidad en actas, compras (y envío/retorno de reparaciones), comprobantes de caja chica, parados, rescates, ficha de la unidad y revisión de cuadrilla.
+- **Foto del técnico (042):** en *Trabajos asignados* cada trabajo tiene *Agregar foto*; queda en la OT como foto *Después* de ese trabajo (registro fotográfico).
 - Las suben todos los usuarios internos; los proveedores no. Se configura con `FOTOS_DRIVE_URL` y `FOTOS_DRIVE_CLAVE` en Cloudflare (guía en `docs/fotos_google_drive/GUIA.md`).
 - `exigir_foto_repuesto_retirado = si` obliga a bodega a tomar la foto de la pieza vieja antes de entregar la nueva.
 
@@ -568,6 +575,14 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - **Datos:** empieza vacía (o con los datos de ejemplo); los catálogos se copian con *Plantilla con los datos actuales* → *Cargar plantilla*. Los usuarios de pruebas se crean aparte, con otras contraseñas.
 - La tarea diaria *Mantener activa la base* también consulta la base de pruebas si existen los secretos `PRUEBAS_SUPABASE_URL` y `PRUEBAS_SUPABASE_ANON_KEY`.
 - Guía paso a paso: `docs/AMBIENTE_PRUEBAS.md`.
+
+## 17c. Mensajes: chat interno (042)
+
+- Menú **Mensajes** (y el globito arriba a la derecha con los no leídos) para todos los usuarios internos; **los proveedores no** tienen chat (ni lo ven).
+- **General:** lo leen todos. **Privado:** una conversación por cada compañero, solo la ven esas dos personas (canal `dm:<id>:<id>`).
+- Se refresca solo cada 10 segundos con la pantalla abierta; el globito del menú se revisa cada minuto.
+- Nada se borra: *quitar* (el autor o el maestro) deja el mensaje como *(mensaje quitado)*. Máximo 2000 caracteres por mensaje.
+- Tablas `chat_mensajes` y `chat_lecturas` (hasta cuándo leyó cada uno); funciones `chat_enviar`, `chat_marcar_leido`, `chat_anular`, `chat_conversaciones`.
 
 ## 18. Seguridad y respaldos
 
@@ -612,6 +627,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Trabajos por bloques de 0:30 (039) | El tempario queda de referencia y para ventas; en la OT se registra bloques × 0:30 según lo que tomó; sin complejidad |
 | — | Recepción unificada: chofer y hallazgos en la parte 1; hallazgos sin aprobación; técnico anota hallazgos; pieza entre unidades del kardex o libre (040) | El primer contacto lo hace el asesor con el chofer |
 | — | Sincronización con el sistema de flota de la empresa (041) | El sistema de flota manda en código, placa, km y chofer; el taller en el estado de taller; WhatsApp del chofer visible |
+| — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 
 ---
 

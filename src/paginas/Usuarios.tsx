@@ -50,6 +50,7 @@ export default function Usuarios() {
           <p className="text-xs text-slate-500 mt-0.5">Cada persona entra con su usuario y contraseña. El permiso se aplica en la base de datos, no solo en la pantalla.</p></div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-gris" onClick={descargarPlantillaUsuarios}><i className="fa-solid fa-file-arrow-down" />Descargar plantilla</button>
+          {perfil?.rol === 'maestro' && <button className="btn-gris" data-descargar-usuarios onClick={() => descargarUsuariosActuales(lista, provs)} title="Excel con todos los usuarios y sus datos actuales. Las contraseñas no se pueden leer (se guardan cifradas): escriba una en “Contraseña nueva” y vuelva a cargar el archivo para cambiarla."><i className="fa-solid fa-users-viewfinder" />Descargar usuarios actuales</button>}
           <label className="btn-gris cursor-pointer"><i className="fa-solid fa-file-arrow-up" />Cargar plantilla
             <input type="file" accept=".xlsx,.xls" className="hidden" aria-label="Cargar plantilla de usuarios" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
               try { setCarga(await leerPlantillaUsuarios(f, lista, provs)) } catch (x) { toast('No se pudo leer el archivo', (x as Error).message, 'alerta') } }} /></label>
@@ -161,7 +162,7 @@ export default function Usuarios() {
 }
 
 // ======================================================================= Usuarios con plantilla de Excel
-interface FilaUsuario { n: number; datos: Record<string, string>; tecnico?: string; proveedor?: string; error?: string }
+interface FilaUsuario { n: number; datos: Record<string, string>; tecnico?: string; proveedor?: string; error?: string; existente?: string; sinCambio?: boolean }
 const COLS = ['Usuario *', 'Nombre completo *', 'Rol *', 'Contraseña inicial *', 'Celular', 'Taller (líder de taller)', 'Proveedor (rol proveedor)', 'Código de técnico (para vincular)']
 const sinTilde = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
 
@@ -180,6 +181,30 @@ function descargarPlantillaUsuarios() {
   XLSX.writeFile(libro, 'plantilla_usuarios.xlsx')
 }
 
+/** Usuarios actuales (solo el maestro): sus datos de hoy en el mismo formato de la plantilla.
+ *  Las contraseñas NO se pueden descargar: el sistema las guarda cifradas y nadie puede leerlas.
+ *  La columna “Contraseña nueva” va vacía: lo que escriba ahí se pone como nueva contraseña al volver a cargar el archivo. */
+function descargarUsuariosActuales(lista: Usuario[], provs: { id: string; nombre: string; ruc: string | null }[]) {
+  const cab = ['Usuario *', 'Nombre completo *', 'Rol *', 'Contraseña nueva', 'Celular', 'Taller (líder de taller)', 'Proveedor (rol proveedor)', 'Código de técnico (para vincular)', 'Activo', 'Permisos extra', 'Contraseña cambiada']
+  const filas = lista.map(u => {
+    const x = u as Usuario & { clave_cambiada_en?: string; clave_cambiada_por?: string }
+    return [u.correo.endsWith('@' + DOMINIO_INTERNO) ? u.correo.replace('@' + DOMINIO_INTERNO, '') : u.correo, u.nombre_completo, ROLES.find(r => r.k === u.rol)?.n || u.rol, '',
+      u.telefono || '', u.taller === 'mecanica' ? 'Mecánica' : u.taller === 'soldadura' ? 'Soldadura' : '', provs.find(p => p.id === u.proveedor_id)?.nombre || '', '',
+      u.activo ? 'Sí' : 'No', (u.permisos_extra || []).map(k => PERMISOS_EXTRA.find(p => p.k === k)?.n || k).join(', '),
+      x.clave_cambiada_en ? `${new Date(x.clave_cambiada_en).toLocaleDateString('es-EC')} (${x.clave_cambiada_por === 'usuario' ? 'la persona' : 'el maestro'})` : '']
+  })
+  const libro = XLSX.utils.book_new()
+  const ws = XLSX.utils.aoa_to_sheet([cab, ...filas]); ws['!cols'] = cab.map(c => ({ wch: Math.max(16, c.length + 2) }))
+  XLSX.utils.book_append_sheet(libro, ws, 'Plantilla')
+  const ins = XLSX.utils.aoa_to_sheet([['USUARIOS ACTUALES'], ['Datos de hoy de cada usuario. Las contraseñas no se pueden descargar: el sistema las guarda cifradas y nadie puede leerlas (ni el maestro).'],
+    ['Para cambiar contraseñas: escriba la nueva (mínimo 8) en la columna “Contraseña nueva” solo en las filas que quiera, y cargue este mismo archivo con “Cargar plantilla”.'],
+    ['Las filas sin contraseña nueva no se tocan. Para crear personas nuevas, agregue filas al final con su contraseña.'],
+    ['Guarde este archivo en un lugar seguro y bórrelo después si escribió contraseñas.']])
+  ins['!cols'] = [{ wch: 130 }]
+  XLSX.utils.book_append_sheet(libro, ins, 'Instrucciones')
+  XLSX.writeFile(libro, `usuarios_actuales_${new Date().toISOString().slice(0, 10)}.xlsx`)
+}
+
 // Busca el proveedor por RUC o por nombre (sin tildes, mayúsculas ni puntos: “CIA. LTDA.” = “CIA LTDA”).
 const soloLetras = (v: unknown) => sinTilde(v).replace(/[^a-z0-9]/g, '')
 function buscarProveedor(provs: { id: string; nombre: string; ruc: string | null }[], texto: string) {
@@ -195,20 +220,34 @@ async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: str
   const filas = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '', raw: false })
   if (!filas.length) throw new Error('La hoja “Plantilla” está vacía.')
   const tecs = ((await supabase.from('tecnicos').select('id, codigo, usuario_id')).data || []) as { id: string; codigo: string; usuario_id: string | null }[]
-  const col = (r: Record<string, unknown>, i: number) => { const k = Object.keys(r).find(h => sinTilde(h.replace(/\*\s*$/, '')) === sinTilde(COLS[i].replace(/\*\s*$/, ''))); return k ? String(r[k] ?? '').trim() : '' }
+  // La columna de contraseña puede llamarse “Contraseña inicial” (plantilla) o “Contraseña nueva” (usuarios actuales)
+  const nombres = (i: number) => i === 3 ? ['contrasena inicial', 'contrasena nueva', 'clave nueva'] : [sinTilde(COLS[i].replace(/\*\s*$/, ''))]
+  const col = (r: Record<string, unknown>, i: number) => { const k = Object.keys(r).find(h => nombres(i).includes(sinTilde(h.replace(/\*\s*$/, '')))); return k ? String(r[k] ?? '').trim() : '' }
+  // Solo el archivo “usuarios actuales” (columna Contraseña nueva) cambia contraseñas de usuarios existentes;
+  // en la plantilla en blanco un usuario existente sigue siendo un error (para no cambiar claves por accidente).
+  const conClaveNueva = Object.keys(filas[0] || {}).some(h => sinTilde(h) === 'contrasena nueva')
   const vistos = new Set<string>()
   const salida: FilaUsuario[] = []
   filas.forEach((r, i) => {
     if (Object.values(r).every(v => String(v).trim() === '')) return
     const e: string[] = []
     const usuario = col(r, 0).toLowerCase(), nombre = col(r, 1), rolTxt = col(r, 2), clave = col(r, 3)
+    const correo = usuario.includes('@') ? usuario : `${usuario}@${DOMINIO_INTERNO}`
+    // Usuario que ya existe: solo se le cambia la contraseña si escribió una nueva (lo demás se cambia en la tabla)
+    const ya = lista.find(u => u.correo.toLowerCase() === correo)
+    if (ya && !conClaveNueva) e.push('Ese usuario ya existe')
+    else if (ya) {
+      if (vistos.has(correo)) { salida.push({ n: i + 2, datos: { usuario, nombre_completo: ya.nombre_completo, rol: ya.rol }, error: 'Usuario repetido en el archivo' }); return }
+      vistos.add(correo)
+      salida.push({ n: i + 2, datos: { usuario, nombre_completo: ya.nombre_completo, rol: ya.rol, clave }, existente: ya.id, sinCambio: !clave,
+        error: clave && clave.length < 8 ? 'Contraseña nueva de menos de 8 caracteres' : undefined })
+      return
+    }
     const rol = ROLES.find(x => sinTilde(x.n) === sinTilde(rolTxt) || x.k === sinTilde(rolTxt).replace(/ /g, '_'))
     if (!usuario || /\s/.test(usuario)) e.push('Usuario vacío o con espacios')
     if (!nombre) e.push('Falta el nombre')
     if (!rol) e.push(`Rol “${rolTxt}” no existe`)
     if (clave.length < 8) e.push('Contraseña de menos de 8 caracteres')
-    const correo = usuario.includes('@') ? usuario : `${usuario}@${DOMINIO_INTERNO}`
-    if (lista.some(u => u.correo.toLowerCase() === correo)) e.push('Ese usuario ya existe')
     if (vistos.has(correo)) e.push('Usuario repetido en el archivo'); vistos.add(correo)
     const datos: Record<string, string> = { usuario, nombre_completo: nombre, rol: rol?.k || '', clave, telefono: col(r, 4) }
     if (rol?.k === 'lider_taller') { const t = sinTilde(col(r, 5)); if (t.startsWith('mec')) datos.taller = 'mecanica'; else if (!t || t.startsWith('sol')) datos.taller = 'soldadura'; else e.push('Taller: Mecánica o Soldadura') }
@@ -230,13 +269,15 @@ async function leerPlantillaUsuarios(f: File, lista: Usuario[], provs: { id: str
 function ModalCargaUsuarios({ filas, onCerrar }: { filas: FilaUsuario[]; onCerrar: () => void }) {
   const [estado, setEstado] = useState<Record<number, string>>({})
   const [ocupado, setOcupado] = useState(false)
-  const validas = filas.filter(f => !f.error)
+  const validas = filas.filter(f => !f.error && !f.sinCambio)
+  const nuevos = validas.filter(f => !f.existente).length, claves = validas.filter(f => f.existente).length
   const hecho = Object.keys(estado).length > 0 && !ocupado
   async function crear() {
     setOcupado(true)
     const est: Record<number, string> = {}
     for (const f of validas) {
       try {
+        if (f.existente) { await llamarApi({ accion: 'clave', id: f.existente, clave: f.datos.clave }); est[f.n] = 'ok'; setEstado({ ...est }); continue }
         await llamarApi({ accion: 'crear', ...f.datos })
         if (f.tecnico) {
           const correo = f.datos.usuario.includes('@') ? f.datos.usuario : `${f.datos.usuario}@${DOMINIO_INTERNO}`
@@ -252,14 +293,14 @@ function ModalCargaUsuarios({ filas, onCerrar }: { filas: FilaUsuario[]; onCerra
   return (
     <Modal titulo="Cargar plantilla · Usuarios" icono="fa-users" ancho="max-w-3xl" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>{hecho ? 'Cerrar' : 'Cancelar'}</button>
-        {!hecho && <button type="button" className="btn-rojo" disabled={ocupado || !validas.length} onClick={() => void crear()}><i className="fa-solid fa-user-plus" />{ocupado ? `Creando… ${Object.keys(estado).length} de ${validas.length}` : `Crear ${validas.length} usuario(s)`}</button>}</>}>
-      <div className="flex flex-wrap gap-2 text-xs" data-resumen-carga><Pildora tipo="ok">{validas.length} listo(s) para crear</Pildora>{filas.length - validas.length > 0 && <Pildora tipo="mal">{filas.length - validas.length} con error (no se crean)</Pildora>}</div>
+        {!hecho && <button type="button" className="btn-rojo" disabled={ocupado || !validas.length} onClick={() => void crear()}><i className="fa-solid fa-user-plus" />{ocupado ? `Guardando… ${Object.keys(estado).length} de ${validas.length}` : [nuevos ? `Crear ${nuevos} usuario(s)` : '', claves ? `Cambiar ${claves} contraseña(s)` : ''].filter(Boolean).join(' y ') || 'Nada que hacer'}</button>}</>}>
+      <div className="flex flex-wrap gap-2 text-xs" data-resumen-carga>{nuevos > 0 && <Pildora tipo="ok">{nuevos} usuario(s) nuevo(s)</Pildora>}{claves > 0 && <Pildora tipo="info">{claves} contraseña(s) por cambiar</Pildora>}{filas.some(f => f.sinCambio) && <Pildora tipo="neutro">{filas.filter(f => f.sinCambio).length} sin cambios</Pildora>}{filas.some(f => f.error) && <Pildora tipo="mal">{filas.filter(f => f.error).length} con error (no se tocan)</Pildora>}</div>
       <p className="text-xs text-slate-500">Revise antes de crear. Las filas con error no se crean: corríjalas en el Excel y vuelva a cargarlo.</p>
       <div className="max-h-[50vh] overflow-auto border border-slate-200 rounded-xl"><table className="w-full text-xs">
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 sticky top-0"><tr><th className="p-2 text-left">Fila</th><th className="p-2 text-left">Usuario</th><th className="p-2 text-left">Nombre</th><th className="p-2 text-left">Rol</th><th className="p-2 text-left">Qué pasa</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{filas.map(f => <tr key={f.n} data-fila={f.n}>
           <td className="p-2">{f.n}</td><td className="p-2 font-mono">{f.datos.usuario}</td><td className="p-2">{f.datos.nombre_completo}</td><td className="p-2">{ROLES.find(r => r.k === f.datos.rol)?.n || ''}{f.tecnico ? ' · se vincula' : ''}{f.proveedor ? <span className="block text-[10px] text-emerald-700">→ {f.proveedor}</span> : null}</td>
-          <td className="p-2">{f.error ? <span className="text-industrial-red">{f.error}</span> : estado[f.n] ? (estado[f.n] === 'ok' ? <Pildora tipo="ok">Creado</Pildora> : <span className="text-industrial-red">{estado[f.n]}</span>) : <Pildora tipo="info">Se crea</Pildora>}</td></tr>)}</tbody></table></div>
+          <td className="p-2">{f.error ? <span className="text-industrial-red">{f.error}</span> : estado[f.n] ? (estado[f.n] === 'ok' ? <Pildora tipo="ok">{f.existente ? 'Contraseña cambiada' : 'Creado'}</Pildora> : <span className="text-industrial-red">{estado[f.n]}</span>) : f.sinCambio ? <span className="text-slate-400">Ya existe · sin cambios</span> : f.existente ? <Pildora tipo="info">Se cambia la contraseña</Pildora> : <Pildora tipo="info">Se crea</Pildora>}</td></tr>)}</tbody></table></div>
     </Modal>
   )
 }

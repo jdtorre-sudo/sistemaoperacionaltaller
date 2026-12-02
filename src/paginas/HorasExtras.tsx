@@ -11,6 +11,7 @@ import { periodoProduccion, rpc } from '../lib/personal'
 import { exportarExcel } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
+import SelectorPersona from '../components/SelectorPersona'
 
 type R = any
 const EST: Record<string, [string, 'alerta' | 'ok' | 'mal']> = { registrada: ['Por validar', 'alerta'], validada: ['Validada', 'ok'], rechazada: ['Rechazada', 'mal'] }
@@ -93,8 +94,7 @@ function ModalHE({ inicial, cat, maestro, onCerrar, onListo }: { inicial: R; cat
   return (
     <Modal titulo="Registrar horas extras" icono="fa-business-time" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Guardar</button></>}>
-      <Campo etiqueta="Técnico"><select aria-label="Técnico" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>
-        {cat.tecnicos.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+      <Campo etiqueta="Persona"><SelectorPersona cat={cat} etiqueta="Técnico" valor={v.tecnico_id} onChange={id => setV({ ...v, tecnico_id: id })} /></Campo>
       <div className="grid grid-cols-3 gap-3">
         <Campo etiqueta="Fecha"><input type="date" className="campo-texto" max={hoyISO()} value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
         <Campo etiqueta="Horas (ej. 1,5 = 1:30)"><input aria-label="Horas extras" className="campo-texto" inputMode="decimal" value={v.horas} onChange={e => setV({ ...v, horas: e.target.value })} /></Campo>

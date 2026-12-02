@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
-import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
+import { cargarCatalogos, grupoPersona, todoElPersonal, type Catalogos } from '../lib/catalogos'
+import SelectorPersona, { gruposPersonal } from '../components/SelectorPersona'
 import { fecha, fechaHora, hoyISO, nombreTaller, hm, jornadaTurno, nombreTurno } from '../lib/formato'
 import { fN, pNum } from '../lib/inventario'
 import { ESTADOS_ASIST, ESTADOS_AUSENCIA, TIPOS_AUSENCIA, diaSemana, inicioSemana, leerAusencias, leerSaldos, nombreAusencia, periodoProduccion, rpc, sumar, type Ausencia, type Saldo } from '../lib/personal'
@@ -64,7 +65,8 @@ function Asistencia({ cat }: { cat: Catalogos }) {
   const [guardado, setGuardado] = useState(false)
   const [feriado, setFeriado] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const tecnicos = cat.tecnicos.filter(t => t.activo)
+  // Todo el personal: técnicos y personal de apoyo (compras, bodega, controlistas…)
+  const tecnicos = todoElPersonal(cat).filter(t => t.activo)
   const turnos = cat.turnos.filter(t => t.activo)
   const dsem = diaSemana(dia)
   useEffect(() => {
@@ -91,7 +93,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dia])
-  const vis = tecnicos.filter(t => !taller || t.especialidad === taller || t.especialidad === 'ambas')
+  const vis = tecnicos.filter(t => !taller || grupoPersona(cat, t) === taller)
   const poner = (id: string, k: string, v: string) => setFilas(f => ({ ...f!, [id]: { ...f![id], [k]: v } }))
   const horas = (r: R) => {
     if (!['presente', 'atraso', 'permiso'].includes(r.estado)) return 0
@@ -117,7 +119,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
         <button type="button" className="btn-gris !px-2.5" disabled={dia >= hoyISO()} onClick={() => setDia(sumar(dia, 1))} aria-label="Día siguiente"><i className="fa-solid fa-chevron-right" /></button>
         <b className="text-industrial-navy">{['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][dsem]}</b>
         {guardado ? <Pildora tipo="ok">Guardada</Pildora> : <Pildora tipo="alerta">Sin guardar</Pildora>}
-        <ChipsFiltro opciones={[['', 'Todos'], ['mecanica', 'Mecánica'], ['soldadura', 'Soldadura']]} valor={taller} onChange={setTaller} />
+        <ChipsFiltro opciones={[['', `Todos (${tecnicos.length})`], ...gruposPersonal(cat).map(g => [g, g] as [string, string])]} valor={taller} onChange={setTaller} />
         <span className="flex-1" />
         <button type="button" className="btn-rojo" disabled={ocupado || !filas} onClick={() => void guardar()}><i className="fa-solid fa-floppy-disk" />Guardar asistencia</button>
       </div>
@@ -128,11 +130,11 @@ function Asistencia({ cat }: { cat: Catalogos }) {
       {!filas ? <Cargando /> : (
         <div className="tarjeta overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Técnico</th><th className="p-2 text-left">Estado</th><th className="p-2 text-left">Turno</th><th className="p-2">Entrada</th><th className="p-2">Salida</th><th className="p-2">Descuento (h)</th><th className="p-2 text-right">Horas</th><th className="p-2 text-left">Comentario</th></tr></thead>
+            <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Persona</th><th className="p-2 text-left">Estado</th><th className="p-2 text-left">Turno</th><th className="p-2">Entrada</th><th className="p-2">Salida</th><th className="p-2">Descuento (h)</th><th className="p-2 text-right">Horas</th><th className="p-2 text-left">Comentario</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {vis.map(t => { const r = filas[t.id]; return (
                 <tr key={t.id} data-tec={t.codigo} className={r.estado === 'falta' ? 'bg-red-50/60' : r.estado === 'no_programado' ? 'opacity-60' : ''}>
-                  <td className="p-2 whitespace-nowrap"><Pildora tipo="marino">{t.codigo}</Pildora> {t.nombres} <span className="text-slate-400">· {nombreTaller(t.especialidad)}</span></td>
+                  <td className="p-2 whitespace-nowrap"><Pildora tipo="marino">{t.codigo}</Pildora> {t.nombres} <span className="text-slate-400">· {grupoPersona(cat, t)}</span></td>
                   <td className="p-2"><div className="flex flex-nowrap gap-1">{ESTADOS_ASIST.map(e => (
                     <button key={e.k} type="button" title={e.n} onClick={() => poner(t.id, 'estado', e.k)}
                       className={'px-2 py-1 rounded-md text-[10px] font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.corto}</button>))}</div></td>
@@ -222,7 +224,7 @@ export function ModalAusencia({ cat, gestion, onCerrar, onGuardado }: { cat?: Ca
   return (
     <Modal titulo={gestion ? 'Registrar ausencia (ya aprobada)' : 'Solicitar vacaciones / día libre'} icono="fa-plane-departure" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>{gestion ? 'Registrar' : 'Enviar solicitud'}</button></>}>
-      {gestion && cat && <Campo etiqueta="Técnico"><select className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>{cat.tecnicos.filter(t => t.activo).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>}
+      {gestion && cat && <Campo etiqueta="Persona"><SelectorPersona cat={cat} valor={v.tecnico_id} onChange={id => setV({ ...v, tecnico_id: id })} /></Campo>}
       <Campo etiqueta="Tipo"><select className="campo-texto" value={v.tipo} onChange={e => setV({ ...v, tipo: e.target.value })}>{TIPOS_AUSENCIA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select></Campo>
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Desde"><input type="date" className="campo-texto" value={v.desde} onChange={e => setV({ ...v, desde: e.target.value, hasta: v.hasta < e.target.value ? e.target.value : v.hasta })} /></Campo>
@@ -264,7 +266,7 @@ function Novedades({ cat }: { cat: Catalogos }) {
     <div className="space-y-4">
       <div className="tarjeta p-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
         <Campo etiqueta="Fecha"><input type="date" className="campo-texto" value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
-        <Campo etiqueta="Técnico"><select className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="" />{cat.tecnicos.filter(t => t.activo).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Persona"><SelectorPersona cat={cat} valor={v.tecnico_id} onChange={id => setV({ ...v, tecnico_id: id })} /></Campo>
         <Campo etiqueta="Tipo"><select className="campo-texto" value={v.tipo} onChange={e => setV({ ...v, tipo: e.target.value })}><option value="" />{tipos.map(t => <option key={t}>{t}</option>)}</select></Campo>
         <Campo etiqueta="Horas afectadas"><input className="campo-texto" inputMode="decimal" value={v.horas} onChange={e => setV({ ...v, horas: e.target.value })} /></Campo>
         <Campo etiqueta="Comentario"><input className="campo-texto" value={v.comentario} onChange={e => setV({ ...v, comentario: e.target.value })} /></Campo>

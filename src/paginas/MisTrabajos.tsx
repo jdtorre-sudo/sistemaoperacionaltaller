@@ -4,6 +4,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { horasTxt, estadoTrabajo, nombreTipoOT } from '../lib/ot'
 import { nombreTaller } from '../lib/formato'
 import { Aviso, Cargando, Pildora, TituloSeccion } from '../components/ui'
+import Fotos from '../components/Fotos'
 
 interface MiTrabajo {
   id: string; orden_trabajo_id: string; numero: string; estado_ot: string; codigo: string | null; placa: string | null; motivo_ingreso: string; prioridad: string
@@ -24,7 +25,7 @@ export default function MisTrabajos() {
   if (!lista) return <Cargando />
   return (
     <section className="space-y-6">
-      <TituloSeccion icono="fa-list-check" titulo="Trabajos asignados" subtitulo="Muestra solo sus asignaciones activas. Cuando termine, escríbalo en su observación de la OT: el supervisor marca el trabajo como terminado.">
+      <TituloSeccion icono="fa-list-check" titulo="Trabajos asignados" subtitulo="Muestra solo sus asignaciones activas. Tome una foto del trabajo para que quede el registro. Cuando termine, escríbalo en su observación de la OT: el supervisor marca el trabajo como terminado.">
         <span className="bg-industrial-blue text-white text-xs font-extrabold px-3 py-1 rounded-full">{lista.length} asignadas</span>
       </TituloSeccion>
       {!lista.length ? (
@@ -51,6 +52,9 @@ export default function MisTrabajos() {
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200 gap-2">
                   <span className="flex gap-1 flex-wrap"><span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg font-bold text-[10px]">Prioridad: {t.prioridad.toUpperCase()}</span><Pildora tipo={e.tono}>{e.n}</Pildora></span>
                   <button onClick={() => nav(`/ot/${t.orden_trabajo_id}`)} className="btn-marino py-1.5"><i className="fa-solid fa-user-pen" />Ver OT y observar</button>
+                </div>
+                <div className="pt-2 border-t border-slate-200" data-foto-trabajo={t.id}>
+                  <Fotos titulo="Foto del trabajo (registro fotográfico)" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={t.numero} modulo="ot" puedeSubir />
                 </div>
                 <p className="text-[10px] text-slate-400">{nombreTipoOT(t.motivo_ingreso)} · su parte: {Number(t.porcentaje).toLocaleString('es-EC')} % = {horasTxt(t.horas)} estándar</p>
               </div>

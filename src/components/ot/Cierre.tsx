@@ -305,16 +305,16 @@ export function SegmentoActa({ ot, cerrada, cat, checklistIngreso, onCambio }: {
       {acta ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2"><Pildora tipo="ok">ACTA FIRMADA</Pildora>
-            <span className="text-xs text-slate-600">{fechaHora(acta.fecha_hora)} · km de salida <b>{fN(acta.km_salida, 0)}</b> · combustible <b>{acta.combustible}</b> · recibe <b>{acta.recibe_nombre}</b> · entrega {acta.usuarios?.nombre_completo}</span>
+            <span className="text-xs text-slate-600">{fechaHora(acta.fecha_hora)}{acta.km_salida != null && <> · km de salida <b>{fN(acta.km_salida, 0)}</b></>}{acta.combustible && <> · combustible <b>{acta.combustible}</b></>}{acta.recibe_nombre && <> · recibe <b>{acta.recibe_nombre}</b></>} · entrega {acta.usuarios?.nombre_completo}</span>
             <span className="flex-1" />
             <button type="button" className="btn-gris" onClick={() => imprimirActa(ot, acta, cat, checklistIngreso)}><i className="fa-solid fa-print" />PDF del acta</button>
             {tiene('operar_ot') && !cerrada && <button type="button" className="btn-gris" onClick={() => setForm(true)}>Rehacer acta</button>}
           </div>
-          <div className="flex gap-4">{[['Recibe', acta.firma_recibe], ['Entrega', acta.firma_entrega]].map(([t, f]) => <div key={t} className="text-center"><img src={f} alt={'Firma ' + t} className="h-20 border border-slate-200 rounded-lg bg-white" /><p className="text-[10px] text-slate-500">{t}</p></div>)}</div>
+          <div className="flex gap-4">{[['Recibe', acta.firma_recibe], ['Entrega', acta.firma_entrega]].filter(([, f]) => f).map(([t, f]) => <div key={t} className="text-center"><img src={f} alt={'Firma ' + t} className="h-20 border border-slate-200 rounded-lg bg-white" /><p className="text-[10px] text-slate-500">{t}</p></div>)}</div>
           {acta.observaciones && <p className="text-xs text-slate-600">{acta.observaciones}</p>}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2"><Pildora tipo="alerta">SIN ACTA</Pildora><span className="text-xs text-slate-500">Se firma al entregar el vehículo al chofer.</span>
+        <div className="flex flex-wrap items-center gap-2"><Pildora tipo="alerta">SIN ACTA</Pildora><span className="text-xs text-slate-500">Basta el checklist y una firma (el chofer es opcional: no siempre se lo lleva el mismo que lo trajo). Al guardarla la OT pasa a control de calidad.</span>
           {tiene('operar_ot') && !cerrada && <button type="button" className="btn-rojo" onClick={() => setForm(true)}><i className="fa-solid fa-file-signature" />Registrar acta de entrega</button>}</div>
       )}
       {form && <FormActa ot={ot} cat={cat} checklistIngreso={checklistIngreso} onCerrar={() => setForm(false)} onGuardado={async () => { await cargar(); onCambio() }} />}
@@ -327,7 +327,7 @@ function FormActa({ ot, cat, checklistIngreso, onCerrar, onGuardado }: { ot: R; 
   const msg = useMensaje(); const toast = useToast()
   const veh = cat.vehiculos.find(v => v.id === ot.vehiculo_id)
   const items = cat.items.filter(i => i.activo && (!i.tipo_vehiculo_id || i.tipo_vehiculo_id === veh?.tipo_vehiculo_id))
-  const [v, setV] = useState<R>({ km_salida: '', combustible: '', conductor_id: ot.conductor_id || '', recibe_nombre: '', observaciones: '' })
+  const [v, setV] = useState<R>({ km_salida: '', combustible: '', conductor_id: '', recibe_nombre: '', observaciones: '' })
   const [chk, setChk] = useState<FilaChecklist[]>([])
   const [f1, setF1] = useState(''); const [f2, setF2] = useState('')
   const choferes = cat.conductores.filter(c => c.activo)
@@ -336,25 +336,26 @@ function FormActa({ ot, cat, checklistIngreso, onCerrar, onGuardado }: { ot: R; 
   async function guardar() {
     try {
       await rpc('registrar_acta_entrega', { p: { ...v, orden_trabajo_id: ot.id, km_salida: pNum(v.km_salida), checklist: chk, firma_recibe: f1, firma_entrega: f2 } })
-      toast('Acta de entrega registrada', 'Ya puede cerrar la OT.'); await onGuardado(); onCerrar()
+      toast('Acta de entrega registrada', 'La OT pasa a control de calidad.'); await onGuardado(); onCerrar()
     } catch (e) { msg.mal((e as Error).message) }
   }
   return (
     <Modal titulo={`Acta de entrega · ${ot.numero}`} icono="fa-file-signature" onCerrar={onCerrar} ancho="max-w-3xl"
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}><i className="fa-solid fa-check" />Firmar y guardar</button></>}>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <Campo etiqueta={`Km de salida (ingresó con ${fN(ot.lectura, 0)})`}><input className="campo-texto" inputMode="decimal" value={v.km_salida} onChange={e => setV({ ...v, km_salida: e.target.value })} /></Campo>
-        <div className="md:col-span-2"><Campo etiqueta="Combustible"><div className="flex gap-1.5">{COMBUSTIBLE.map(c => <button type="button" key={c} onClick={() => setV({ ...v, combustible: c })}
+        <Campo etiqueta={`Km de salida · opcional (ingresó con ${fN(ot.lectura, 0)})`}><input className="campo-texto" inputMode="decimal" value={v.km_salida} onChange={e => setV({ ...v, km_salida: e.target.value })} /></Campo>
+        <div className="md:col-span-2"><Campo etiqueta="Combustible (opcional)"><div className="flex gap-1.5">{COMBUSTIBLE.map(c => <button type="button" key={c} onClick={() => setV({ ...v, combustible: c })}
           className={'flex-1 py-2 rounded-xl text-xs font-bold border ' + (v.combustible === c ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-white border-slate-200')}>{c}</button>)}</div></Campo></div>
-        <Campo etiqueta="Chofer que recibe"><select className="campo-texto" value={v.conductor_id} onChange={e => setV({ ...v, conductor_id: e.target.value, recibe_nombre: '' })}><option value="">— Otro —</option>{choferes.map(c => <option key={c.id} value={c.id}>{c.apellidos} {c.nombres}</option>)}</select></Campo>
-        <div className="md:col-span-2"><Campo etiqueta="Nombre de quien recibe"><input className="campo-texto" value={v.recibe_nombre} onChange={e => setV({ ...v, recibe_nombre: e.target.value })} /></Campo></div>
+        <Campo etiqueta="Chofer que se lo lleva (opcional)"><select className="campo-texto" aria-label="Chofer que se lo lleva" value={v.conductor_id} onChange={e => setV({ ...v, conductor_id: e.target.value, recibe_nombre: '' })}><option value="">— Ninguno / otro —</option>{choferes.map(c => <option key={c.id} value={c.id}>{c.apellidos} {c.nombres}</option>)}</select></Campo>
+        <div className="md:col-span-2"><Campo etiqueta="Nombre de quien recibe (opcional)"><input className="campo-texto" value={v.recibe_nombre} onChange={e => setV({ ...v, recibe_nombre: e.target.value })} /></Campo></div>
       </div>
       <div><p className="etiqueta">Checklist de entrega (comparado con el ingreso)</p><Checklist items={items} valores={chk} onChange={setChk} ingreso={checklistIngreso} /></div>
       <Campo etiqueta="Observaciones"><textarea className="campo-texto" rows={2} value={v.observaciones} onChange={e => setV({ ...v, observaciones: e.target.value })} /></Campo>
       <div className="grid md:grid-cols-2 gap-4">
-        <FirmaPad titulo={`Firma de quien recibe${v.recibe_nombre ? ' · ' + v.recibe_nombre : ''}`} valor={f1} onChange={setF1} />
+        <FirmaPad titulo={`Firma de quien recibe (opcional)${v.recibe_nombre ? ' · ' + v.recibe_nombre : ''}`} valor={f1} onChange={setF1} />
         <FirmaPad titulo={`Firma de quien entrega · ${perfil?.nombre_completo || ''}`} valor={f2} onChange={setF2} />
       </div>
+      <p className="text-[11px] text-slate-500">Obligatorio: el checklist y al menos una firma. Al guardar, la OT pasa a <b>control de calidad</b>.</p>
       {msg.vista}
     </Modal>
   )
@@ -368,11 +369,11 @@ function imprimirActa(ot: R, acta: R, cat: Catalogos, ingreso: FilaChecklist[]) 
   }).join('')
   printDoc(`Acta de entrega · ${ot.numero}`, `
     <table><tr><th>Vehículo</th><td>${esc(tituloOT(ot))}</td><th>OT</th><td>${esc(ot.numero)}</td></tr>
-    <tr><th>Fecha y hora</th><td>${esc(fechaHora(acta.fecha_hora))}</td><th>Km ingreso / salida</th><td>${fN(ot.lectura, 0)} / ${fN(acta.km_salida, 0)}</td></tr>
-    <tr><th>Combustible</th><td>${esc(acta.combustible)}</td><th>Recibe</th><td>${esc(acta.recibe_nombre)}</td></tr></table>
+    <tr><th>Fecha y hora</th><td>${esc(fechaHora(acta.fecha_hora))}</td><th>Km ingreso / salida</th><td>${fN(ot.lectura, 0)} / ${acta.km_salida != null ? fN(acta.km_salida, 0) : '—'}</td></tr>
+    <tr><th>Combustible</th><td>${esc(acta.combustible || '—')}</td><th>Recibe</th><td>${esc(acta.recibe_nombre || '—')}</td></tr></table>
     <h2>Checklist de entrega</h2><table><thead><tr><th>Grupo</th><th>Ítem</th><th>Ingreso</th><th>Entrega</th><th>Observación</th></tr></thead><tbody>${filas || '<tr><td colspan="5" class="mute">Sin checklist</td></tr>'}</tbody></table>
     ${acta.observaciones ? `<h2>Observaciones</h2><p>${esc(acta.observaciones)}</p>` : ''}
-    <div style="display:flex;gap:60px;margin-top:30px">${[['Recibe', acta.firma_recibe, acta.recibe_nombre], ['Entrega', acta.firma_entrega, acta.usuarios?.nombre_completo || '']].map(([t, f, n]) => `<div style="text-align:center"><img src="${f}" style="height:90px"><div style="border-top:1px solid #333;width:220px;margin-top:4px">${esc(t)}: ${esc(n)}</div></div>`).join('')}</div>`)
+    <div style="display:flex;gap:60px;margin-top:30px">${[['Recibe', acta.firma_recibe, acta.recibe_nombre || ''], ['Entrega', acta.firma_entrega, acta.usuarios?.nombre_completo || '']].filter(([, f]) => f).map(([t, f, n]) => `<div style="text-align:center"><img src="${f}" style="height:90px"><div style="border-top:1px solid #333;width:220px;margin-top:4px">${esc(t)}: ${esc(n)}</div></div>`).join('')}</div>`)
 }
 
 // ======================================================================= Cierre, costos y PDF de la OT

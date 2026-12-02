@@ -29,6 +29,7 @@ export interface Trabajo {
   sistema_nombre: string; elemento_nombre: string | null; intervencion_nombre: string; horas_unitarias: number; cantidad: number
   complejidad_id: string | null; complejidad_nombre: string | null; multiplicador: number; horas_estandar: number
   modo_horas?: 'bloques' | 'tempario'; horas_tempario?: number | null
+  horas_registradas?: number | null; excede_sin_novedad?: boolean
   estado: string; origen: string; solicitud_id: string | null; hallazgo_id: string | null; causa: string | null; material_base: string | null
   observacion: string | null; motivo_no_realizado: string | null; detalle_no_realizado: string | null; anulado: boolean
   tecnicos: TecnicoTrabajo[]; solicitud_linea: number | null; solicitud_descripcion: string | null; hallazgo_linea: number | null; hallazgo_descripcion: string | null
