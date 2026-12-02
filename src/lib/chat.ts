@@ -1,10 +1,10 @@
 // Chat interno (042): un canal "General" para todo el personal y conversaciones privadas de dos.
-// Los proveedores no tienen chat. Nada se borra: quitar un mensaje lo deja como "(mensaje quitado)".
+// Los proveedores solo conversan con compras, gerente y maestro (043). Nada se borra: quitar un mensaje lo deja como "(mensaje quitado)".
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 export interface Conversacion {
-  canal: string; persona_id: string | null; nombre: string; rol: string | null
+  canal: string; persona_id: string | null; nombre: string; rol: string | null; empresa?: string | null
   ultimo: { texto: string; en: string; autor_id: string } | null; sin_leer: number
 }
 export interface MensajeChat { id: string; canal: string; autor_id: string; autor: string; autor_rol: string; texto: string | null; anulado: boolean; creado_en: string }

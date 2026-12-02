@@ -36,11 +36,11 @@ export const MANUAL: Grupo[] = [
       flujo: ['Agregar foto', 'Cámara del celular', 'Se sube sola', 'Miniatura en pantalla'],
       pasos: ['Toque el recuadro “Agregar foto” (ícono de cámara).', 'Tome la foto o elíjala de la galería (puede elegir varias).', 'Espere la miniatura: ya quedó guardada.', 'Toque una miniatura para verla en grande.'],
       ojo: ['Dónde hay fotos: recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, revisión de cuadrilla y comprobantes de caja chica.', 'Bodega: tome la foto de la pieza vieja antes de entregar la nueva.', 'Las fotos necesitan internet para subir.'] },
-    { id: 'mensajes', titulo: 'Mensajes (chat interno)', icono: 'fa-comments', roles: ['maestro', 'gerente', 'supervisor', 'lider_taller', 'tecnico', 'bodega', 'compras', 'controlista', 'ventas'], ruta: '/mensajes',
+    { id: 'mensajes', titulo: 'Mensajes (chat interno)', icono: 'fa-comments', roles: ['maestro', 'gerente', 'supervisor', 'lider_taller', 'tecnico', 'bodega', 'compras', 'controlista', 'ventas', 'proveedor'], ruta: '/mensajes',
       para: 'Escribirse entre compañeros sin salir del sistema.',
       flujo: ['Mensajes', 'General o una persona', 'Escribir', 'Enviar'],
       pasos: ['Menú Mensajes (o el globito arriba a la derecha).', 'General: lo leen todos. Para hablar con una sola persona, tóquela en la lista (puede buscar por nombre o área).', 'Escriba y toque Enviar (o Enter).'],
-      ojo: ['El número rojo indica mensajes sin leer.', 'Se actualiza solo cada pocos segundos.', 'Si se equivocó, toque “quitar”: queda como mensaje quitado.', 'Los proveedores no tienen chat.'] },
+      ojo: ['El número rojo indica mensajes sin leer.', 'Se actualiza solo cada pocos segundos.', 'Si se equivocó, toque “quitar”: queda como mensaje quitado.', 'Los proveedores solo pueden escribir a compras, al gerente y al maestro; los ve en su lista con el nombre de su empresa. El resto del personal no los ve.', 'Los proveedores no ven el canal General.'] },
     { id: 'manual', titulo: 'Este manual', icono: 'fa-book-open', roles: 'todos',
       para: 'Siempre está en el menú “Manual”. Lo puede imprimir o guardar en PDF.',
       pasos: ['Menú → Manual.', 'Botón “Imprimir / PDF” para tenerlo en papel.'] }
@@ -297,7 +297,7 @@ export const MANUAL: Grupo[] = [
     { id: 'portal', titulo: 'Su portal de proveedor', icono: 'fa-handshake', roles: ['proveedor'], ruta: '/proveedor',
       para: 'Cotizar lo que le pedimos, enviar proformas, informar avances, subir su factura y ver sus pagos.',
       flujo: ['Le invitamos a cotizar', 'Usted cotiza', 'Le adjudicamos', 'Informa avance', 'Sube la factura (PDF y XML)', 'Ve su pago'],
-      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'En Adjudicadas está todo lo que se le adjudicó (aunque no lo haya cotizado por el portal). Si hay algo por facturar, arriba sale un aviso. Ahí: Informar avance y luego Subir factura: adjunte el PDF y, si lo tiene, el XML (con el XML el número, la fecha y el valor se llenan solos).', 'Abajo: Mis facturas y pagos.'],
+      pasos: ['Pedidos para cotizar → Cotizar: precio por línea.', 'Proforma por su cuenta: si se lo pedimos por teléfono.', 'En Adjudicadas está todo lo que se le adjudicó (aunque no lo haya cotizado por el portal). Si hay algo por facturar, arriba sale un aviso. Ahí: Informar avance y luego Subir factura: adjunte el PDF y, si lo tiene, el XML (con el XML el número, la fecha y el valor se llenan solos).', 'Abajo: Mis facturas y pagos.', 'Para preguntar algo a compras: botón Escribir a compras (o menú Mensajes), elija a la persona, escriba y Enviar.'],
       ojo: ['Hay que adjuntar al menos el PDF o el XML. Cada archivo hasta 3 MB.', 'Si le rechazan la factura, súbala otra vez: los archivos nuevos reemplazan a los anteriores.', 'Cambiar su contraseña: toque su círculo con iniciales (arriba a la derecha) → Mi cuenta.', 'Usted solo ve lo suyo.'] }
   ] },
 
