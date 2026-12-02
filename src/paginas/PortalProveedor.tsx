@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Portal de proveedores: lo que se le pidió cotizar, sus proformas, el avance de lo adjudicado y su factura.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { fecha } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
 import { rpc } from '../lib/personal'
@@ -30,7 +31,8 @@ export default function PortalProveedor() {
   return (
     <section className="space-y-5">
       <TituloSeccion icono="fa-handshake" titulo={`Portal de proveedores · ${d.proveedor?.nombre || ''}`} subtitulo="Aquí ve lo que Distrilógico le pidió cotizar, envía sus proformas, informa el avance y sube su factura.">
-        <button type="button" className="btn-rojo" onClick={() => setModal('proforma')}><i className="fa-solid fa-file-circle-plus" />Enviar una proforma</button>
+        <span className="flex flex-wrap gap-2"><Link to="/mensajes" className="btn-gris" data-escribir-compras><i className="fa-solid fa-comments" />Escribir a compras</Link>
+        <button type="button" className="btn-rojo" onClick={() => setModal('proforma')}><i className="fa-solid fa-file-circle-plus" />Enviar una proforma</button></span>
       </TituloSeccion>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <Tarjeta k="Por cotizar" v={pend.filter(i => !i.mi_cotizacion).length} s={`${pend.length} solicitudes abiertas`} tono="alerta" />

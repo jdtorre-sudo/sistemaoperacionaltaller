@@ -1,4 +1,4 @@
-// Mensajes: chat interno del personal (todos menos proveedores).
+// Mensajes: chat interno del personal. Los proveedores conversan solo con compras, gerente y maestro (043).
 // Izquierda: General y una conversación con cada compañero (con lo no leído). Derecha: los mensajes.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSesion } from '../lib/sesion'
@@ -23,7 +23,9 @@ export default function Mensajes() {
   const [error, setError] = useState('')
   const fin = useRef<HTMLDivElement>(null)
 
-  const cargarConvs = () => leerConversaciones().then(setConvs).catch(e => setError((e as Error).message))
+  const prov = perfil?.rol === 'proveedor'
+  // El proveedor no tiene General: abre su primera conversación
+  const cargarConvs = () => leerConversaciones().then(l => { setConvs(l); if (!l.some(c => c.canal === 'general')) setCanal(x => l.some(c => c.canal === x) ? x : l[0]?.canal || '') }).catch(e => setError((e as Error).message))
   const cargarMsgs = async (c: string) => {
     const l = ok(await supabase.from('v_chat_mensajes').select('*').eq('canal', c).order('creado_en', { ascending: false }).limit(200)) as MensajeChat[]
     setMsgs(l.reverse())
@@ -32,6 +34,7 @@ export default function Mensajes() {
   }
   useEffect(() => { void cargarConvs() }, [])
   useEffect(() => {
+    if (!canal || (convs && !convs.some(c => c.canal === canal))) return
     void cargarMsgs(canal).then(() => cargarConvs()).catch(() => undefined)
     // Se refresca solo cada 10 segundos mientras la pantalla está abierta
     const t = window.setInterval(() => { void cargarMsgs(canal).catch(() => undefined); void cargarConvs() }, 10000)
@@ -41,7 +44,7 @@ export default function Mensajes() {
   useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, canal])
 
   const t = norm(q)
-  const lista = useMemo(() => (convs || []).filter(c => !t || norm(`${c.nombre} ${nombreRol(c.rol || '')}`).includes(t))
+  const lista = useMemo(() => (convs || []).filter(c => !t || norm(`${c.nombre} ${c.empresa || ''} ${nombreRol(c.rol || '')}`).includes(t))
     // Primero General, luego las conversaciones con mensajes (las más recientes arriba), luego el resto por nombre
     .sort((a, b) => (a.canal === 'general' ? -1 : b.canal === 'general' ? 1 : 0) || (b.ultimo?.en || '').localeCompare(a.ultimo?.en || '') || a.nombre.localeCompare(b.nombre)), [convs, t])
   const actual = convs?.find(c => c.canal === canal)
@@ -65,7 +68,7 @@ export default function Mensajes() {
   if (!convs) return <Cargando />
   return (
     <section className="space-y-4">
-      <TituloSeccion icono="fa-comments" titulo="Mensajes" subtitulo="Chat interno del personal. General lo leen todos; las conversaciones privadas solo las dos personas. Los proveedores no tienen acceso." />
+      <TituloSeccion icono="fa-comments" titulo="Mensajes" subtitulo={prov ? 'Escriba a compras sobre sus pedidos, proformas y facturas. Solo lo leen usted y la persona con la que conversa.' : 'Chat interno del personal. General lo leen todos; las conversaciones privadas solo las dos personas. Los proveedores solo pueden escribir a compras.'} />
       <div className="grid md:grid-cols-[18rem_1fr] gap-4">
         <div className="bg-white rounded-3xl border border-slate-200 p-3 space-y-2 md:max-h-[70vh] md:overflow-y-auto">
           <input className="campo-texto" placeholder="Buscar persona o área…" aria-label="Buscar conversación" value={q} onChange={e => setQ(e.target.value)} />
@@ -75,7 +78,7 @@ export default function Mensajes() {
               <span className={'w-9 h-9 shrink-0 rounded-full flex items-center justify-center font-black text-[11px] ' + (c.canal === 'general' ? 'bg-industrial-red text-white' : 'bg-slate-200 text-slate-700')}>
                 {c.canal === 'general' ? <i className="fa-solid fa-users" /> : iniciales(c.nombre)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-bold truncate">{c.nombre}</span>
+                <span className="block font-bold truncate">{c.nombre}</span>{c.empresa && <span className={'block truncate text-[10px] font-bold ' + (c.canal === canal ? 'text-amber-200' : 'text-amber-700')}><i className="fa-solid fa-handshake mr-1" />{c.empresa}</span>}
                 <span className={'block truncate text-[10px] ' + (c.canal === canal ? 'text-slate-300' : 'text-slate-400')}>{c.ultimo ? c.ultimo.texto : c.rol ? nombreRol(c.rol) : ''}</span>
               </span>
               {Number(c.sin_leer) > 0 && <span className="bg-industrial-red text-white text-[10px] font-black rounded-full px-1.5 min-w-[1.25rem] text-center" data-sin-leer>{c.sin_leer}</span>}
@@ -84,8 +87,8 @@ export default function Mensajes() {
         </div>
         <div className="bg-white rounded-3xl border border-slate-200 flex flex-col min-h-[60vh] md:max-h-[70vh]">
           <div className="px-4 py-3 border-b border-slate-200">
-            <p className="font-extrabold text-sm text-industrial-navy">{actual?.nombre || 'General'}</p>
-            <p className="text-[10px] text-slate-400">{canal === 'general' ? 'Lo leen todos los usuarios internos.' : `Conversación privada${actual?.rol ? ' · ' + nombreRol(actual.rol) : ''}.`}</p>
+            <p className="font-extrabold text-sm text-industrial-navy">{actual?.nombre || (canal === 'general' ? 'General' : '')}{actual?.empresa ? ` · ${actual.empresa}` : ''}</p>
+            <p className="text-[10px] text-slate-400">{canal === 'general' ? 'Lo leen todos los usuarios internos.' : actual?.rol === 'proveedor' ? 'Conversación con el proveedor (solo la ven ustedes dos).' : `Conversación privada${actual?.rol ? ' · ' + nombreRol(actual.rol) : ''}.`}</p>
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-50" data-mensajes>
             {!msgs.length && <p className="text-center text-xs text-slate-400 py-10">Todavía no hay mensajes. Escriba el primero.</p>}
