@@ -1,0 +1,32 @@
+# Sincroniza la flota con el sistema de la empresa (API flota/unidades): unidades, placas, km, chofer y su WhatsApp.
+# Corre cada hora de 06:00 a 22:00 (hora de Ecuador) y también a mano (Actions → Sincronizar flota → Run workflow).
+# Secretos: SUPABASE_DB_URL, FLOTA_API_URL y, si la API pide clave, FLOTA_API_TOKEN.
+name: Sincronizar flota
+on:
+  schedule:
+    - cron: '23 11-23,0-3 * * *'
+  workflow_dispatch:
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      API_URL: ${{ secrets.FLOTA_API_URL }}
+      API_TOKEN: ${{ secrets.FLOTA_API_TOKEN }}
+    steps:
+      - name: Leer la API de flota
+        run: |
+          if [ -z "$API_URL" ]; then echo "Falta el secreto FLOTA_API_URL."; exit 1; fi
+          if [ -n "$API_TOKEN" ]; then
+            curl -sS -f --max-time 90 -H "Authorization: Bearer $API_TOKEN" "$API_URL" -o unidades.json
+          else
+            curl -sS -f --max-time 90 "$API_URL" -o unidades.json
+          fi
+          python3 -c "import json; d=json.load(open('unidades.json')); assert d.get('status')=='ok' and d.get('unidades'), 'respuesta sin unidades'; print('Unidades recibidas:', len(d['unidades']))"
+      - name: Actualizar la base del taller
+        run: |
+          if [ -z "$DB_URL" ]; then echo "Falta el secreto SUPABASE_DB_URL."; exit 1; fi
+          if grep -q 'flota\$' unidades.json; then echo "La respuesta trae un texto no permitido."; exit 1; fi
+          { printf 'select sincronizar_flota($flota$'; cat unidades.json; printf '$flota$::jsonb, $o$automatica$o$);\n'; } > sinc.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f sinc.sql
