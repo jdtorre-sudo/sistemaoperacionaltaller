@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 040. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 041. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -57,6 +57,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`feriados`](#feriados) — Feriados: el taller trabaja y se devuelve con un día libre entre semana (suma al saldo de días libres de quien trabajó).
 - [`fichas_mantenimiento`](#fichas_mantenimiento) — Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
 - [`fichas_mantenimiento_items`](#fichas_mantenimiento_items) — Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
+- [`flota_sincronizaciones`](#flota_sincronizaciones) — Bitácora de cada sincronización con el sistema de flota: cuántas unidades llegaron, nuevas, cambios de km y de chofer.
 - [`friccion_insumos`](#friccion_insumos) — Insumos (bandas, remaches, pegamento…) que bodega principal despacha a una orden de fricción. Salen del kardex.
 - [`friccion_ordenes`](#friccion_ordenes) — Cada pieza (o lote de piezas iguales) que entra al taller de fricción para reconstruir.
 - [`friccion_trabajos`](#friccion_trabajos) — Trabajos que hace el taller de fricción (pieza + trabajo).
@@ -1037,6 +1038,9 @@ Conductores que entregan y reciben vehículos (sin usuario).
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+| `externo_id` | integer | no |  |
+| `telefono_wa` | text | no | Número para WhatsApp con código de país (ej. 5939…), del sistema de flota. |
+| `sincronizado_en` | timestamptz | no |  |
 
 ## configuracion
 
@@ -1265,6 +1269,27 @@ Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (veh
 | `anulado_motivo` | text | no |  |
 | `anulado_por` | uuid | no |  |
 | `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## flota_sincronizaciones
+
+Bitácora de cada sincronización con el sistema de flota: cuántas unidades llegaron, nuevas, cambios de km y de chofer.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `origen` | text | sí |  |
+| `total` | integer | sí |  |
+| `nuevas` | integer | sí |  |
+| `actualizadas` | integer | sí |  |
+| `km_actualizados` | integer | sí |  |
+| `choferes_nuevos` | integer | sí |  |
+| `cambios_chofer` | integer | sí |  |
+| `no_vinieron` | integer | sí |  |
+| `detalle` | jsonb | sí |  |
 | `creado_en` | timestamptz | sí |  |
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
@@ -2937,6 +2962,16 @@ La flota.
 | `fecha_ingreso_flota` | date | no | Mes y año en que la unidad ingresó a la flota (día 1). Sirve para calcular la edad. |
 | `tonelaje` | numeric(6,2) | no | Capacidad de carga en toneladas. |
 | `capacidad_bines` | integer | no | Capacidad en bines (contenedores). |
+| `externo_id` | integer | no | Id de la unidad en el sistema de flota de la empresa (sincronización). |
+| `estado_flota` | text | no |  |
+| `estado_flota_label` | text | no | Estado según el sistema de flota (CHOFER LIBRE, EN CAMARONERA, TALLER PARADO…). Informativo: el estado del taller es "estado". |
+| `observaciones_flota` | text | no |  |
+| `es_fga` | boolean | no |  |
+| `tiene_rastreo` | boolean | no |  |
+| `asignado_logistica` | boolean | no |  |
+| `tipo_combustible` | text | no |  |
+| `turno_hoy` | jsonb | no | Asignación del día según el sistema de flota (cliente, camaronera, destino, bines). |
+| `sincronizado_en` | timestamptz | no |  |
 
 ## ventas_cotizacion_ediciones
 

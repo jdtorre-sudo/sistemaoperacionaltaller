@@ -368,6 +368,15 @@ Datos (marca, modelo, año, tonelaje, bines, chofer, centro de costo), OT con su
 
 ---
 
+### 10.7 Sincronización con el sistema de flota de la empresa (041)
+
+- **De dónde:** la API del sistema de flota (`…/taller/api/v1/flota/unidades/`). Las "plataformas" son todas las unidades.
+- **Cómo:** una tarea automática de GitHub (*Sincronizar flota*) la lee **cada hora de 06:00 a 22:00** y llama a `sincronizar_flota()` en la base. Se puede correr a mano (Actions → Sincronizar flota → Run workflow) y el maestro puede cargar el archivo de la API desde Flota.
+- **Quién manda:** el sistema de flota manda en **código, placa, datos del vehículo, kilometraje y chofer asignado** (con su celular y WhatsApp). El taller manda en el **estado** (en taller, parada). El **estado de flota** de ellos (CHOFER LIBRE, EN CAMARONERA, TALLER PARADO…), sus observaciones y el **turno de hoy** se guardan como información y se ven en la lista y en la ficha.
+- **Reglas:** la unidad se busca por id externo, código o placa; si no existe se crea. Los datos vacíos de la API no borran los del taller. **El km solo sube.** El chofer se busca por cédula; si no existe se crea (apellidos = dos primeras palabras). Si la API dice que no tiene chofer, se quita la asignación. **Nada se borra:** las unidades que dejan de venir se listan como "ya no vienen".
+- **Bitácora:** `flota_sincronizaciones` (unidades, nuevas, km actualizados, choferes nuevos, cambios de chofer, las que ya no vienen).
+- **Seguridad:** la API hoy no pide clave y entrega cédulas y celulares. Se recomendó a sistemas ponerle un token; cuando exista, se guarda como secreto `FLOTA_API_TOKEN` en GitHub y la tarea lo usa sola.
+
 ## 11. Personal, horas extras y nómina
 
 ### 11.1 Asistencia y saldos
@@ -602,6 +611,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | El maestro edita cotizaciones de venta ya enviadas o aceptadas (038) | Con motivo e historial; no se duplica; la finalizada no se edita |
 | — | Trabajos por bloques de 0:30 (039) | El tempario queda de referencia y para ventas; en la OT se registra bloques × 0:30 según lo que tomó; sin complejidad |
 | — | Recepción unificada: chofer y hallazgos en la parte 1; hallazgos sin aprobación; técnico anota hallazgos; pieza entre unidades del kardex o libre (040) | El primer contacto lo hace el asesor con el chofer |
+| — | Sincronización con el sistema de flota de la empresa (041) | El sistema de flota manda en código, placa, km y chofer; el taller en el estado de taller; WhatsApp del chofer visible |
 
 ---
 
@@ -610,7 +620,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Conectar el programa de **Google Drive** para las fotos (guía en `docs/fotos_google_drive/GUIA.md`) y luego poner `exigir_foto_repuesto_retirado = si`.
 - Poner la especialidad **Fricción** al técnico de fricción, y en el catálogo de fricción el **precio de la pieza nueva** y el **artículo de la pieza reconstruida**.
 - Llenar las **fichas técnicas** de todos los modelos (plantilla en Flota → Fichas técnicas) y revisar que la marca y el modelo estén escritos igual en todos los vehículos.
-- Conectar el **otro sistema de la compañía** (vehículos, choferes y asignaciones) en cuanto se sepa si tiene API o acceso de solo lectura.
+- Pedir a sistemas un **token** para la API de flota (hoy es abierta) y guardarlo como `FLOTA_API_TOKEN` en GitHub.
 - **Validar con contabilidad** los porcentajes de retención.
 - Corte definitivo del kardex anterior (importación final).
 - Rotar las claves después de entregar el sistema a un desarrollador.

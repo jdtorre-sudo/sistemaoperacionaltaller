@@ -193,6 +193,8 @@ En su Drive aparecerá la carpeta **Respaldos Taller Distrilogico**.
    | `SUPABASE_DB_URL` | la DB_URL del paso 2.5 |
    | `DRIVE_SCRIPT_URL` | la DRIVE_URL del paso 4 |
    | `DRIVE_SCRIPT_TOKEN` | la DRIVE_TOKEN del paso 4 |
+   | `FLOTA_API_URL` | la dirección de la API de flota de la empresa (…/taller/api/v1/flota/unidades/) |
+   | `FLOTA_API_TOKEN` | *(solo si la API pide clave)* la clave que le dé sistemas |
 
 3. Vaya a la pestaña **Actions**. Si aparece un aviso, toque **I understand my workflows, go ahead and enable them**.
 4. Pruebe el respaldo: a la izquierda elija **Respaldo semanal** → **Run workflow** → **Run workflow**.
@@ -291,6 +293,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/038_ventas_editar_maestro.sql` → **Run** (el maestro puede editar una cotización de venta ya enviada o aceptada, con motivo).
    Y otra con `base_de_datos/039_trabajos_bloques.sql` → **Run** (los trabajos de la OT se registran por bloques de 0:30; el tempario queda de referencia).
    Y otra con `base_de_datos/040_recepcion_unificada.sql` → **Run** (hallazgos en la recepción, sin aprobación; el técnico también los anota).
+   Y otra con `base_de_datos/041_sincronizar_flota.sql` → **Run** (sincronización con el sistema de flota: unidades, km, choferes y WhatsApp). Luego agregue el secreto `FLOTA_API_URL` en GitHub (paso 5).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):
