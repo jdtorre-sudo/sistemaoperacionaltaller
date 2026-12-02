@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 044. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 045. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -967,6 +967,7 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `cantidad_cancelada` | numeric(14,3) | sí | Lo que el proveedor ya no va a entregar (se cerró lo pendiente con motivo). |
 | `cancelado_motivo` | text | no |  |
 | `tipo` | text | no | Tipo de lo que se compra en esta línea (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Si viene vacío toma el de la solicitud. |
+| `vehiculo_id` | uuid | no | Para qué unidad (vehículo) es esta línea. En compras de una OT, la unidad de la OT. |
 
 ## compras_recepcion_items
 
@@ -2498,6 +2499,7 @@ Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 | `tipos` | text[] | no | Tipos de línea de la SC que el proveedor puede ver y cotizar. Vacío = todas las líneas (invitaciones anteriores al 044). |
+| `lineas` | uuid[] | no | Líneas de la SC que el proveedor puede ver y cotizar (marcadas por compras). Vacío = según los tipos, o todas. |
 
 ## proveedor_proformas
 

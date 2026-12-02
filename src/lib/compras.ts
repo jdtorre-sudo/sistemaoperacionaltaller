@@ -27,7 +27,7 @@ export interface Compra {
   monto_aprobado: number | null; factura_valor: number | null; total_propuesto: number | null; lineas: number; detalle: string | null; cotizaciones: number
   ultima_recepcion: string | null; vehiculo_parado: boolean; dias_abierta: number; creado_por?: string
 }
-export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number; tipo?: string }
+export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number; tipo?: string; vehiculo_codigo?: string | null }
 
 export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   let q = supabase.from('v_compras').select('*').eq('anulado', false).order('fecha', { ascending: false }).order('numero', { ascending: false }).limit(1000)

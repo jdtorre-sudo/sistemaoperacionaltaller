@@ -22,7 +22,7 @@ select invitar_proveedores(:sc, null, array['44440000-0000-0000-0000-00000000000
 select invitar_proveedores(:sc, null, array['44440000-0000-0000-0000-00000000000a']::uuid[], null, null, array['epp']);
 select invitar_proveedores(:sc, null, array[(select id from proveedores where nombre = 'Importadora de Repuestos Andina')], null, null, array['repuesto']);
 do $$ declare ok boolean := false; begin
-  assert (select array_to_string(tipos, ',') from proveedor_invitaciones where proveedor_id = '44440000-0000-0000-0000-00000000000a') in ('insumo,epp', 'epp,insumo'), 'la segunda invitación suma el tipo a la misma';
+  assert (select tipos is null and cardinality(lineas) = 2 from proveedor_invitaciones where proveedor_id = '44440000-0000-0000-0000-00000000000a'), 'la segunda invitación suma sus líneas a la misma (desde el 045 queda como lista de líneas)';
   assert (select count(*) from proveedor_invitaciones where proveedor_id = '44440000-0000-0000-0000-00000000000a') = 1, 'sin duplicar la invitación';
   begin perform invitar_proveedores((select id from compras_solicitudes order by creado_en desc limit 1), null, array['44440000-0000-0000-0000-00000000000a']::uuid[], null, null, array['herramienta']);
   exception when others then ok := true; end;

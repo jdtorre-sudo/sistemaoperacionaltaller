@@ -297,6 +297,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/042_personal_chat_y_mas.sql` → **Run** (personal de apoyo en asistencia, tope de bloques, acta flexible y chat interno).
    Y otra con `base_de_datos/043_chat_proveedores.sql` → **Run** (los proveedores pueden escribir a compras por el chat).
    Y otra con `base_de_datos/044_compras_por_tipo.sql` → **Run** (cada línea de la SC con su tipo, “Qué vende” en proveedores e invitaciones por tipo). Para probar: `prueba_044.sql` y `node pruebas/prueba_044.cjs`.
+   Y otra con `base_de_datos/045_invitar_por_linea.sql` → **Run** (al invitar a cotizar se marcan con visto las líneas exactas; cada línea dice para qué unidad es y la solicitud toma el tipo de sus líneas). Para probar: `prueba_045.sql` (y `prueba_044.cjs` lo prueba en pantalla).
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

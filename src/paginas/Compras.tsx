@@ -101,9 +101,15 @@ function Lista() {
 }
 
 // ======================================================================= Nueva / editar solicitud
-interface LineaForm { id?: string; articulo_id: string; texto: string; cantidad: string; unidad: string; observacion: string; tipo: string }
-// tipo vacío = el de la solicitud
-const lineaVacia = (): LineaForm => ({ articulo_id: '', texto: '', cantidad: '1', unidad: 'UND', observacion: '', tipo: '' })
+// veh = código de la unidad (vehículo) para la que es la línea
+interface LineaForm { id?: string; articulo_id: string; texto: string; cantidad: string; unidad: string; observacion: string; tipo: string; veh: string }
+const lineaVacia = (tipo = 'repuesto', veh = ''): LineaForm => ({ articulo_id: '', texto: '', cantidad: '1', unidad: 'UND', observacion: '', tipo, veh })
+/** La SC no tiene tipo propio: reparación si alguna línea lo es; si no, el tipo que más se repite. */
+export function tipoDeLineas(ls: { tipo: string }[]): string {
+  if (ls.some(l => l.tipo === 'reparacion')) return 'reparacion'
+  const n = new Map<string, number>(); for (const l of ls) if (l.tipo) n.set(l.tipo, (n.get(l.tipo) || 0) + 1)
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'repuesto'
+}
 
 export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }: { ot?: { id: string; numero: string; inmovilizado?: boolean; estado?: string }; inicial?: { c: Compra; lineas: R[] }; sugeridas?: { articulo_id: string; texto: string; cantidad: number; observacion?: string }[]; onCerrar: () => void; onGuardado: (id: string) => void }) {
   const msg = useMensaje()
@@ -115,11 +121,13 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
   useEffect(() => { if (inicial?.c.id) supabase.from('compras_solicitudes').select('proveedor_id').eq('id', inicial.c.id).single().then(r => setProveedor((r.data as R)?.proveedor_id || '')) }, [])
   const [v, setV] = useState({ tipo: inicial?.c.tipo || (sugeridas?.length ? 'insumo' : 'repuesto'), prioridad: inicial?.c.prioridad || (ot?.inmovilizado ? 'alta' : 'media'), taller: inicial?.c.taller || '',
     vehiculo_id: inicial?.c.vehiculo_id || '', justificacion: inicial?.c.justificacion || (sugeridas?.length ? 'Reposición sugerida por el análisis de compras (consumo, tiempo de entrega y mantenimientos próximos)' : ''), esperando: !!ot && ot.estado !== 'esperando_repuestos' })
-  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: l.unidad, observacion: l.observacion || '', tipo: l.tipo && l.tipo !== inicial.c.tipo ? l.tipo : '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia(), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
+  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: l.unidad, observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia('insumo'), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
   useEffect(() => {
     leerSaldos().then(setArts).catch(() => setArts([]))
     cargarCatalogos().then(c => setVehs((c as any).vehiculos?.map((x: R) => ({ id: x.id, codigo: x.codigo })) || [])).catch(() => undefined)
   }, [])
+  // En compras de una OT todas las líneas son de la unidad de la OT
+  const conUnidad = !ot && !inicial?.c.orden_trabajo_id
   const etiqueta = (a: SaldoArticulo) => `${a.codigo || ''} · ${a.nombre}`
   const porEtiqueta = useMemo(() => new Map(arts.map(a => [etiqueta(a), a])), [arts])
   const poner = (i: number, k: keyof LineaForm, x: string) => setLineas(ls => ls.map((l, j) => {
@@ -130,18 +138,22 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
   const bajoMinimo = arts.filter(a => a.minimo != null && Number(a.saldo) < Number(a.minimo))
   function agregarBajoMinimo() {
     const ya = new Set(lineas.map(l => l.articulo_id))
-    const nuevas = bajoMinimo.filter(a => !ya.has(a.id)).map(a => ({ ...lineaVacia(), articulo_id: a.id, texto: etiqueta(a), cantidad: String(Math.max(1, Number(a.maximo ?? a.minimo) - Number(a.saldo))) }))
+    const nuevas = bajoMinimo.filter(a => !ya.has(a.id)).map(a => ({ ...lineaVacia('insumo'), articulo_id: a.id, texto: etiqueta(a), cantidad: String(Math.max(1, Number(a.maximo ?? a.minimo) - Number(a.saldo))) }))
     setLineas(ls => [...ls.filter(l => l.texto.trim()), ...nuevas])
   }
   async function guardar() {
     msg.limpiar()
     const ls = lineas.filter(l => l.texto.trim())
     if (!ls.length) { msg.mal('Agregue al menos una línea: qué se compra y cuánto.'); return }
+    const idVeh = (c: string) => vehs.find(x => x.codigo.toUpperCase() === c.trim().toUpperCase())?.id || ''
+    const malaUnidad = ot ? null : ls.find(l => l.veh.trim() && !idVeh(l.veh))
+    if (malaUnidad) { msg.mal(`La unidad “${malaUnidad.veh}” no existe. Elíjala de la lista.`); return }
+    const unidades = [...new Set(ls.map(l => idVeh(l.veh)).filter(Boolean))]
     setOcupado(true)
     try {
-      const r = await accion('guardar_solicitud_compra', { p: { id: inicial?.c.id || null, orden_trabajo_id: ot?.id || inicial?.c.orden_trabajo_id || null, tipo: v.tipo, prioridad: v.prioridad,
-        taller: v.taller || null, vehiculo_id: v.vehiculo_id || null, justificacion: v.justificacion, esperando_repuestos: v.esperando,
-        lineas: ls.map(l => ({ id: l.id || null, articulo_id: l.articulo_id || null, descripcion: l.articulo_id ? null : l.texto.trim(), cantidad: l.cantidad.replace(',', '.'), unidad: l.unidad, observacion: l.observacion, tipo: l.tipo || v.tipo })) } }) as R
+      const r = await accion('guardar_solicitud_compra', { p: { id: inicial?.c.id || null, orden_trabajo_id: ot?.id || inicial?.c.orden_trabajo_id || null, tipo: tipoDeLineas(ls), prioridad: v.prioridad,
+        taller: v.taller || null, vehiculo_id: unidades.length === 1 ? unidades[0] : null, justificacion: v.justificacion, esperando_repuestos: v.esperando,
+        lineas: ls.map(l => ({ id: l.id || null, articulo_id: l.articulo_id || null, descripcion: l.articulo_id ? null : l.texto.trim(), cantidad: l.cantidad.replace(',', '.'), unidad: l.unidad, observacion: l.observacion, tipo: l.tipo, vehiculo_id: ot ? null : idVeh(l.veh) || null })) } }) as R
       if (proveedor || inicial) await accion('asignar_proveedor_solicitud', { p_id: r.id, p_proveedor: proveedor || null }).catch(() => undefined)
       onGuardado(r.id); onCerrar()
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
@@ -150,31 +162,34 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
     <Modal titulo={inicial ? `Editar ${inicial.c.numero}` : ot ? `Pedir compra para la ${ot.numero}` : 'Nueva solicitud de compra'} icono="fa-cart-plus" ancho="max-w-4xl" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}>{inicial ? 'Guardar cambios' : 'Enviar a compras'}</button></>}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Campo etiqueta="Tipo"><select className="campo-texto" value={v.tipo} onChange={e => setV({ ...v, tipo: e.target.value })}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select></Campo>
         <Campo etiqueta="Prioridad"><select className="campo-texto" value={v.prioridad} onChange={e => setV({ ...v, prioridad: e.target.value })}>{PRIORIDADES.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select></Campo>
         <Campo etiqueta="Taller"><select className="campo-texto" value={v.taller} onChange={e => setV({ ...v, taller: e.target.value })}><option value="">—</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option></select></Campo>
-        {!ot && !inicial?.c.orden_trabajo_id && <Campo etiqueta="Unidad (opcional)"><input className="campo-texto" list="dl-veh-compra" value={vehs.find(x => x.id === v.vehiculo_id)?.codigo || ''}
-          onChange={e => setV({ ...v, vehiculo_id: vehs.find(x => x.codigo.toUpperCase() === e.target.value.toUpperCase())?.id || '' })} /><datalist id="dl-veh-compra">{vehs.map(x => <option key={x.id} value={x.codigo} />)}</datalist></Campo>}
+        {ot && <Campo etiqueta="Unidad"><p className="campo-texto bg-slate-50">De la {ot.numero}</p></Campo>}
       </div>
-      {v.tipo === 'reparacion' && <Campo etiqueta="Proveedor que hace la reparación"><SelectorProveedor valor={proveedor} onChange={setProveedor} /></Campo>}
+      <datalist id="dl-veh-compra">{vehs.map(x => <option key={x.id} value={x.codigo} />)}</datalist>
+      {tipoDeLineas(lineas) === 'reparacion' && <Campo etiqueta="Proveedor que hace la reparación"><SelectorProveedor valor={proveedor} onChange={setProveedor} /></Campo>}
       <Campo etiqueta="Para qué / justificación"><input className="campo-texto" value={v.justificacion} onChange={e => setV({ ...v, justificacion: e.target.value })} placeholder="Ej. No hay en bodega; la unidad está parada" /></Campo>
       <div className="space-y-2">
-        <div className="flex items-center gap-2"><p className="etiqueta !mb-0">Qué se compra</p><span className="text-[10px] text-slate-500">Cada línea con su tipo (repuesto, insumo…): así se invita a cada proveedor solo a lo que vende.</span><span className="flex-1" />
+        <div className="flex items-center gap-2"><p className="etiqueta !mb-0">Qué se compra</p><span className="text-[10px] text-slate-500">Cada línea con su tipo (repuesto, insumo…){conUnidad ? ' y para qué unidad es' : ''}.</span><span className="flex-1" />
           {tiene('bodega') && !ot && bajoMinimo.length > 0 && <button type="button" className="btn-gris !py-1 text-[11px]" onClick={agregarBajoMinimo}><i className="fa-solid fa-arrow-trend-down" />Agregar {bajoMinimo.length} bajo mínimo</button>}
         </div>
         <datalist id="dl-art-compra">{arts.map(a => <option key={a.id} value={etiqueta(a)} />)}</datalist>
+        <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-400">
+          <span className={conUnidad ? 'col-span-3' : 'col-span-5'}>Artículo / descripción</span><span>Cant.</span><span>Medida</span><span className="col-span-2">Tipo</span>
+          {conUnidad && <span className="col-span-2">Para qué unidad</span>}<span className="col-span-2">Nota</span></div>
         {lineas.map((l, i) => (
           <div key={i} className="grid grid-cols-12 gap-2 items-center" data-linea={i}>
-            <input aria-label="Artículo o descripción" className="campo-texto col-span-12 md:col-span-5" list="dl-art-compra" placeholder="Artículo del kardex o descripción libre (servicio, herramienta…)" value={l.texto} onChange={e => poner(i, 'texto', e.target.value)} />
+            <input aria-label="Artículo o descripción" className={"campo-texto col-span-12 " + (conUnidad ? "md:col-span-3" : "md:col-span-5")} list="dl-art-compra" placeholder="Artículo del kardex o descripción libre (servicio, herramienta…)" value={l.texto} onChange={e => poner(i, 'texto', e.target.value)} />
             <input aria-label="Cantidad" className="campo-texto col-span-3 md:col-span-1 text-right" inputMode="decimal" value={l.cantidad} onChange={e => poner(i, 'cantidad', e.target.value)} />
             <input aria-label="Unidad" className="campo-texto col-span-2 md:col-span-1" value={l.unidad} onChange={e => poner(i, 'unidad', e.target.value.toUpperCase())} />
-            <select aria-label="Tipo de la línea" className="campo-texto col-span-3 md:col-span-2 !px-1" value={l.tipo || v.tipo} onChange={e => poner(i, 'tipo', e.target.value === v.tipo ? '' : e.target.value)}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select>
-            <input aria-label="Observación" className="campo-texto col-span-3 md:col-span-2" placeholder="Marca, medida, nota…" value={l.observacion} onChange={e => poner(i, 'observacion', e.target.value)} />
-            <button type="button" className="col-span-1 text-slate-400 hover:text-industrial-red" aria-label="Quitar línea" onClick={() => setLineas(ls => ls.length > 1 ? ls.filter((_, j) => j !== i) : [lineaVacia()])}><i className="fa-solid fa-xmark" /></button>
+            <select aria-label="Tipo de la línea" className="campo-texto col-span-3 md:col-span-2 !px-1" value={l.tipo} onChange={e => poner(i, 'tipo', e.target.value)}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select>
+            {conUnidad && <input aria-label="Para qué unidad" className="campo-texto col-span-4 md:col-span-2" list="dl-veh-compra" placeholder="Unidad (ej. DP176)" value={l.veh} onChange={e => poner(i, 'veh', e.target.value.toUpperCase())} />}
+            <input aria-label="Observación" className={"campo-texto md:col-span-2 " + (conUnidad ? "col-span-7" : "col-span-3")} placeholder="Marca, medida, nota…" value={l.observacion} onChange={e => poner(i, 'observacion', e.target.value)} />
+            <button type="button" className="col-span-1 text-slate-400 hover:text-industrial-red" aria-label="Quitar línea" onClick={() => setLineas(ls => ls.length > 1 ? ls.filter((_, j) => j !== i) : [lineaVacia(l.tipo, l.veh)])}><i className="fa-solid fa-xmark" /></button>
             {l.texto && <p className="col-span-12 -mt-1 text-[10px] text-slate-500">{l.articulo_id ? <><i className="fa-solid fa-boxes-stacked text-emerald-600 mr-1" />Artículo del kardex: al recibir entra solo a bodega.</> : 'Descripción libre (no entra al kardex).'}</p>}
           </div>
         ))}
-        <button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => setLineas(ls => [...ls, lineaVacia()])}>+ Agregar línea</button>
+        <button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => setLineas(ls => [...ls, lineaVacia(ls[ls.length - 1]?.tipo, ls[ls.length - 1]?.veh)])}>+ Agregar línea</button>
       </div>
       {ot && tiene('operar_ot') && ot.estado !== 'esperando_repuestos' && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.esperando} onChange={e => setV({ ...v, esperando: e.target.checked })} />Pasar la OT a “Esperando repuestos”</label>}
       {msg.vista}

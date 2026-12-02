@@ -67,7 +67,7 @@ async function cotizar(p, proveedor, precios) {
   // Desde la Fase 9 la OC de Alpwin se escribe con la factura: se recibe sin OC.
   // Compra grande: queda por aprobar
   await pc.goto(BASE + '#/compras'); await pc.click('button:has-text("Nueva solicitud")')
-  await dlg(pc).locator('.etiqueta:has-text("Tipo") + select').selectOption('herramienta')
+  await dlg(pc).locator('[data-linea="0"] select[aria-label="Tipo de la línea"]').selectOption('herramienta')
   await dlg(pc).locator('[data-linea="0"] input[aria-label="Artículo o descripción"]').fill('Soldadora MIG 250A')
   await dlg(pc).locator('button:has-text("Enviar a compras")').click(); await pc.waitForSelector('text=Solicitud registrada')
   await cotizar(pc, 'Importadora Andina', ['1200'])

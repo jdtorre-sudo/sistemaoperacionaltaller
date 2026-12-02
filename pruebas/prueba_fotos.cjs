@@ -28,7 +28,7 @@ const dlg = p => p.locator('[role=dialog]').last()
   await salir(pc)
   // Compras: fotos de la solicitud
   await ingresar(pc, 'compras'); await pc.goto(BASE + '#/compras'); await pc.click('button:has-text("Nueva solicitud")')
-  await dlg(pc).locator('.etiqueta:has-text("Tipo") + select').selectOption('reparacion')
+  await dlg(pc).locator('[data-linea="0"] select[aria-label="Tipo de la línea"]').selectOption('reparacion')
   await dlg(pc).locator('[data-linea="0"] input[aria-label="Artículo o descripción"]').fill('ALT01 · ALTERNADOR 24V')
   await dlg(pc).locator('.etiqueta:has-text("justificación") + input').fill('Reparar alternador para stock')
   await dlg(pc).locator('button:has-text("Enviar a compras")').click(); await pc.waitForSelector('[data-fotos-compra]')

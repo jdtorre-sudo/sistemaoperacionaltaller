@@ -65,7 +65,7 @@ const dlg = p => p.locator('[role=dialog]').last()
 
   // ------------------------------------------------ 4. Reparación con proveedor por nombre comercial
   await pc.goto(BASE + '#/compras'); await pc.click('button:has-text("Nueva solicitud")')
-  await dlg(pc).locator('.etiqueta:has-text("Tipo") + select').selectOption('reparacion')
+  await dlg(pc).locator('[data-linea="0"] select[aria-label="Tipo de la línea"]').selectOption('reparacion')
   await dlg(pc).locator('input[aria-label="Proveedor"]').fill('truck')
   await pc.waitForSelector('[data-lista-proveedores] >> text=VERGARA OTTO LUGO'); ok(true, 'buscando “truck” aparece VERGARA OTTO LUGO')
   await dlg(pc).locator('[data-lista-proveedores] button').first().click(); await pc.waitForSelector('[data-proveedor-elegido] >> text=TRUCKING')
