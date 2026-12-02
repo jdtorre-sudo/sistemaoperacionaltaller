@@ -578,7 +578,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 
 ## 17c. Mensajes: chat interno (042)
 
-- Menú **Mensajes** (y el globito arriba a la derecha con los no leídos) para todos los usuarios internos; **los proveedores no** tienen chat (ni lo ven).
+- Menú **Mensajes** (y el globito arriba a la derecha con los no leídos) para todos.
+- **Proveedores (043):** cada usuario proveedor conversa en privado solo con quienes atienden compras: usuarios de **compras** (o con el permiso extra de compras), el **gerente** y el **maestro**. No ve el canal General ni a nadie más; en su portal tiene el botón *Escribir a compras*. Compras los ve en su lista con el nombre de la **empresa**; el resto del personal no los ve. La regla de seguridad que deja al proveedor solo en su portal (`antes_de_cada_consulta`) permite además las funciones del chat.
 - **General:** lo leen todos. **Privado:** una conversación por cada compañero, solo la ven esas dos personas (canal `dm:<id>:<id>`).
 - Se refresca solo cada 10 segundos con la pantalla abierta; el globito del menú se revisa cada minuto.
 - Nada se borra: *quitar* (el autor o el maestro) deja el mensaje como *(mensaje quitado)*. Máximo 2000 caracteres por mensaje.
@@ -627,6 +628,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Trabajos por bloques de 0:30 (039) | El tempario queda de referencia y para ventas; en la OT se registra bloques × 0:30 según lo que tomó; sin complejidad |
 | — | Recepción unificada: chofer y hallazgos en la parte 1; hallazgos sin aprobación; técnico anota hallazgos; pieza entre unidades del kardex o libre (040) | El primer contacto lo hace el asesor con el chofer |
 | — | Sincronización con el sistema de flota de la empresa (041) | El sistema de flota manda en código, placa, km y chofer; el taller en el estado de taller; WhatsApp del chofer visible |
+| — | Chat con proveedores (043) | El proveedor solo habla con compras, gerente y maestro; no ve General ni al resto del personal |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 
 ---

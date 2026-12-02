@@ -65,9 +65,10 @@ do $$ declare ok boolean := false; begin
 end $$;
 set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
 do $$ declare ok boolean := false; begin
-  assert jsonb_array_length(chat_conversaciones()) = 0 and (select count(*) from v_chat_mensajes) = 0, 'el proveedor no tiene chat';
+  -- (Desde el 043 el proveedor conversa solo con compras, gerente y maestro: ver prueba_043.sql)
+  assert not exists (select 1 from jsonb_array_elements(chat_conversaciones()) x where x->>'canal' = 'general') and (select count(*) from v_chat_mensajes) = 0, 'el proveedor no tiene General ni ve conversaciones del personal';
   begin perform chat_enviar('general', 'hola'); exception when others then ok := true; end;
-  assert ok, 'ni escribe';
+  assert ok, 'ni escribe en General';
 end $$;
 reset role;
 select 'PRUEBA 042 OK';

@@ -1,6 +1,6 @@
 // Prueba del 042 en el navegador: asistencia con todo el personal y filtro por grupo, ausencia filtrando por área,
 // tope de bloques sin novedad, foto del técnico en su trabajo, acta de entrega solo con checklist y una firma,
-// chat interno y descarga de usuarios actuales (cambio de contraseñas). Antes: reiniciar_bd.sh.   Uso: node pruebas/prueba_042.cjs
+// chat interno (y con proveedores, 043) y descarga de usuarios actuales (cambio de contraseñas). Antes: reiniciar_bd.sh.   Uso: node pruebas/prueba_042.cjs
 let chromium
 try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('/opt/node-tools/node_modules/playwright')) }
 let XLSX
@@ -76,8 +76,18 @@ async function firmar(p, lienzo) { await lienzo.scrollIntoViewIfNeeded(); const 
   await pc.goto(BASE + '#/mensajes'); await pc.click('[data-conversacion="Ana Compras"]'); await pc.waitForSelector('[data-mensajes] >> text=llegaron los filtros')
   await pc.fill('textarea[aria-label="Mensaje"]', 'Sí, ya están en percha'); await pc.click('button:has-text("Enviar")'); await pc.waitForSelector('[data-mensajes] >> text=ya están en percha')
   await pc.screenshot({ path: `${SALIDA}/05_chat.png`, fullPage: true }); ok(true, 'bodega lee y responde')
-  await salir(pc); await ingresar(pc, 'proveedor')
-  ok(await pc.locator('a[href="#/mensajes"]').count() === 0, 'el proveedor no tiene Mensajes')
+  // 6b. Chat con proveedores (043): el proveedor escribe a compras desde su portal; no ve General ni a bodega
+  await salir(pc); await ingresar(pc, 'proveedor'); await pc.goto(BASE + '#/proveedor'); await pc.click('[data-escribir-compras]')
+  await pc.waitForSelector('[data-conversacion="Ana Compras"]')
+  ok(await pc.locator('[data-conversacion="general"]').count() === 0 && await pc.locator('[data-conversacion="Luis Bodega"]').count() === 0, 'el proveedor solo ve a compras, gerente y maestro')
+  await pc.click('[data-conversacion="Ana Compras"]'); await pc.fill('textarea[aria-label="Mensaje"]', 'Buenas, ya subí la factura'); await pc.click('button:has-text("Enviar")')
+  await pc.waitForSelector('[data-mensajes] >> text=ya subí la factura'); await pc.screenshot({ path: `${SALIDA}/05b_chat_proveedor.png`, fullPage: true })
+  await salir(pc); await ingresar(pc, 'compras'); await pc.goto(BASE + '#/mensajes')
+  const conv = pc.locator('[data-conversacion="Taller Externo Pruebas"]'); await conv.waitFor()
+  ok((await conv.innerText()).includes('1') && await conv.locator('.fa-handshake').count() === 1, 'compras ve al proveedor con su empresa y 1 sin leer')
+  await conv.click(); await pc.waitForSelector('[data-mensajes] >> text=ya subí la factura')
+  await pc.fill('textarea[aria-label="Mensaje"]', 'Recibida, gracias'); await pc.click('button:has-text("Enviar")'); await pc.waitForSelector('[data-mensajes] >> text=Recibida, gracias')
+  ok(true, 'compras responde al proveedor')
 
   // 7. Usuarios actuales (solo el maestro): se descarga y, escribiendo una contraseña nueva, se cambia al cargarlo
   await salir(pc); await ingresar(pc, 'jefe'); await pc.goto(BASE + '#/maestros/usuarios'); await pc.waitForTimeout(1500)
