@@ -192,7 +192,7 @@ export const MANUAL: Grupo[] = [
       ojo: ['Más de $40 por gasto lo aprueba el maestro.'] },
     { id: 'com_proveedores', titulo: 'Proformas y pendiente por facturar', icono: 'fa-file-invoice', roles: ['compras', 'maestro', 'gerente'],
       para: 'Lo que los proveedores envían desde su portal y lo que falta facturar.',
-      pasos: ['Compras → Proformas de proveedores → Vincular a una solicitud o a un tercero.', 'Compras → Pendiente por facturar: lo aprobado que aún no tiene factura.', 'Factura subida por el proveedor: en la solicitud (bloque Factura) o en la OT (terceros) toque Ver PDF o Descargar XML antes de aceptarla.'] }
+      pasos: ['Invitar a cotizar: en la solicitud (o en el tercero de la OT) toque Invitar proveedores, escriba parte del nombre, nombre comercial o RUC en el buscador y marque los que quiera; los elegidos quedan arriba aunque cambie la búsqueda.', 'Compras → Proformas de proveedores → Vincular a una solicitud o a un tercero.', 'Compras → Pendiente por facturar: lo aprobado que aún no tiene factura.', 'Factura subida por el proveedor: en la solicitud (bloque Factura) o en la OT (terceros) toque Ver PDF o Descargar XML antes de aceptarla.'] }
   ] },
 
   { titulo: 'Flota y control', icono: 'fa-truck-fast', fichas: [

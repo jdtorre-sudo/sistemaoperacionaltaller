@@ -302,7 +302,7 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 
 ## 8. Terceros, calidad, acta de entrega y rescates
 
-- **Terceros (segmento 7):** cotizando → aprobado → en taller externo → retornado → facturado. Se puede **invitar a proveedores** a cotizar desde su portal.
+- **Terceros (segmento 7):** cotizando → aprobado → en taller externo → retornado → facturado. Se puede **invitar a proveedores** a cotizar desde su portal (la ventana de invitar tiene **buscador** por nombre, nombre comercial, RUC o tipo; los elegidos quedan arriba como etiquetas).
 - **Control de calidad:** checklist por taller (Maestros → Listas); rechazar devuelve el trabajo a *En proceso*. Al reabrir un trabajo se anula la calidad aprobada.
 - **Acta de entrega de la OT (042):** obligatorio solo el **checklist** (comparado con el ingreso) y **una firma** (la de quien entrega, o la de quien recibe). Chofer, nombre de quien recibe, km de salida y combustible son **opcionales**, porque no siempre se lleva el carro el mismo chofer que lo trajo. Al guardarla, si la OT está en recepción, en proceso o esperando repuestos, **pasa sola a Control de calidad** (queda en el historial). Orden en la OT: Acta de entrega → Control de calidad → Cierre.
 - **Rescates en ruta:** el supervisor crea el rescate y asigna técnicos → el técnico escribe la bitácora → bodega despacha y luego **Usado / devolver lo que no se usó**: por artículo se escribe lo usado o lo que vuelve (el otro se calcula); lo usado se da de baja y lo que vuelve entra al kardex → al cerrar se ponen las **horas reales** del técnico; si requiere taller, se abre la OT con la bitácora. Lo usado es costo de la unidad (sale en el costo por km).

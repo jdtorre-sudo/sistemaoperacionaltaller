@@ -333,9 +333,15 @@ function ModalFactura({ c, onCerrar, onGuardar }: { c: R; onCerrar: () => void; 
 
 function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string; tercero?: string; ya: string[]; onCerrar: () => void; onGuardado: (n: number) => Promise<void> }) {
   const msg = useMensaje()
-  const [provs, setProvs] = useState<{ id: string; nombre: string; tipo: string }[]>([])
+  const [provs, setProvs] = useState<{ id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string }[]>([])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [v, setV] = useState({ mensaje: '', limite: '' })
+  const [q, setQ] = useState('')
+  // Buscador: por nombre, nombre comercial, RUC o tipo (sin importar tildes, mayúsculas ni puntos)
+  const limpio = (x: unknown) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '')
+  const palabras = limpio(q).split(/\s+/).filter(Boolean)
+  const vis = provs.filter(p => !palabras.length || palabras.every(w => limpio(`${p.nombre} ${p.nombre_comercial || ''} ${p.ruc || ''} ${p.tipo || ''}`).includes(w)))
+  const marcar = (id: string, si: boolean) => { const s = new Set(sel); if (si) s.add(id); else s.delete(id); setSel(s) }
   useEffect(() => { leerProveedores().then(setProvs).catch(() => setProvs([])) }, [])
   async function enviar() {
     if (!sel.size) { msg.mal('Elija al menos un proveedor.'); return }
@@ -345,10 +351,15 @@ function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string
   return (
     <Modal titulo="Invitar proveedores a cotizar" icono="fa-paper-plane" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void enviar()}>Invitar</button></>}>
       <p className="text-xs text-slate-500">Los proveedores con usuario en el portal la verán y enviarán su proforma, que entra sola al cuadro comparativo.</p>
-      <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{provs.map(p => (
-        <label key={p.id} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (ya.includes(p.id) ? 'opacity-50' : 'border-slate-200')}>
-          <input type="checkbox" disabled={ya.includes(p.id)} checked={sel.has(p.id)} onChange={e => { const s = new Set(sel); if (e.target.checked) s.add(p.id); else s.delete(p.id); setSel(s) }} />
-          {nombreProveedor(p as ProveedorCorto)}{ya.includes(p.id) && ' (ya invitado)'}</label>))}</div>
+      <input className="campo-texto" autoFocus placeholder="Buscar proveedor por nombre, nombre comercial o RUC…" aria-label="Buscar proveedor a invitar" value={q} onChange={e => setQ(e.target.value)} />
+      {sel.size > 0 && <div className="flex flex-wrap gap-1" data-invitados>{provs.filter(p => sel.has(p.id)).map(p => (
+        <button key={p.id} type="button" onClick={() => marcar(p.id, false)} title="Quitar" className="bg-industrial-navy text-white text-[11px] font-bold rounded-full px-2.5 py-1">{nombreProveedor(p as ProveedorCorto)} <i className="fa-solid fa-xmark ml-1" /></button>))}</div>}
+      <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{vis.map(p => (
+        <label key={p.id} data-proveedor-invitar={p.nombre} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (ya.includes(p.id) ? 'opacity-50' : 'border-slate-200')}>
+          <input type="checkbox" disabled={ya.includes(p.id)} checked={sel.has(p.id)} onChange={e => marcar(p.id, e.target.checked)} />
+          <span className="flex-1">{nombreProveedor(p as ProveedorCorto)}{ya.includes(p.id) && ' (ya invitado)'}</span>{p.ruc && <span className="text-[10px] text-slate-400 font-mono">{p.ruc}</span>}</label>))}
+        {!vis.length && <p className="text-xs text-slate-400 italic p-2">Ningún proveedor coincide con “{q}”.</p>}</div>
+      <p className="text-[11px] text-slate-400">{vis.length} de {provs.length} proveedores{sel.size ? ` · ${sel.size} elegido(s)` : ''}</p>
       <Campo etiqueta="Mensaje (opcional)"><input className="campo-texto" value={v.mensaje} onChange={e => setV({ ...v, mensaje: e.target.value })} /></Campo>
       <Campo etiqueta="Fecha límite (opcional)"><input type="date" className="campo-texto" value={v.limite} onChange={e => setV({ ...v, limite: e.target.value })} /></Campo>
       {msg.vista}
