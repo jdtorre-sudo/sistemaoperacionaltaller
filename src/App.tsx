@@ -55,8 +55,8 @@ export default function App() {
   const [lateralOculto, setLateralOculto] = useState(() => { try { return localStorage.getItem('menu_oculto') === 'si' } catch { return false } })
   const cambiarLateral = (v: boolean) => { setLateralOculto(v); try { localStorage.setItem('menu_oculto', v ? 'si' : 'no') } catch { /* sin almacenamiento */ } }
   const loc = useLocation()
-  // Globito de mensajes sin leer (todos menos proveedores)
-  const sinLeer = useSinLeer(!!perfil && perfil.rol !== 'proveedor')
+  // Globito de mensajes sin leer (todos; los proveedores, con compras)
+  const sinLeer = useSinLeer(!!perfil)
 
   if (!configurado) return <div className="p-6"><Aviso tipo="mal">Falta configurar la conexión con Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY). Vea el LEEME.</Aviso></div>
   if (cargando) return <Cargando />
@@ -110,7 +110,7 @@ export default function App() {
               <p className="text-xs font-extrabold text-white">{perfil.nombre_completo}</p>
               <p className="text-[10px] text-slate-400">{nombreRol(perfil.rol)}{perfil.permisos_extra?.length ? ' + permisos extra' : ''}</p>
             </div>
-            {perfil.rol !== 'proveedor' && <Link to="/mensajes" aria-label="Mensajes" title="Mensajes del personal" className="relative w-10 h-10 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center hover:bg-industrial-red transition">
+            {<Link to="/mensajes" aria-label="Mensajes" title={perfil.rol === 'proveedor' ? 'Mensajes con compras' : 'Mensajes del personal'} className="relative w-10 h-10 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center hover:bg-industrial-red transition">
               <i className="fa-solid fa-comments" />{sinLeer > 0 && <span className="absolute -top-1 -right-1 bg-industrial-red text-white text-[10px] font-black rounded-full px-1.5 border-2 border-marca-azul">{sinLeer}</span>}
             </Link>}
             <button type="button" onClick={() => setCuenta(true)} title="Mi cuenta: cambiar mi contraseña o salir" aria-label="Mi cuenta" className="w-10 h-10 rounded-2xl bg-industrial-blue border-2 border-industrial-red flex items-center justify-center text-white font-black text-sm shadow hover:scale-105 transition">{iniciales(perfil.nombre_completo)}</button>
