@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 043. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 044. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -966,6 +966,7 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `actualizado_por` | uuid | no |  |
 | `cantidad_cancelada` | numeric(14,3) | sí | Lo que el proveedor ya no va a entregar (se cerró lo pendiente con motivo). |
 | `cancelado_motivo` | text | no |  |
+| `tipo` | text | no | Tipo de lo que se compra en esta línea (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Si viene vacío toma el de la solicitud. |
 
 ## compras_recepcion_items
 
@@ -2496,6 +2497,7 @@ Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `tipos` | text[] | no | Tipos de línea de la SC que el proveedor puede ver y cotizar. Vacío = todas las líneas (invitaciones anteriores al 044). |
 
 ## proveedor_proformas
 
@@ -2553,6 +2555,7 @@ Proveedores de repuestos y talleres externos (terceros).
 | `dias_credito` | integer | sí | Días de crédito: la factura vence a la fecha de emisión + estos días. |
 | `criticidad` | text | sí | A = crítico (pagar primero), B = normal, C = puede esperar. Se copia a sus facturas. |
 | `nombre_comercial` | text | no | Nombre con el que se conoce al proveedor (ej. TRUCKING para VERGARA OTTO LUGO). Sirve para buscarlo. |
+| `vende` | text[] | sí | Qué le vende al taller (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Vacío = sin clasificar: aparece para todos los tipos al invitar. |
 
 ## recorrido_hunter
 

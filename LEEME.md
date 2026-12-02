@@ -296,6 +296,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/041_sincronizar_flota.sql` → **Run** (sincronización con el sistema de flota: unidades, km, choferes y WhatsApp). Luego agregue el secreto `FLOTA_API_URL` en GitHub (paso 5).
    Y otra con `base_de_datos/042_personal_chat_y_mas.sql` → **Run** (personal de apoyo en asistencia, tope de bloques, acta flexible y chat interno).
    Y otra con `base_de_datos/043_chat_proveedores.sql` → **Run** (los proveedores pueden escribir a compras por el chat).
+   Y otra con `base_de_datos/044_compras_por_tipo.sql` → **Run** (cada línea de la SC con su tipo, “Qué vende” en proveedores e invitaciones por tipo). Para probar: `prueba_044.sql` y `node pruebas/prueba_044.cjs`.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
 Qué cambia en sus datos (no se borra nada):

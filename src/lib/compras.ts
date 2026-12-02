@@ -27,7 +27,7 @@ export interface Compra {
   monto_aprobado: number | null; factura_valor: number | null; total_propuesto: number | null; lineas: number; detalle: string | null; cotizaciones: number
   ultima_recepcion: string | null; vehiculo_parado: boolean; dias_abierta: number; creado_por?: string
 }
-export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number }
+export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number; tipo?: string }
 
 export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   let q = supabase.from('v_compras').select('*').eq('anulado', false).order('fecha', { ascending: false }).order('numero', { ascending: false }).limit(1000)
@@ -49,5 +49,7 @@ export async function leerCompra(id: string) {
   ])
   return { c: { ...c, ...sol, numero_origen: sol?.origen?.numero || null }, lineas, cots, items, recs, ritems, invs, devs, hijas }
 }
-export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, nombre_comercial, ruc, tipo').eq('activo', true).order('nombre')) as { id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string }[]
+export const leerProveedores = async () => ok(await supabase.from('proveedores').select('id, nombre, nombre_comercial, ruc, tipo, vende').eq('activo', true).order('nombre')) as ProveedorInvitable[]
+// vende: tipos de compra que ofrece (vacío = sin clasificar, aparece para todo)
+export interface ProveedorInvitable { id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string; vende: string[] | null }
 export const accion = (fn: string, args: Record<string, unknown>) => rpc(fn, args)

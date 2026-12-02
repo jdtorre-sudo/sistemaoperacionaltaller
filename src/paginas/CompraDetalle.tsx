@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
-import { ORIGENES, accion, estadoCompra, leerCompra, leerProveedores, nombreTipoCompra, type LineaCompra } from '../lib/compras'
+import { ORIGENES, accion, estadoCompra, leerCompra, leerProveedores, nombreTipoCompra, type LineaCompra, type ProveedorInvitable } from '../lib/compras'
 import { exportarPDF, type Seccion } from '../lib/tableros'
 import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlFactura'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
@@ -75,7 +75,7 @@ export default function CompraDetalle() {
       {/* LÍNEAS */}
       <Bloque n={1} titulo="Qué se compra" extra={puedeEditar && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('editar')}><i className="fa-solid fa-pen" />Editar</button>}>
         <Tabla cab={['#', 'Artículo / descripción', 'Cantidad', 'Recibido', 'Pendiente', ...(lineas.some(l => Number(l.devuelto) || Number(l.cancelado)) ? ['Devuelto', 'No llegará'] : [])]} num={[2, 3, 4, 5, 6]} filas={lineas.map(l => [l.numero_linea,
-          <span key="d">{l.articulo_codigo && <Pildora tipo="ok">{l.articulo_codigo}</Pildora>} {l.descripcion}{l.observacion && <span className="text-slate-400"> · {l.observacion}</span>}</span>,
+          <span key="d">{l.articulo_codigo && <Pildora tipo="ok">{l.articulo_codigo}</Pildora>} {l.descripcion}{l.observacion && <span className="text-slate-400"> · {l.observacion}</span>} {l.tipo && <span data-tipo-linea={l.tipo} className="text-[10px] font-bold uppercase text-industrial-blue">· {nombreTipoCompra(l.tipo)}</span>}</span>,
           `${fN(l.cantidad)} ${l.unidad}`, fN(l.recibido), <b key="p" className={Number(l.pendiente) > 0 ? 'text-amber-600' : 'text-emerald-600'}>{fN(l.pendiente)}</b>,
           ...(lineas.some(x => Number(x.devuelto) || Number(x.cancelado)) ? [Number(l.devuelto) ? fN(l.devuelto) : '—', Number(l.cancelado) ? <span key="c" title={l.cancelado_motivo || ''}>{fN(l.cancelado)}</span> : '—'] : [])])} />
       </Bloque>
@@ -103,7 +103,7 @@ export default function CompraDetalle() {
         <div className="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 pt-2" data-invitaciones>
           <span className="font-bold text-slate-600">Portal de proveedores:</span>
           {!invs.length && <span className="text-slate-400">nadie invitado a cotizar.</span>}
-          {invs.map(i => <Pildora key={i.id} tipo={i.cotizacion_compra_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.cotizacion_compra_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}
+          {invs.map(i => <Pildora key={i.id} tipo={i.cotizacion_compra_id ? 'ok' : 'neutro'}>{i.proveedores?.nombre}{i.tipos?.length ? ` (${i.tipos.map(nombreTipoCompra).join(', ')})` : ''}{i.cotizacion_compra_id ? ' · cotizó' : ' · invitado'}{i.avance !== 'pendiente' ? ` · ${i.avance === 'terminado' ? 'TERMINADO' : 'en proceso'}` : ''}</Pildora>)}
           {P.compras && ['solicitado', 'cotizando'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('invitar')}><i className="fa-solid fa-paper-plane" />Invitar proveedores</button>}
         </div>
         {cots.length > 1 && ['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) && (P.compras || P.maestro) && <div className="border-t border-slate-100 pt-2 space-y-2" data-por-linea>
@@ -198,7 +198,7 @@ export default function CompraDetalle() {
       {modal === 'envio' && <ModalSimple titulo="Envío del repuesto al proveedor" campos={[['fecha', 'Fecha de envío', 'date', c.envio_fecha || hoyISO()], ['guia', 'Guía o documento de salida', 'text', c.envio_guia || '']]}
         onCerrar={() => setModal(null)} onGuardar={v => hacer('registrar_envio_compra', { p_id: c.id, p_fecha: v.fecha || null, p_guia: v.guia, p_proveedor: null }, 'Envío registrado')} />}
       {modal === 'factura' && <ModalFactura c={c} onCerrar={() => setModal(null)} onGuardar={p => hacer('registrar_factura_compra', { p_id: c.id, p }, 'Factura registrada')} />}
-      {modal === 'invitar' && <ModalInvitar sol={c.id} ya={invs.map(i => i.proveedor_id)} onCerrar={() => setModal(null)} onGuardado={async n => { toast('Invitaciones enviadas', `${n} proveedor(es) la verán en su portal.`); await cargar() }} />}
+      {modal === 'invitar' && <ModalInvitar sol={c.id} lineas={lineas} ya={[]} yaTipos={Object.fromEntries(invs.map(i => [i.proveedor_id, i.tipos ?? null]))} onCerrar={() => setModal(null)} onGuardado={async n => { toast('Invitaciones enviadas', `${n} proveedor(es) la verán en su portal.`); await cargar() }} />}
       {modal && typeof modal === 'object' && 'devolver' in modal && <ModalSimple titulo="Devolver a compras" campos={[['motivo', 'Por qué la devuelve (otra cotización, no se compra, etc.)', 'text', '']]}
         onCerrar={() => setModal(null)} onGuardar={v => hacer('resolver_aprobacion_compra', { p_id: c.id, p_aprobar: false, p_comentario: v.motivo }, 'Devuelta a compras')} />}
       {modal === 'recepcion' && <ModalRecepcion sol={c.id} lineas={lineas} onCerrar={() => setModal(null)} onGuardado={async r => { toast('Recepción registrada', `${r.entradas_kardex} entrada(s) en el kardex.`); await cargar() }} />}
@@ -331,34 +331,55 @@ function ModalFactura({ c, onCerrar, onGuardar }: { c: R; onCerrar: () => void; 
   )
 }
 
-function ModalInvitar({ sol, tercero, ya, onCerrar, onGuardado }: { sol?: string; tercero?: string; ya: string[]; onCerrar: () => void; onGuardado: (n: number) => Promise<void> }) {
+function ModalInvitar({ sol, tercero, lineas, ya, yaTipos, onCerrar, onGuardado }: { sol?: string; tercero?: string; lineas?: LineaCompra[]; ya: string[]; yaTipos?: Record<string, string[] | null>; onCerrar: () => void; onGuardado: (n: number) => Promise<void> }) {
   const msg = useMensaje()
-  const [provs, setProvs] = useState<{ id: string; nombre: string; nombre_comercial: string | null; ruc: string | null; tipo: string }[]>([])
+  const [provs, setProvs] = useState<ProveedorInvitable[]>([])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [v, setV] = useState({ mensaje: '', limite: '' })
   const [q, setQ] = useState('')
+  // Tipos de las líneas de la SC (repuesto, insumo…): se invita a cada proveedor solo a lo que vende
+  const tiposSC = [...new Set((lineas || []).map(l => l.tipo || '').filter(Boolean))]
+  const [tipos, setTipos] = useState<string[]>(() => tiposSC.slice(0, 1))
+  const [todos, setTodos] = useState(false)
+  const porTipo = tiposSC.length > 0
+  const vendeAlgo = (p: ProveedorInvitable) => !p.vende?.length || p.vende.some(t => tipos.includes(t))
+  const yaInvitado = (id: string) => ya.includes(id) || (!!yaTipos && id in yaTipos && (yaTipos[id] == null || tipos.every(t => yaTipos[id]!.includes(t))))
   // Buscador: por nombre, nombre comercial, RUC o tipo (sin importar tildes, mayúsculas ni puntos)
   const limpio = (x: unknown) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '')
   const palabras = limpio(q).split(/\s+/).filter(Boolean)
-  const vis = provs.filter(p => !palabras.length || palabras.every(w => limpio(`${p.nombre} ${p.nombre_comercial || ''} ${p.ruc || ''} ${p.tipo || ''}`).includes(w)))
+  const vis = provs.filter(p => (!porTipo || todos || vendeAlgo(p)) && (!palabras.length || palabras.every(w => limpio(`${p.nombre} ${p.nombre_comercial || ''} ${p.ruc || ''} ${p.tipo || ''} ${(p.vende || []).map(nombreTipoCompra).join(' ')}`).includes(w))))
   const marcar = (id: string, si: boolean) => { const s = new Set(sel); if (si) s.add(id); else s.delete(id); setSel(s) }
+  const marcarTipo = (t: string) => setTipos(ts => ts.includes(t) ? ts.filter(x => x !== t) : [...ts, t])
   useEffect(() => { leerProveedores().then(setProvs).catch(() => setProvs([])) }, [])
   async function enviar() {
+    if (porTipo && !tipos.length) { msg.mal('Elija para qué líneas es la invitación (repuestos, insumos…).'); return }
     if (!sel.size) { msg.mal('Elija al menos un proveedor.'); return }
-    const r = await accion('invitar_proveedores', { p_solicitud: sol || null, p_tercero: tercero || null, p_proveedores: [...sel], p_mensaje: v.mensaje, p_fecha_limite: v.limite || null }).catch(e => { msg.mal((e as Error).message); return null })
+    const pTipos = porTipo && tipos.length < tiposSC.length ? tipos : null
+    const r = await accion('invitar_proveedores', { p_solicitud: sol || null, p_tercero: tercero || null, p_proveedores: [...sel], p_mensaje: v.mensaje, p_fecha_limite: v.limite || null, p_tipos: pTipos }).catch(e => { msg.mal((e as Error).message); return null })
     if (r != null) { await onGuardado(Number(r)); onCerrar() }
   }
   return (
     <Modal titulo="Invitar proveedores a cotizar" icono="fa-paper-plane" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void enviar()}>Invitar</button></>}>
       <p className="text-xs text-slate-500">Los proveedores con usuario en el portal la verán y enviarán su proforma, que entra sola al cuadro comparativo.</p>
+      {porTipo && <div className="space-y-1" data-tipos-invitar>
+        <p className="etiqueta !mb-0">¿Para qué líneas es la invitación?</p>
+        <div className="flex flex-wrap gap-1">{tiposSC.map(t => { const n = (lineas || []).filter(l => l.tipo === t).length; return (
+          <button key={t} type="button" data-tipo-invitar={t} aria-pressed={tipos.includes(t)} onClick={() => marcarTipo(t)}
+            className={'text-[11px] font-bold rounded-full px-2.5 py-1 border ' + (tipos.includes(t) ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-white text-slate-600 border-slate-300')}>
+            {tipos.includes(t) && <i className="fa-solid fa-check mr-1" />}{nombreTipoCompra(t)} ({n} línea{n === 1 ? '' : 's'})</button>) })}</div>
+        <p className="text-[11px] text-slate-500">El proveedor verá y cotizará solo esas líneas. Se muestran los proveedores que venden eso y los que aún no tienen marcado qué venden.
+          <label className="ml-2 inline-flex items-center gap-1"><input type="checkbox" checked={todos} onChange={e => setTodos(e.target.checked)} />Ver todos</label></p>
+      </div>}
       <input className="campo-texto" autoFocus placeholder="Buscar proveedor por nombre, nombre comercial o RUC…" aria-label="Buscar proveedor a invitar" value={q} onChange={e => setQ(e.target.value)} />
       {sel.size > 0 && <div className="flex flex-wrap gap-1" data-invitados>{provs.filter(p => sel.has(p.id)).map(p => (
         <button key={p.id} type="button" onClick={() => marcar(p.id, false)} title="Quitar" className="bg-industrial-navy text-white text-[11px] font-bold rounded-full px-2.5 py-1">{nombreProveedor(p as ProveedorCorto)} <i className="fa-solid fa-xmark ml-1" /></button>))}</div>}
-      <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{vis.map(p => (
-        <label key={p.id} data-proveedor-invitar={p.nombre} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (ya.includes(p.id) ? 'opacity-50' : 'border-slate-200')}>
-          <input type="checkbox" disabled={ya.includes(p.id)} checked={sel.has(p.id)} onChange={e => marcar(p.id, e.target.checked)} />
-          <span className="flex-1">{nombreProveedor(p as ProveedorCorto)}{ya.includes(p.id) && ' (ya invitado)'}</span>{p.ruc && <span className="text-[10px] text-slate-400 font-mono">{p.ruc}</span>}</label>))}
-        {!vis.length && <p className="text-xs text-slate-400 italic p-2">Ningún proveedor coincide con “{q}”.</p>}</div>
+      <div className="max-h-60 overflow-auto custom-scrollbar space-y-1">{vis.map(p => { const y = yaInvitado(p.id); return (
+        <label key={p.id} data-proveedor-invitar={p.nombre} className={'flex items-center gap-2 text-xs p-2 rounded-lg border ' + (y ? 'opacity-50' : 'border-slate-200')}>
+          <input type="checkbox" disabled={y} checked={sel.has(p.id)} onChange={e => marcar(p.id, e.target.checked)} />
+          <span className="flex-1">{nombreProveedor(p as ProveedorCorto)}{y && ' (ya invitado)'}
+            {porTipo && <span className="block text-[10px] text-slate-400">{p.vende?.length ? `Vende: ${p.vende.map(nombreTipoCompra).join(', ')}` : 'Sin clasificar (no tiene marcado qué vende)'}</span>}</span>
+          {p.ruc && <span className="text-[10px] text-slate-400 font-mono">{p.ruc}</span>}</label>) })}
+        {!vis.length && <p className="text-xs text-slate-400 italic p-2">{q ? `Ningún proveedor coincide con “${q}”.` : 'Ningún proveedor vende eso. Marque “Ver todos” o indique qué vende cada uno en Maestros → Proveedores.'}</p>}</div>
       <p className="text-[11px] text-slate-400">{vis.length} de {provs.length} proveedores{sel.size ? ` · ${sel.size} elegido(s)` : ''}</p>
       <Campo etiqueta="Mensaje (opcional)"><input className="campo-texto" value={v.mensaje} onChange={e => setV({ ...v, mensaje: e.target.value })} /></Campo>
       <Campo etiqueta="Fecha límite (opcional)"><input type="date" className="campo-texto" value={v.limite} onChange={e => setV({ ...v, limite: e.target.value })} /></Campo>

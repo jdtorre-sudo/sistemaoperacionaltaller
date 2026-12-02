@@ -6,12 +6,13 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { ESPECIALIDADES, ESTADOS_VEHICULO, edad, fecha, hoyISO, lectura, nombreTaller, nombreTurno } from '../lib/formato'
+import { TIPOS_COMPRA, nombreTipoCompra } from '../lib/compras'
 import { Aviso, Campo, Cargando, Modal, Pildora, useToast } from '../components/ui'
 
 type Fila = Record<string, any>
 
 export interface DefCampo {
-  k: string; n: string; tipo?: 'texto' | 'numero' | 'fecha' | 'mes' | 'si_no' | 'seleccion' | 'parrafo'
+  k: string; n: string; tipo?: 'texto' | 'numero' | 'fecha' | 'mes' | 'si_no' | 'seleccion' | 'varios' | 'parrafo'
   opciones?: (c: Catalogos) => { k: string; n: string }[]; requerido?: boolean; mayusculas?: boolean; enLista?: boolean
   mostrar?: (fila: Fila, c: Catalogos) => string
   /** Solo se muestra en el formulario cuando esta función devuelve verdadero. */
@@ -75,6 +76,7 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
       let v = edit[c.k]
       if (c.tipo === 'numero') v = v === '' || v === null || v === undefined ? null : Number(String(v).replace(',', '.'))
       else if (c.tipo === 'si_no') v = !!v
+      else if (c.tipo === 'varios') v = Array.isArray(v) ? v : [] // varias opciones marcadas (vacío = ninguna)
       else if (c.tipo === 'mes') v = v ? String(v).slice(0, 7) + '-01' : null
       else if (typeof v === 'string') { v = v.trim(); if (c.mayusculas) v = v.toUpperCase(); if (v === '') v = null }
       if (v === null || v === undefined) { if (edit.id) datos[c.k] = null } // en altas, vacío = valor por defecto de la base
@@ -90,6 +92,7 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
   const valor = (f: Fila, c: DefCampo): string => c.mostrar ? c.mostrar(f, cat)
     : c.tipo === 'seleccion' ? c.opciones!(cat).find(o => o.k === f[c.k])?.n || ''
     : c.tipo === 'si_no' ? (f[c.k] ? 'Sí' : 'No')
+    : c.tipo === 'varios' ? (Array.isArray(f[c.k]) ? (f[c.k] as string[]).map(k => c.opciones!(cat).find(o => o.k === k)?.n || k).join(', ') : '')
     : c.tipo === 'fecha' ? fecha(f[c.k])
     : c.tipo === 'mes' ? (f[c.k] ? String(f[c.k]).slice(5, 7) + '/' + String(f[c.k]).slice(0, 4) : '')
     : String(f[c.k] ?? '')
@@ -162,6 +165,10 @@ export function PantallaCatalogo({ tabla, titulo, subtitulo, campos, orden, perm
                     <select className="campo-texto" required={c.requerido} value={edit[c.k] ?? ''} onChange={e => setEdit({ ...edit, [c.k]: e.target.value })}>
                       <option value="">—</option>{c.opciones!(cat).map(o => <option key={o.k} value={o.k}>{o.n}</option>)}
                     </select>
+                  ) : c.tipo === 'varios' ? (
+                    <div className="flex flex-wrap gap-1.5 py-1" data-varios={c.k}>{c.opciones!(cat).map(o => { const ks: string[] = Array.isArray(edit[c.k]) ? edit[c.k] : [], si = ks.includes(o.k); return (
+                      <label key={o.k} className={'text-xs font-bold rounded-full px-2.5 py-1 border cursor-pointer ' + (si ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-white text-slate-600 border-slate-300')}>
+                        <input type="checkbox" className="sr-only" aria-label={o.n} checked={si} onChange={e => setEdit({ ...edit, [c.k]: e.target.checked ? [...ks, o.k] : ks.filter(x => x !== o.k) })} />{si && <i className="fa-solid fa-check mr-1" />}{o.n}</label>) })}</div>
                   ) : c.tipo === 'si_no' ? (
                     <label className="flex items-center gap-2 font-semibold text-slate-700 py-2"><input type="checkbox" className="w-5 h-5 accent-industrial-blue" checked={!!edit[c.k]} onChange={e => setEdit({ ...edit, [c.k]: e.target.checked })} /> {edit[c.k] ? 'Sí' : 'No'}</label>
                   ) : c.tipo === 'parrafo' ? (
@@ -192,6 +199,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 function comoLlenar(c: DefCampo, cat: Catalogos): string {
   if (c.tipo === 'seleccion') return 'Una de: ' + c.opciones!(cat).map(o => o.n).join(' | ')
   if (c.tipo === 'si_no') return 'SI o NO'
+  if (c.tipo === 'varios') return 'Una o varias, separadas por coma: ' + c.opciones!(cat).map(o => o.n).join(' | ')
   if (c.tipo === 'fecha') return 'Fecha: dd/mm/aaaa'
   if (c.tipo === 'mes') return 'Mes y año: mm/aaaa'
   if (c.tipo === 'numero') return 'Número (use coma o punto para decimales)'
@@ -201,6 +209,7 @@ function comoLlenar(c: DefCampo, cat: Catalogos): string {
 /** Valor de un registro tal como se escribe en la plantilla (para volver a cargarlo igual). */
 function valorPlantilla(c: DefCampo, v: unknown, cat: Catalogos): unknown {
   if (v === null || v === undefined || v === '') return ''
+  if (c.tipo === 'varios') return Array.isArray(v) ? v.map(k => c.opciones!(cat).find(o => o.k === k)?.n || k).join(', ') : ''
   if (c.tipo === 'seleccion') return c.opciones!(cat).find(o => o.k === v)?.n ?? ''
   if (c.tipo === 'si_no') return v ? 'SI' : 'NO'
   if (c.tipo === 'fecha') { const t = String(v).slice(0, 10).split('-'); return t.length === 3 ? `${t[2]}/${t[1]}/${t[0]}` : '' }
@@ -233,6 +242,15 @@ function convertir(c: DefCampo, v: unknown, cat: Catalogos): { v?: unknown; erro
     const t = nrm(v), ops = c.opciones!(cat)
     const o = ops.find(x => nrm(x.n) === t || nrm(x.k) === t) || ops.find(x => nrm(x.n).startsWith(t + ' ·') || nrm(x.n).split(' · ')[0] === t)
     return o ? { v: o.k } : { error: `${c.n}: “${v}” no está en la lista` }
+  }
+  if (c.tipo === 'varios') {
+    const ops = c.opciones!(cat), ks: string[] = []
+    for (const t of String(v).split(/[,;|/]+/).map(nrm).filter(Boolean)) {
+      const o = ops.find(x => nrm(x.n) === t || nrm(x.k) === t)
+      if (!o) return { error: `${c.n}: “${t}” no está en la lista` }
+      if (!ks.includes(o.k)) ks.push(o.k)
+    }
+    return { v: ks }
   }
   if (c.tipo === 'si_no') {
     const t = nrm(v)
@@ -496,6 +514,8 @@ export const Proveedores = () => <PantallaCatalogo tabla="proveedores" titulo="P
     { k: 'nombre', n: 'Razón social', requerido: true }, { k: 'nombre_comercial', n: 'Nombre comercial (como se le conoce)', ayuda: 'Ej. TRUCKING para VERGARA OTTO LUGO. Se puede buscar por este nombre.' }, { k: 'ruc', n: 'RUC' },
     { k: 'tipo', n: 'Tipo', tipo: 'seleccion', requerido: true, opciones: opcionesFijas([{ k: 'repuestos', n: 'Repuestos' }, { k: 'taller_externo', n: 'Taller externo' }, { k: 'ambos', n: 'Ambos' }]) },
     { k: 'especialidad', n: 'Especialidad', tipo: 'seleccion', opciones: opcionesFijas(ESPECIALIDADES), si: f => f.tipo !== 'repuestos', mostrar: f => nombreTaller(f.especialidad) },
+    { k: 'vende', n: 'Qué vende', tipo: 'varios', ancho: true, opciones: opcionesFijas(TIPOS_COMPRA), mostrar: f => (f.vende?.length ? (f.vende as string[]).map(nombreTipoCompra).join(', ') : 'Sin clasificar'),
+      ayuda: 'Marque lo que le vende (repuestos, insumos, EPP…). Al invitar a cotizar solo aparece para esas líneas. Sin marcar = aparece para todo.' },
     { k: 'contacto', n: 'Contacto' }, { k: 'telefono', n: 'Teléfono' }, { k: 'correo', n: 'Correo', enLista: false },
     { k: 'direccion', n: 'Dirección', enLista: false }, { k: 'observaciones', n: 'Observaciones', tipo: 'parrafo', enLista: false },
     { k: 'tipo_contribuyente', n: 'Tipo de contribuyente (retención)', tipo: 'seleccion', requerido: true, enLista: false, opciones: opcionesFijas(TIPOS_CONTRIBUYENTE), ayuda: 'Define el % de retención en la cartera por pagar.' },

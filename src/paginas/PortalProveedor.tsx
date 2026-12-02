@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { fecha } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
 import { rpc } from '../lib/personal'
+import { nombreTipoCompra } from '../lib/compras'
 import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlFactura'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
@@ -53,7 +54,7 @@ export default function PortalProveedor() {
             </div>
             {i.descripcion && <p className="font-semibold text-slate-700">{i.descripcion}</p>}{i.mensaje && <p className="text-slate-500">{i.mensaje}</p>}
             {i.lineas && <table className="w-full"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Detalle</th><th className="text-right">Cantidad</th>{i.mi_cotizacion && <th className="text-right">Su precio</th>}</tr></thead>
-              <tbody>{i.lineas.map((l: R) => <tr key={l.id} className="border-t border-slate-100"><td className="py-1">{l.descripcion}{l.observacion ? <span className="text-slate-400"> · {l.observacion}</span> : ''}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>{i.mi_cotizacion && <td className="text-right">{l.precio != null ? fM(l.precio) : '—'}</td>}</tr>)}</tbody></table>}
+              <tbody>{i.lineas.map((l: R) => <tr key={l.id} className="border-t border-slate-100"><td className="py-1">{l.descripcion}{l.observacion ? <span className="text-slate-400"> · {l.observacion}</span> : ''}{l.tipo && <span className="text-[10px] font-bold uppercase text-industrial-blue"> · {nombreTipoCompra(l.tipo)}</span>}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>{i.mi_cotizacion && <td className="text-right">{l.precio != null ? fM(l.precio) : '—'}</td>}</tr>)}</tbody></table>}
             {i.mi_cotizacion && <p>Su cotización: <b>{fM(i.mi_cotizacion.total)}</b> (subtotal {fM(i.mi_cotizacion.subtotal)} + IVA {fN(i.mi_cotizacion.iva_pct, 0)}%){i.mi_cotizacion.plazo != null ? ` · ${i.mi_cotizacion.plazo} días` : ''}</p>}
             {i.factura_estado !== 'sin_factura' && <p>Factura <b>{i.factura_numero}</b> · {fM(i.factura_valor)} · <Pildora tipo={i.factura_estado === 'aceptada' ? 'ok' : i.factura_estado === 'rechazada' ? 'mal' : 'alerta'}>{i.factura_estado === 'aceptada' ? 'ACEPTADA' : i.factura_estado === 'rechazada' ? 'RECHAZADA' : 'EN REVISIÓN'}</Pildora>{' '}<BotonesAdjuntos portal lista={adjuntos.filter(a => a.invitacion_id === i.id)} />{i.factura_comentario ? ` · ${i.factura_comentario}` : ''}</p>}
             <div className="flex flex-wrap gap-2">
@@ -97,7 +98,7 @@ function ModalCotizar({ i, iva, onCerrar, onGuardado }: { i: R; iva: number; onC
   return (
     <Modal titulo={`Cotizar ${i.documento}`} icono="fa-file-invoice" ancho="max-w-2xl" onCerrar={onCerrar} pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void enviar()}>Enviar cotización</button></>}>
       {i.lineas ? <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left">Detalle</th><th className="text-right">Cantidad</th><th className="text-right">Precio unitario (sin IVA)</th></tr></thead>
-        <tbody>{i.lineas.map((l: R) => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.descripcion}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>
+        <tbody>{i.lineas.map((l: R) => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.descripcion}{l.tipo && <span className="text-[10px] font-bold uppercase text-industrial-blue"> · {nombreTipoCompra(l.tipo)}</span>}</td><td className="text-right">{fN(l.cantidad)} {l.unidad}</td>
           <td className="text-right"><input aria-label={`Precio ${l.descripcion}`} className="campo-texto w-28 text-right !py-1 inline-block" inputMode="decimal" value={precios[l.id]} onChange={e => setPrecios({ ...precios, [l.id]: e.target.value })} /></td></tr>)}</tbody></table>
         : <Campo etiqueta="Valor del trabajo (subtotal sin IVA)"><input className="campo-texto" inputMode="decimal" value={v.subtotal} onChange={e => setV({ ...v, subtotal: e.target.value })} /></Campo>}
       <div className="grid grid-cols-3 gap-3">
