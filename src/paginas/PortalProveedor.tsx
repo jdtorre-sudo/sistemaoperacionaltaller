@@ -10,8 +10,33 @@ import { leerArchivoTexto, leerXmlFactura, type DatosFactura } from '../lib/xmlF
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BotonesAdjuntos, leerAdjunto, type Adjunto } from '../components/AdjuntosFactura'
+import { datosHtml, imprimirDocumento, seccionHtml, tablaHtml } from '../lib/imprimir'
 
 type R = any
+
+const totalesHtml = (sub: number, iva: number, total: number) =>
+  `<table class="tot"><tr><td>Subtotal</td><td class="n">${fM(sub)}</td></tr><tr><td>IVA ${fN(iva, 0)}%</td><td class="n">${fM(total - sub)}</td></tr><tr class="g"><td>TOTAL</td><td class="n">${fM(total)}</td></tr></table>`
+
+/** Proforma enviada por el portal, lista para imprimir o guardar en PDF. */
+function imprimirProforma(f: R, prov: R) {
+  const items = (f.items || []) as R[]
+  const filas = items.map((x, k) => [k + 1, x.descripcion, fN(Number(x.cantidad || 0)), fM(Number(x.precio_unitario || 0)), fM(Math.round(Number(x.cantidad || 0) * Number(x.precio_unitario || 0) * 100) / 100)])
+  imprimirDocumento('Proforma', f.referencia || fecha(f.fecha), seccionHtml('Datos', datosHtml([['Fecha', fecha(f.fecha)], ['Para', 'Distrilógico S.A.'], ['Detalle', f.descripcion], ['Unidad', f.unidad_texto], ['Estado', f.estado === 'recibida' ? 'En revisión' : f.estado === 'vinculada' ? `Aceptada${f.documento ? ' · ' + f.documento : ''}` : 'Rechazada']]))
+    + seccionHtml('Detalle', tablaHtml(['#', 'Descripción', 'Cantidad', 'Precio unit.', 'Total'], filas, [2, 3, 4]) + totalesHtml(Number(f.subtotal), Number(f.iva_pct), Number(f.total))),
+    { subtitulo: 'Enviada por el portal de proveedores', emisor: { nombre: prov?.nombre || 'Proveedor', ruc: prov?.ruc } })
+}
+
+/** Cotización enviada por el portal a una solicitud de Distrilógico. */
+function imprimirCotizacion(i: R, prov: R) {
+  const c = i.mi_cotizacion
+  const lineas = ((i.lineas || []) as R[]).filter(l => l.precio != null)
+  const cuerpo = lineas.length
+    ? tablaHtml(['#', 'Descripción', 'Cantidad', 'Precio unit.', 'Total'], lineas.map((l, k) => [k + 1, l.descripcion, `${fN(l.cantidad)} ${l.unidad || ''}`, fM(Number(l.precio)), fM(Math.round(Number(l.precio) * Number(l.cantidad) * 100) / 100)]), [2, 3, 4])
+    : `<p>${i.descripcion || ''}</p>`
+  imprimirDocumento('Cotización', c.referencia || i.documento, seccionHtml('Datos', datosHtml([['Solicitud', i.documento], ['Para', 'Distrilógico S.A.'], ['Detalle', i.descripcion], ['Unidad', i.unidad], ['Plazo', c.plazo != null ? `${c.plazo} días` : null], ['Observación', c.observacion]]))
+    + seccionHtml('Detalle', cuerpo + totalesHtml(Number(c.subtotal), Number(c.iva_pct), Number(c.total))),
+    { subtitulo: 'Enviada por el portal de proveedores', emisor: { nombre: prov?.nombre || 'Proveedor', ruc: prov?.ruc } })
+}
 const CLASE: Record<string, string> = { tercero: 'Trabajo en su taller', reparacion: 'Reparación de repuesto', servicio: 'Servicio', repuesto: 'Repuestos', insumo: 'Insumos', herramienta: 'Herramientas', epp: 'EPP', otro: 'Otro' }
 
 export default function PortalProveedor() {
@@ -59,6 +84,7 @@ export default function PortalProveedor() {
             {i.factura_estado !== 'sin_factura' && <p>Factura <b>{i.factura_numero}</b> · {fM(i.factura_valor)} · <Pildora tipo={i.factura_estado === 'aceptada' ? 'ok' : i.factura_estado === 'rechazada' ? 'mal' : 'alerta'}>{i.factura_estado === 'aceptada' ? 'ACEPTADA' : i.factura_estado === 'rechazada' ? 'RECHAZADA' : 'EN REVISIÓN'}</Pildora>{' '}<BotonesAdjuntos portal lista={adjuntos.filter(a => a.invitacion_id === i.id)} />{i.factura_comentario ? ` · ${i.factura_comentario}` : ''}</p>}
             <div className="flex flex-wrap gap-2">
               {!i.adjudicada && !i.cerrada && <button type="button" className="btn-rojo !py-1.5" onClick={() => setModal({ cotizar: i })}><i className="fa-solid fa-file-invoice" />{i.mi_cotizacion ? 'Corregir cotización' : 'Cotizar'}</button>}
+              {i.mi_cotizacion && <button type="button" className="btn-gris !py-1.5" data-imprimir-cotizacion onClick={() => imprimirCotizacion(i, d.proveedor)}><i className="fa-solid fa-print" />Imprimir cotización</button>}
               {i.adjudicada && i.avance !== 'terminado' && <button type="button" className="btn-gris !py-1.5" onClick={() => setModal({ avance: i })}><i className="fa-solid fa-list-check" />Informar avance</button>}
               {i.adjudicada && ['sin_factura', 'rechazada'].includes(i.factura_estado) && <button type="button" className="btn-marino !py-1.5" onClick={() => setModal({ factura: i })}><i className="fa-solid fa-file-arrow-up" />Subir factura</button>}
             </div>
@@ -69,6 +95,7 @@ export default function PortalProveedor() {
           <div key={f.id} className="tarjeta p-3 text-xs flex flex-wrap items-center gap-2"><span className="text-slate-500">{fecha(f.fecha)}</span>{f.referencia && <b className="font-mono">{f.referencia}</b>}
             <span className="flex-1">{f.descripcion}{f.unidad_texto ? ` · ${f.unidad_texto}` : ''}</span><b>{fM(f.total)}</b>
             <Pildora tipo={f.estado === 'recibida' ? 'alerta' : f.estado === 'vinculada' ? 'ok' : 'mal'}>{f.estado === 'recibida' ? 'EN REVISIÓN' : f.estado === 'vinculada' ? `ACEPTADA${f.documento ? ' · ' + f.documento : ''}` : 'RECHAZADA'}</Pildora>
+            <button type="button" className="btn-gris !py-1" data-imprimir-proforma onClick={() => imprimirProforma(f, d.proveedor)}><i className="fa-solid fa-print" />Imprimir</button>
             {f.comentario && <span className="w-full text-slate-500">{f.comentario}</span>}
             {f.estado === 'recibida' && <button type="button" className="btn-gris !py-1" onClick={async () => { try { await rpc('portal_anular_proforma', { p_id: f.id, p_motivo: 'Retirada por el proveedor' }); toast('Proforma retirada'); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }}>Retirar</button>}
           </div>))}

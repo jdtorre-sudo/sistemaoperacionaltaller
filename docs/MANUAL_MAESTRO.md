@@ -271,6 +271,7 @@ Solicitud (OT, bodega o compras) → Cotizaciones (cuadro comparativo) → Elegi
 
 El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede: cotizar lo que se le invita (entra al cuadro comparativo), enviar proformas por su cuenta (compras las vincula a una solicitud o a un tercero de OT), informar el avance, subir su factura XML (compras la acepta) y ver el estado de pago de sus facturas. La base bloquea cualquier otra consulta del proveedor.
 - **Lo adjudicado siempre se ve (036):** al abrir el portal, el proveedor ve en *Adjudicadas* todo trabajo o compra cuya cotización elegida es suya, aunque compras la haya cargado por su cuenta o no lo haya invitado por el portal; arriba le sale un aviso con lo que tiene por facturar. Antes solo veía lo que cotizó desde el portal y no podía subir la factura de lo demás.
+- **Imprimir lo que emite:** cada proforma (*Mis proformas → Imprimir*) y cada cotización enviada por el portal (*Imprimir cotización*) se abre como documento A4 con el **nombre y RUC del proveedor** arriba (no el logo de Distrilógico), los ítems, subtotal, IVA y total; se imprime o se guarda en PDF desde el navegador. No cambia la base de datos.
 - **Factura con archivos:** al subir su factura, el proveedor adjunta el **PDF** y/o el **XML** (al menos uno; hasta 3 MB cada uno). Se guardan en la base, en `facturas_adjuntos` (no en Google Drive). Compras los abre con **Ver PDF / Descargar XML** en la solicitud o en los terceros de la OT, antes y después de aceptar. Si la factura se rechaza y el proveedor la vuelve a subir, los archivos anteriores quedan anulados (no se borran). La bitácora registra el adjunto sin copiar el archivo.
 
 ### 7.3 Caja chica
@@ -662,6 +663,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Unidad por línea, sin tipo general (045) | La SC toma el tipo de sus líneas (reparación manda) y cada línea dice para qué unidad es |
 | — | Adjudicar parcial (046) | Se elige proveedor para lo que tiene precio; lo demás queda pendiente en otra SC o se rechaza con motivo |
 | — | Recepción ítem por ítem (046) | Visto “Llegó” por ítem; lo no marcado sigue pendiente |
+| — | Proveedor imprime sus proformas y cotizaciones | Con su nombre y RUC como emisor; documento del navegador (imprimir o guardar PDF) |
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 
