@@ -6,6 +6,7 @@ import { configurado } from './lib/supabase'
 import { nombreRol } from './lib/formato'
 import { menuDe } from './lib/menu'
 import MiCuenta from './components/MiCuenta'
+import Campanita from './components/Campanita'
 import ListasMoviles from './components/ListasMoviles'
 import { Aviso, Cargando } from './components/ui'
 import Ingreso from './paginas/Ingreso'
@@ -110,6 +111,7 @@ export default function App() {
               <p className="text-xs font-extrabold text-white">{perfil.nombre_completo}</p>
               <p className="text-[10px] text-slate-400">{nombreRol(perfil.rol)}{perfil.permisos_extra?.length ? ' + permisos extra' : ''}</p>
             </div>
+            <Campanita />
             {<Link to="/mensajes" aria-label="Mensajes" title={perfil.rol === 'proveedor' ? 'Mensajes con compras' : 'Mensajes del personal'} className="relative w-10 h-10 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center hover:bg-industrial-red transition">
               <i className="fa-solid fa-comments" />{sinLeer > 0 && <span className="absolute -top-1 -right-1 bg-industrial-red text-white text-[10px] font-black rounded-full px-1.5 border-2 border-marca-azul">{sinLeer}</span>}
             </Link>}

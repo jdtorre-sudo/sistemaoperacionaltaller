@@ -110,6 +110,21 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/api/usuarios' && req.method === 'POST') {
       if (!leerJwt((req.headers.authorization || '').slice(7))?.sub) return enviar(res, 401, { mensaje: 'Sesión no válida.' })
       const d = JSON.parse(cuerpo.toString() || '{}')
+      const jw = leerJwt((req.headers.authorization || '').slice(7)), psql = sql => execFileSync('psql', ['-h', '/tmp/pgtest', '-p', '55432', '-U', 'postgres', '-d', 'taller', '-Atq', '-v', 'ON_ERROR_STOP=1', '-c', sql]).toString().trim()
+      const conSesion = sql => psql(`begin; set local role authenticated; set local request.jwt.claim.sub = '${jw.sub}'; ${sql}; commit;`)
+      if (d.accion === 'mi_clave') {
+        if (!/^t/.test(conSesion('select puede_cambiar_mi_clave()').split('\n').find(x => /^[tf]$/.test(x)) || '')) return enviar(res, 403, { mensaje: 'El maestro no permite cambiar la contraseña por su cuenta. Pídale a él que se la cambie.' })
+        if (String(d.nueva || '').length < 8) return enviar(res, 400, { mensaje: 'La contraseña nueva debe tener al menos 8 caracteres.' })
+        const yo = USUARIOS[jw.email]
+        if (!yo || yo.clave !== d.actual) return enviar(res, 400, { mensaje: 'La contraseña actual no es correcta.' })
+        yo.clave = d.nueva; conSesion('select registrar_cambio_clave()')
+        return enviar(res, 200, { mensaje: 'Contraseña cambiada. Úsela la próxima vez que ingrese.' })
+      }
+      if (d.accion === 'clave') {
+        const u = Object.values(USUARIOS).find(x => x.id === d.id); if (u) u.clave = d.clave
+        conSesion(`select registrar_cambio_clave('${d.id}')`)
+        return enviar(res, 200, { mensaje: 'Contraseña cambiada.' })
+      }
       if (d.accion !== 'crear') return enviar(res, 400, { mensaje: 'Acción no válida.' })
       const correo = d.usuario.includes('@') ? d.usuario : `${d.usuario}@taller.local`
       if (USUARIOS[correo]) return enviar(res, 400, { mensaje: 'Ese usuario ya existe.' })
@@ -120,6 +135,8 @@ http.createServer(async (req, res) => {
       USUARIOS[correo] = { id, clave: d.clave }
       return enviar(res, 200, { mensaje: `Usuario "${d.usuario}" creado.` })
     }
+    // Imita GET /api/avisos (clave pública de los avisos al celular)
+    if (url.pathname === '/api/avisos' && req.method === 'GET') return enviar(res, 200, { publica: 'BPrueba_clave_publica_de_avisos' })
     if (url.pathname.startsWith('/api/')) return enviar(res, 501, { mensaje: 'En pruebas locales no hay funciones de Cloudflare.' })
     enviar(res, 404, { error: 'no encontrado' })
   } catch (e) { enviar(res, 500, { message: String(e) }) }

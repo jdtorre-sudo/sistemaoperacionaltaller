@@ -28,7 +28,9 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff,ttf}'],
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // avisos al celular (push): ver public/avisos-sw.js
+        importScripts: ['avisos-sw.js']
       }
     })
   ],

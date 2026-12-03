@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 046. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 047. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -83,6 +83,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
 - [`nomina_lineas`](#nomina_lineas) — Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
 - [`nominas`](#nominas) — Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; cerrada queda fija para RRHH.
+- [`notif_suscripciones`](#notif_suscripciones) — Equipos (celular o computadora) donde cada usuario activó los avisos. Si el equipo ya no responde, queda activo = false.
+- [`notificaciones`](#notificaciones) — Avisos de cada usuario (campanita). Los crea el sistema con _notificar. No se borran: se marcan leídos (leida_en). clave evita repetir el mismo aviso mientras no se lea.
 - [`novedades_personal`](#novedades_personal) — Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
 - [`ordenes_trabajo`](#ordenes_trabajo) — Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
 - [`ot_actas_entrega`](#ot_actas_entrega) — Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
@@ -1871,6 +1873,41 @@ Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; ce
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+
+## notif_suscripciones
+
+Equipos (celular o computadora) donde cada usuario activó los avisos. Si el equipo ya no responde, queda activo = false.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `usuario_id` | uuid | sí |  |
+| `endpoint` | text | sí |  |
+| `p256dh` | text | sí |  |
+| `auth` | text | sí |  |
+| `equipo` | text | no |  |
+| `activo` | boolean | sí |  |
+| `ultimo_error` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `actualizado_en` | timestamptz | no |  |
+
+## notificaciones
+
+Avisos de cada usuario (campanita). Los crea el sistema con _notificar. No se borran: se marcan leídos (leida_en). clave evita repetir el mismo aviso mientras no se lea.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `usuario_id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `titulo` | text | sí |  |
+| `texto` | text | no |  |
+| `enlace` | text | no |  |
+| `clave` | text | no |  |
+| `veces` | integer | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `actualizado_en` | timestamptz | no |  |
+| `leida_en` | timestamptz | no |  |
 
 ## novedades_personal
 

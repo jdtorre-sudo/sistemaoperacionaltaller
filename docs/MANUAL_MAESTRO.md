@@ -592,6 +592,27 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Nada se borra: *quitar* (el autor o el maestro) deja el mensaje como *(mensaje quitado)*. Máximo 2000 caracteres por mensaje.
 - Tablas `chat_mensajes` y `chat_lecturas` (hasta cuándo leyó cada uno); funciones `chat_enviar`, `chat_marcar_leido`, `chat_anular`, `chat_conversaciones`.
 
+## 17d. Avisos: campanita y celular (047)
+
+- **Campanita** arriba a la derecha para todos (también proveedores): número rojo = avisos sin leer. Tocar un aviso abre la pantalla y lo marca leído; entrar a esa pantalla por otro camino también los marca leídos. *Marcar todo como leído*. Se revisa cada minuto y al volver a la ventana.
+- **Quién recibe qué** (los crea la base sola, con disparadores):
+
+| Evento | Recibe |
+|---|---|
+| SC queda *por aprobar* | maestro |
+| El maestro aprueba / devuelve | quien la propuso (compras) |
+| SC *aprobada* | el proveedor ganador (si tiene usuario en el portal) |
+| Llegó lo pedido (recepción parcial o total) | quien creó la SC |
+| Proveedor cotiza, sube factura o marca avance (portal) | usuarios de compras (gerente y maestro solo si no hay nadie de compras) y quien lo invitó |
+| Invitación nueva / adjudicación / factura aceptada o rechazada | los usuarios de ese proveedor |
+| Mensaje privado en el chat (General no avisa) | la otra persona; se marca leído al abrir la conversación |
+| OT pasa a *control de calidad* | supervisores y líderes de taller |
+
+- **Reglas:** nadie recibe aviso de lo que hizo él mismo; si ya tiene el mismo aviso sin leer (misma *clave*: la SC, la invitación, la conversación, la OT) se actualiza en vez de repetirse (y no vuelve a sonar). Los avisos no se borran: quedan leídos.
+- **Celular (Web Push):** en la campanita, *Recibir avisos en este equipo* (cada celular o computadora por separado). iPhone: solo con la app instalada en la pantalla de inicio (iOS 16.4+). Flujo: se crea el aviso → Supabase (Database → Webhooks, al insertar en `notificaciones`) llama a `/api/avisos` en Cloudflare con la clave `x-clave-avisos` → la función cifra el aviso y lo envía a cada equipo activo; los equipos que ya no existen (404/410) quedan inactivos.
+- **Configuración (una vez):** claves `VAPID_PUBLICA` y `VAPID_PRIVADA` (se generan en Maestros → Parámetros y clave → *Avisos al celular*), `AVISOS_CLAVE` inventada; todo en Cloudflare, y el webhook en Supabase. Guía: `docs/AVISOS_CELULAR.md`. Sin esto la campanita funciona igual; solo no suena el celular.
+- Tablas `notificaciones`, `notif_suscripciones`; funciones `mis_avisos`, `marcar_avisos_leidos`, `guardar_equipo_avisos`, `quitar_equipo_avisos`; internas `_notificar`, `_notificar_permiso`, `_notificar_rol`, `_notificar_proveedor`, `_permiso_de` (copia de `tiene_permiso` para otra persona: **si se cambia `tiene_permiso`, volver a correr el 047**).
+
 ## 18. Seguridad y respaldos
 
 - Reglas por rol en cada tabla (RLS) y funciones con validación propia.
@@ -641,6 +662,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Unidad por línea, sin tipo general (045) | La SC toma el tipo de sus líneas (reparación manda) y cada línea dice para qué unidad es |
 | — | Adjudicar parcial (046) | Se elige proveedor para lo que tiene precio; lo demás queda pendiente en otra SC o se rechaza con motivo |
 | — | Recepción ítem por ítem (046) | Visto “Llegó” por ítem; lo no marcado sigue pendiente |
+| — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 
 ---
@@ -654,3 +676,4 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - **Validar con contabilidad** los porcentajes de retención.
 - Corte definitivo del kardex anterior (importación final).
 - Rotar las claves después de entregar el sistema a un desarrollador.
+- **Avisos al celular:** poner `VAPID_PUBLICA`, `VAPID_PRIVADA` y `AVISOS_CLAVE` en Cloudflare y crear el webhook en Supabase (`docs/AVISOS_CELULAR.md`), primero en pruebas.

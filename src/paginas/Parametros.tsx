@@ -3,12 +3,14 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { fechaHora } from '../lib/formato'
 import { Aviso, Campo, Pildora, useToast } from '../components/ui'
 import { PantallaCatalogo } from './Catalogos'
+import { generarClavesAvisos } from '../lib/avisos'
 
 /** Parámetros del sistema y clave de aprobación de ajustes (solo el maestro). */
 export default function Parametros() {
   return (
     <div className="space-y-8">
       <ClaveAprobacion />
+      <ClavesAvisos />
       <PantallaCatalogo tabla="configuracion" titulo="Parámetros" orden="clave" permiso="maestro" campoActivo="__"
         subtitulo="Días de retrabajo, umbral renovado/nuevo, montos de aprobación de cotizaciones, corte del período de producción, centro de costo de clientes, alertas de ausencias, preventivos y datos de la empresa para los PDF."
         campos={[{ k: 'clave', n: 'Parámetro', requerido: true }, { k: 'valor', n: 'Valor', requerido: true }, { k: 'descripcion', n: 'Descripción', tipo: 'parrafo' }]} />
@@ -45,6 +47,32 @@ function ClaveAprobacion() {
         <button className="btn-rojo py-2.5"><i className="fa-solid fa-key" />{estado?.definida ? 'Cambiar clave' : 'Definir clave'}</button>
       </form>
       {error && <Aviso tipo="mal">{error}</Aviso>}
+    </div>
+  )
+}
+
+/** Genera (en este navegador) las dos claves para los avisos al celular. Se pegan en Cloudflare; el sistema no las guarda. */
+function ClavesAvisos() {
+  const [claves, setClaves] = useState<{ publica: string; privada: string } | null>(null)
+  const toast = useToast()
+  const copiar = (t: string) => navigator.clipboard?.writeText(t).then(() => toast('Copiado', 'Péguelo en Cloudflare.')).catch(() => undefined)
+  return (
+    <div className="bg-slate-50 p-5 rounded-3xl border border-slate-200 space-y-3" data-claves-avisos>
+      <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2"><i className="fa-solid fa-mobile-screen-button text-industrial-red" />Avisos al celular (configuración, una sola vez)</h4>
+      <p className="text-xs text-slate-600">Para que los avisos lleguen al celular hacen falta dos claves. Genérelas aquí y péguelas en Cloudflare (Settings → Variables and Secrets) como
+        <b> VAPID_PUBLICA</b> y <b>VAPID_PRIVADA</b> (esta última como <i>Secret</i>). No se guardan en el sistema ni se envían a ningún lado. Si ya están puestas en Cloudflare, <b>no</b> genere otras: los equipos ya activados dejarían de recibir avisos.
+        Los pasos completos están en docs/AVISOS_CELULAR.md.</p>
+      {!claves && <button type="button" className="btn-gris" onClick={async () => setClaves(await generarClavesAvisos())}><i className="fa-solid fa-wand-magic-sparkles" />Generar claves</button>}
+      {claves && <div className="space-y-2">
+        {([['VAPID_PUBLICA', claves.publica], ['VAPID_PRIVADA', claves.privada]] as const).map(([n, v]) => (
+          <div key={n} className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black w-28">{n}</span>
+            <input readOnly className="campo-texto flex-1 min-w-0 font-mono text-[11px]" value={v} aria-label={n} onFocus={e => e.target.select()} />
+            <button type="button" className="btn-gris text-xs" onClick={() => copiar(v)}><i className="fa-solid fa-copy" />Copiar</button>
+          </div>
+        ))}
+        <Aviso tipo="alerta">Copie las dos ahora: al salir de esta pantalla se pierden (puede generar otras, pero tendría que cambiarlas en Cloudflare).</Aviso>
+      </div>}
     </div>
   )
 }
