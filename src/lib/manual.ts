@@ -164,7 +164,7 @@ export const MANUAL: Grupo[] = [
     { id: 'com_flujo', titulo: 'Una compra de principio a fin', icono: 'fa-cart-shopping', roles: ['compras', 'maestro', 'gerente'], ruta: '/compras',
       para: 'Todo lo que se compra pasa por aquí.',
       flujo: ['Solicitud', 'Cotizaciones', 'Elegir', 'Aprobación', 'OC Alpwin', 'Recepción', 'Factura XML'],
-      pasos: ['Para saber qué pedir: pestaña Análisis: cuánto comprar.', 'La solicitud llega de la OT, de bodega o la crea compras.', 'Agregue una cotización por proveedor (o invítelos a cotizar en el portal).', 'Elija la mejor.', 'Recepción: entra sola a bodega.', 'Factura: cargue el XML y escriba la OC de Alpwin.'],
+      pasos: ['Para saber qué pedir: pestaña Análisis: cuánto comprar.', 'La solicitud llega de la OT, de bodega o la crea compras.', 'Agregue una cotización por proveedor (o invítelos a cotizar en el portal).', 'Elija la mejor.', 'Recepción: marque con visto lo que llegó (vienen todos marcados; quite el visto a lo que no llegó o use Todo / Nada). Si de un ítem llega una parte, ponga esa cantidad. Lo que no llegó queda pendiente (Recibido parcial) y se recibe después. Lo del kardex entra solo a bodega.', 'Factura: cargue el XML y escriba la OC de Alpwin.'],
       ojo: ['Hasta $500 aprueba compras; más, solo el maestro (en la elección por línea cuenta el total de todo).', 'Servicio de reparación: la pieza entra al kardex cuando vuelve.'] },
     { id: 'com_por_linea', titulo: 'Un proveedor para cada repuesto', icono: 'fa-code-branch', roles: ['compras', 'maestro', 'gerente'], ruta: '/compras',
       para: 'Cuando un repuesto es más barato con un proveedor y otro con otro.',

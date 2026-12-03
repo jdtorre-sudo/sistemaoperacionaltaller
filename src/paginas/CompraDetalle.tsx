@@ -289,12 +289,18 @@ function ModalRecepcion({ sol, lineas, onCerrar, onGuardado }: { sol: string; li
   const pend = lineas.filter(l => Number(l.pendiente) > 0)
   const [v, setV] = useState({ fecha: hoyISO(), documento: '', e2: '', observacion: '', costo: false })
   const [cant, setCant] = useState<Record<string, string>>(() => Object.fromEntries(pend.map(l => [l.id, String(l.pendiente)])))
+  // Visto "Llegó" por ítem: lo que no se marca no se recibe ahora (queda pendiente)
+  const [llego, setLlego] = useState<Record<string, boolean>>(() => Object.fromEntries(pend.map(l => [l.id, true])))
   const [ocupado, setOcupado] = useState(false)
+  const marcarTodo = (si: boolean) => setLlego(Object.fromEntries(pend.map(l => [l.id, si])))
+  const nLlego = pend.filter(l => llego[l.id] && (pNum(cant[l.id]) || 0) > 0).length
   async function guardar() {
-    msg.limpiar(); setOcupado(true)
+    msg.limpiar()
+    if (!nLlego) { msg.mal('Marque con visto al menos un ítem que llegó (con su cantidad).'); return }
+    setOcupado(true)
     try {
       const r = await accion('recibir_compra', { p: { solicitud_id: sol, fecha: v.fecha, documento: v.documento, e2: v.e2, observacion: v.observacion, actualizar_costo: v.costo,
-        items: pend.map(l => ({ linea_id: l.id, cantidad: String(pNum(cant[l.id]) || 0) })) } })
+        items: pend.filter(l => llego[l.id] && (pNum(cant[l.id]) || 0) > 0).map(l => ({ linea_id: l.id, cantidad: String(pNum(cant[l.id])) })) } })
       await onGuardado(r); onCerrar()
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
@@ -306,10 +312,16 @@ function ModalRecepcion({ sol, lineas, onCerrar, onGuardado }: { sol: string; li
         <Campo etiqueta="Factura / guía"><input className="campo-texto" value={v.documento} onChange={e => setV({ ...v, documento: e.target.value })} /></Campo>
         <Campo etiqueta="E2 (Alpwin)"><input className="campo-texto" value={v.e2} onChange={e => setV({ ...v, e2: e.target.value })} /></Campo>
       </div>
-      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="text-left py-1">Línea</th><th className="text-right">Pendiente</th><th className="text-right">Llega ahora</th></tr></thead>
-        <tbody>{pend.map(l => <tr key={l.id} className="border-t border-slate-100"><td className="py-1.5">{l.descripcion}{l.articulo_id && <span className="text-emerald-700 text-[10px] block">entra al kardex</span>}</td><td className="text-right">{fN(l.pendiente)} {l.unidad}</td>
-          <td className="text-right"><input aria-label={`Cantidad ${l.descripcion}`} className="campo-texto w-24 text-right !py-1 inline-block" inputMode="decimal" value={cant[l.id]} onChange={e => setCant({ ...cant, [l.id]: e.target.value })} /></td></tr>)}</tbody></table>
-      <p className="text-[11px] text-slate-500">Si llega una parte, ponga solo lo que llegó: la compra queda “Recibido parcial” hasta completar.</p>
+      <div className="flex items-center gap-2 text-xs"><span className="font-bold text-slate-600">¿Qué llegó?</span>
+        <button type="button" className="btn-gris !py-0.5 !px-2 text-[11px]" onClick={() => marcarTodo(true)}>Todo</button>
+        <button type="button" className="btn-gris !py-0.5 !px-2 text-[11px]" onClick={() => marcarTodo(false)}>Nada</button>
+        <span className="text-slate-500">{nLlego} de {pend.length} ítem(s) llegan ahora</span></div>
+      <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="w-14 text-left py-1">Llegó</th><th className="text-left py-1">Línea</th><th className="text-right">Pendiente</th><th className="text-right">Llega ahora</th></tr></thead>
+        <tbody>{pend.map(l => <tr key={l.id} data-recibir={l.descripcion} className={'border-t border-slate-100 ' + (llego[l.id] ? '' : 'opacity-60')}>
+          <td><input type="checkbox" className="w-5 h-5 accent-industrial-blue" aria-label={`Llegó ${l.descripcion}`} checked={!!llego[l.id]} onChange={e => setLlego({ ...llego, [l.id]: e.target.checked })} /></td>
+          <td className="py-1.5">{l.descripcion}{l.articulo_id && <span className="text-emerald-700 text-[10px] block">entra al kardex</span>}</td><td className="text-right">{fN(l.pendiente)} {l.unidad}</td>
+          <td className="text-right">{llego[l.id] ? <input aria-label={`Cantidad ${l.descripcion}`} className="campo-texto w-24 text-right !py-1 inline-block" inputMode="decimal" value={cant[l.id]} onChange={e => setCant({ ...cant, [l.id]: e.target.value })} /> : <span className="text-amber-700 font-bold">No llegó · sigue pendiente</span>}</td></tr>)}</tbody></table>
+      <p className="text-[11px] text-slate-500">Quite el visto a lo que no llegó. Si de un ítem llega solo una parte, ponga esa cantidad. Lo que falta queda pendiente y la compra queda “Recibido parcial” hasta completar.</p>
       {tiene('ver_costos') && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.costo} onChange={e => setV({ ...v, costo: e.target.checked })} />Actualizar el costo del kardex con el precio de esta compra</label>}
       <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
       {msg.vista}

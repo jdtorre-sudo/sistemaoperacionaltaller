@@ -43,6 +43,21 @@ async function ingresar(p, usuario) {
   await pc.reload(); await pc.waitForSelector('[data-division]')
   await foto(pc, 'despues')
 
+  // Recepción: llega un faro y el otro no
+  await pc.click('button:has-text("Registrar recepción")')
+  await pc.waitForSelector('[data-recibir]')
+  ok(await pc.locator('[role=dialog] input[aria-label="Llegó FARO POSTERIOR LH"]').isChecked(), 'en la recepción todo viene marcado como llegado')
+  await pc.uncheck('[role=dialog] input[aria-label="Llegó FARO POSTERIOR LH"]')
+  ok(await pc.locator('[role=dialog] >> text=No llegó · sigue pendiente').count() === 1, 'al quitar el visto dice que sigue pendiente')
+  await pc.click('[role=dialog] button:has-text("Nada")')
+  await pc.click('[role=dialog] button:text-is("Recibir")'); await pc.waitForSelector('text=Marque con visto al menos un ítem')
+  ok(true, 'sin nada marcado no deja recibir')
+  await pc.check('[role=dialog] input[aria-label="Llegó FARO POSTERIOR RH"]')
+  await foto(pc, 'recepcion_por_item')
+  await pc.click('[role=dialog] button:text-is("Recibir")'); await pc.waitForSelector('text=Recepción registrada')
+  ok(sql("select estado from compras_solicitudes where justificacion = 'Parcial'") === 'recibido_parcial', 'queda “Recibido parcial”')
+  ok(sql("select string_agg(descripcion || '=' || _pendiente_linea(l.id)::int, ',' order by descripcion) from compras_lineas l join compras_solicitudes s on s.id = l.solicitud_id where s.justificacion = 'Parcial' and not l.anulado") === 'FARO POSTERIOR LH=6,FARO POSTERIOR RH=0', 'llegó el RH completo; el LH sigue pendiente (6)')
+
   ok(!errores.length, 'sin errores en la página' + (errores.length ? ': ' + errores.join(' | ') : ''))
   await nav.close(); console.log('PRUEBA 046 NAVEGADOR OK')
 })().catch(e => { console.error(e); process.exit(1) })
