@@ -44,6 +44,8 @@ function archivoPrueba() {
   ok(!(await p.isVisible('[data-costo-km]')), 'y no puede entrar por la dirección')
   await p.context().clearCookies(); await p.evaluate(() => localStorage.clear())
 
+  sql("insert into articulos(id_kardex, codigo, nombre, tipo) values ('K-049', 'FLT-INV049', 'FILTRO DE PRUEBA 049', 'CONTABLE') on conflict (id_kardex) do nothing")
+  sql("insert into articulos(id_kardex, codigo, nombre, tipo) values ('K-049X', 'MC011', 'MATERIAL SIN INVENTARIO', 'EXTRACONTABLE') on conflict (id_kardex) do nothing")
   await ingresar(p, 'admin')
   await p.click('[data-capsula="costo_km"]')
   await p.waitForSelector('text=todavía no tiene datos')
@@ -72,6 +74,16 @@ function archivoPrueba() {
   await p.reload(); await p.frameLocator('[data-costo-km]').locator('#saveSt:has-text("Datos al")').waitFor({ timeout: 60000 })
   await p.frameLocator('[data-costo-km]').locator('#tabs1 button[data-t="e_prem"]').click()
   ok(await p.frameLocator('[data-costo-km]').locator('#pMin').inputValue() === '11', 'al volver a entrar mantiene el cambio')
+  // 049: inventario = artículos contables del kardex; compra para stock sin código contable = gasto
+  const f2 = p.frameLocator('[data-costo-km]')
+  await f2.locator('#saveSt:has-text("Datos al")').waitFor()
+  const cls = await p.frames().find(f => f.url().includes('costo-km.html')).evaluate(() => {
+    const fila = (cc, cod) => ['2026-11-10', '1', cc, cod, 'x', 'GERONIMO ONETO GERONETO S.A.', 'MANTENIMIENTO CAMIONES', 50, '', 1, '', '', 50, 'U']
+    return { inv: INV ? INV.size : 0, contable: ocClass(fila('DP', 'FLT-INV049')).cat, sinCodigo: ocClass(fila('DP', 'MC011')).cat, minus: ocClass(fila('DP', 'flt-inv049')).cat }
+  })
+  ok(cls.inv >= 1, 'el tablero lee los códigos contables del kardex (' + cls.inv + ')')
+  ok(cls.contable === 'INV. RECIBIDO' && cls.minus === 'INV. RECIBIDO', 'OC a DP genérico con código contable = inventario recibido')
+  ok(cls.sinCodigo === 'CORRECTIVO', 'OC a DP genérico sin código de inventario (ej. GERONETO) = gasto (' + cls.sinCodigo + ')')
   ok(!errores.length, 'sin errores en la página ' + errores.join(' | '))
   await nav.close()
   console.log('PRUEBA 048 OK')

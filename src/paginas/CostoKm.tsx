@@ -29,6 +29,13 @@ export async function guardarCostoKm(datos: unknown) {
 }
 
 /** Saca los datos de un HTML del tablero guardado con "Guardar HTML con datos" (o de un respaldo .json). */
+/** Códigos de los artículos contables del kardex: lo único que el tablero cuenta como inventario (049). */
+export async function codigosInventario(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('costo_km_codigos_inventario')
+  if (error) throw error
+  return (data as string[]) || []
+}
+
 export function datosDeArchivo(texto: string): any {
   const m = /<script type="application\/json" id="db">([\s\S]*?)<\/script>/.exec(texto)
   const json = (m ? m[1] : texto).trim()
@@ -50,7 +57,8 @@ export default function CostoKm() {
     // El tablero (en el iframe) llama a estas dos funciones de la página que lo contiene
     ;(window as any).costoKm = {
       leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
-      guardar: async (d: unknown) => { await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) }
+      guardar: async (d: unknown) => { await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) },
+      codigosInventario
     }
     return () => { delete (window as any).costoKm }
   }, [])

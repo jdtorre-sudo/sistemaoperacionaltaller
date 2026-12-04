@@ -176,7 +176,8 @@ function setSaveStatus(st,msg){ const el=document.getElementById('saveSt'); if(!
   el.className='small '+(st==='ok'?'good':st==='bad'?'bad':'mut'); el.textContent=msg; el.title= st==='bad'?'El navegador no permitió guardar. Usa "Guardar HTML con datos" para no perder lo cargado.':'Los cambios quedan guardados en este navegador. Para compartirlos usa "Guardar HTML con datos".'; }
 async function loadState(){
   let emb=null, loc=null;
-  if(SRV){ emb = await SRV.leer(); if(emb) emb.updated = emb.updated || emb._guardado || null; }
+  if(SRV){ emb = await SRV.leer(); if(emb) emb.updated = emb.updated || emb._guardado || null;
+    try{ if(SRV.codigosInventario) INV = new Set((await SRV.codigosInventario()).map(c=>String(c).trim().toUpperCase())); }catch(e){ console.warn('kardex',e); INV=null; } }
   else {
   try{ const t=document.getElementById('db').textContent.trim(); if(t && !t.startsWith('/*')) emb=JSON.parse(t);}catch(e){console.warn(e)}
   try{ const t=await idbGet('S'); if(t) loc=JSON.parse(t);}catch(e){console.warn('IndexedDB',e)}
@@ -289,19 +290,29 @@ const OC_COLS=['CORRECTIVO','PREVENTIVO','LAVADO','G. INSUMOS TALLER','LLANTAS',
 const CAT_LAB={'INV. RECIBIDO':'Inventario recibido – Plataformas','INV. RECIBIDO MONT':'Inventario recibido – Montacargas','MONTACARGAS':'Montacargas – directo'};
 /* Regla por partida presupuestaria (desde el mes configurado en Parámetros):
    1) partida  2) centro de costo  3) código de producto.
-   MANTENIMIENTO CAMIONES + DP genérico = inventario recibido (entra al gasto por S3);
+   MANTENIMIENTO CAMIONES + DP genérico = inventario recibido (entra al gasto por S3) si el código es contable en el kardex;
+     sin código de inventario (no contable) = gasto según el código;
    MANTENIMIENTO CAMIONES + vehículo específico = correctivo / preventivo / lavado según el código. */
 const PARTIDAS=[[/MANTENIMIENTO\s+CAMION/,'CAMIONES'],[/INSUMOS\s+TALLER/,'G. INSUMOS TALLER'],[/ALQUILER.*TALLER/,'ALQUILER TALLER'],[/MONTACARGA/,'MONTACARGAS'],[/LLANTA/,'LLANTAS']];
+/* Inventario = artículos CONTABLES del kardex del sistema (049). Dentro del sistema, una OC a un centro de costo genérico
+   cuenta como inventario recibido solo si su código es contable en el kardex; si no tiene código de inventario
+   (ej. materiales de GERONETO) es gasto: correctivo / preventivo / lavado según su código. Fuera del sistema (HTML suelto) sigue la regla anterior. */
+let INV=null;
+const esInventario=code=> (INV && INV.size) ? INV.has(String(code??'').trim().toUpperCase()) : true;
 const ccGenerico=cc=>/^[A-Z]+$/.test(String(cc).trim().toUpperCase());   // "DP", "DR", "DC" sin número = genérico
 function usaPartida(r){ const d=S.params.reglaPartidaDesde; return !!(d && r[0].slice(0,7)>=d && r[6]); }
 function ocClass(r){
   if(!usaPartida(r)) return {cat:ocCat(r[3]), valid:ccValid(r[2])};
   const p=String(r[6]).toUpperCase(); const hit=PARTIDAS.find(([re])=>re.test(p));
   if(!hit) return {cat:'OTRA PARTIDA', valid:true};
-  if(hit[1]==='MONTACARGAS') return {cat:(ccGenerico(r[2])||ocCat(r[3])==='INV. RECIBIDO')?'INV. RECIBIDO MONT':'MONTACARGAS', valid:true};
+  if(hit[1]==='MONTACARGAS') return {cat:((ccGenerico(r[2])||ocCat(r[3])==='INV. RECIBIDO') && esInventario(r[3]))?'INV. RECIBIDO MONT':'MONTACARGAS', valid:true};
   if(hit[1]!=='CAMIONES') return {cat:hit[1], valid:true};
-  if(ccGenerico(r[2])) return {cat:'INV. RECIBIDO', valid:true};
+  if(ccGenerico(r[2]) && esInventario(r[3])) return {cat:'INV. RECIBIDO', valid:true};
   const c=ocCat(r[3]);
+  if(ccGenerico(r[2])){   // compra para stock sin código contable en el kardex: es gasto
+    if(c==='LLANTAS' && S.params.excluirLlantas) return {cat:'LLANTAS', valid:true};
+    return {cat: c==='PREVENTIVO'?'PREVENTIVO': c==='LAVADO'?'LAVADO':'CORRECTIVO', valid:true};
+  }
   if(c==='LLANTAS' && S.params.excluirLlantas) return {cat:'LLANTAS', valid:true};   // llantas cargadas a la partida de camiones: aparte del indicador
   return {cat: c==='PREVENTIVO'?'PREVENTIVO': c==='LAVADO'?'LAVADO':'CORRECTIVO', valid: vehStatus(String(r[2]).trim().toUpperCase())==='SI'};
 }
@@ -1930,7 +1941,7 @@ function rParam(){
     <label class="chk"><input type="checkbox" id="pIns" ${P.s3Insumo?'checked':''}><span>S3: contar solo códigos marcados “Sí” en validadores de insumos (además del centro de costo válido). Así se excluyen llantas y reencauches del gasto diario.</span></label>
     <div class="row" style="margin-top:8px"><label>Usuarios de compras taller (OC)&nbsp;<input type="text" id="pUsr" value="${esc((P.usuariosOC||[]).join(', '))}" style="width:220px" placeholder="vacío = todos"></label><label>desde&nbsp;<input type="month" id="pUsrD" value="${esc(P.usuariosDesde||'')}"></label><span class="mut small">Desde ese mes solo se cuentan las OC creadas por estos usuarios (separa varios con coma); los meses anteriores toman todas las OC, como tus Excel. Hoy: ${(()=>{const c={};for(const r of S.oc){const u=r[13]||'(sin usuario)';c[u]=(c[u]||0)+1;}return Object.entries(c).map(([u,n])=>esc(u)+' '+fmt0(n)).join(' · ')})()} líneas.</span></div>
     <div class="row" style="margin-top:8px"><label>Clasificar OC por partida presupuestaria desde&nbsp;<input type="month" id="pPart" value="${esc(P.reglaPartidaDesde||'')}"></label>
-      <span class="mut small">Desde ese mes: Mantenimiento camiones + DP genérico = inventario recibido; + vehículo específico = correctivo/preventivo/lavado según código; Gastos insumos taller, Alquiler taller y Mantenimiento montacarga por su partida. Antes: clasificación por código, como tus Excel.</span></div>
+      <span class="mut small">Desde ese mes: Mantenimiento camiones + DP genérico = inventario recibido solo si el código es un artículo contable del kardex${INV&&INV.size?` (${INV.size} códigos en el sistema)`:''}; sin código de inventario = gasto (correctivo/preventivo/lavado según código); + vehículo específico = correctivo/preventivo/lavado según código; Gastos insumos taller, Alquiler taller y Mantenimiento montacarga por su partida. Antes: clasificación por código, como tus Excel.</span></div>
     <div class="row" style="margin-top:8px"><label>Meta ctvo/km de llantas&nbsp;<input type="number" step="0.0001" id="pMl" value="${P.metaLlantas??''}" style="width:110px" placeholder="sin meta"></label><span class="mut small">Opcional. El costo por km de llantas = (OC de llantas + salidas de bodega de llantas de la flota) ÷ km. Las llantas de montacargas van aparte.</span></div>
     <label class="chk"><input type="checkbox" id="pLl" ${P.excluirLlantas?'checked':''}><span>Llantas aparte: las llantas y reencauches (OC de llantas y salidas de bodega tipo LLANTAS) no entran al gasto del indicador $/km. Se muestran aparte.</span></label>
     <label class="chk"><input type="checkbox" id="pKm" ${P.kmSoloSI?'checked':''}><span>Km: sumar solo los vehículos marcados SI en la tabla de centros de costo (desmarcado = todos los vehículos del reporte de Hunter, como el Excel anterior).</span></label>
