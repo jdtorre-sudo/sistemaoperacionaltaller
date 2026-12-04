@@ -42,7 +42,7 @@ async function cotizar(p, proveedor, precios) {
   await dlg(pc).locator('text=Artículo del kardex').waitFor(); ok(true, 'reconoce el artículo del kardex')
   await dlg(pc).locator('button:has-text("+ Agregar línea")').click()
   await dlg(pc).locator('[data-linea="1"] input[aria-label="Artículo o descripción"]').fill('Servicio de torno de volante')
-  await dlg(pc).locator('[data-linea="1"] input[aria-label="Unidad"]').fill('SERV')
+  await dlg(pc).locator('[data-linea="1"] select[aria-label="Medida"]').selectOption('GL')
   await dlg(pc).locator('.etiqueta:has-text("justificación") + input').fill('No hay filtros en bodega')
   await foto(pc, 'pedir_desde_ot')
   await dlg(pc).locator('button:has-text("Enviar a compras")').click(); await pc.waitForSelector('text=Compra pedida')

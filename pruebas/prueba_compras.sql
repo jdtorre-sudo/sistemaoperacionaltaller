@@ -15,7 +15,7 @@ update ordenes_trabajo set inmovilizado = true where id_local = '77777777-0000-0
 \set ot '(select id from ordenes_trabajo where id_local=''77777777-0000-0000-0000-000000000001'')'
 select guardar_solicitud_compra(jsonb_build_object('orden_trabajo_id', :ot, 'tipo', 'repuesto', 'justificacion', 'No hay filtros en bodega', 'esperando_repuestos', true,
   'lineas', jsonb_build_array(jsonb_build_object('articulo_id', 'aaaaaaaa-7777-0000-0000-000000000001', 'cantidad', 4),
-                              jsonb_build_object('descripcion', 'Servicio de torno', 'cantidad', 1, 'unidad', 'SERV'))))->>'numero' as sc1;
+                              jsonb_build_object('descripcion', 'Servicio de torno', 'cantidad', 1, 'unidad', 'UND'))))->>'numero' as sc1;
 \set sc '(select id from compras_solicitudes where orden_trabajo_id=(select id from ordenes_trabajo where id_local=''77777777-0000-0000-0000-000000000001''))'
 do $$ begin
   assert (select estado from ordenes_trabajo where id_local = '77777777-0000-0000-0000-000000000001') = 'esperando_repuestos', 'la OT espera repuestos';

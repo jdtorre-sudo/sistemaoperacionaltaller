@@ -6,7 +6,7 @@ import { useSesion } from '../lib/sesion'
 import { cargarCatalogos } from '../lib/catalogos'
 import { fecha, nombreTaller } from '../lib/formato'
 import { fM, fN, leerSaldos, type SaldoArticulo } from '../lib/inventario'
-import { PRIORIDADES, TIPOS_COMPRA, accion, estadoCompra, leerCompras, nombreTipoCompra, type Compra } from '../lib/compras'
+import { MEDIDAS_COMPRA, PRIORIDADES, TIPOS_COMPRA, medidaCompra, accion, estadoCompra, leerCompras, nombreTipoCompra, type Compra } from '../lib/compras'
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { supabase } from '../lib/supabase'
@@ -121,7 +121,7 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
   useEffect(() => { if (inicial?.c.id) supabase.from('compras_solicitudes').select('proveedor_id').eq('id', inicial.c.id).single().then(r => setProveedor((r.data as R)?.proveedor_id || '')) }, [])
   const [v, setV] = useState({ tipo: inicial?.c.tipo || (sugeridas?.length ? 'insumo' : 'repuesto'), prioridad: inicial?.c.prioridad || (ot?.inmovilizado ? 'alta' : 'media'), taller: inicial?.c.taller || '',
     vehiculo_id: inicial?.c.vehiculo_id || '', justificacion: inicial?.c.justificacion || (sugeridas?.length ? 'Reposición sugerida por el análisis de compras (consumo, tiempo de entrega y mantenimientos próximos)' : ''), esperando: !!ot && ot.estado !== 'esperando_repuestos' })
-  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: l.unidad, observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia('insumo'), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
+  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: medidaCompra(l.unidad), observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia('insumo'), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
   useEffect(() => {
     leerSaldos().then(setArts).catch(() => setArts([]))
     cargarCatalogos().then(c => setVehs((c as any).vehiculos?.map((x: R) => ({ id: x.id, codigo: x.codigo })) || [])).catch(() => undefined)
@@ -181,7 +181,10 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
           <div key={i} className="grid grid-cols-12 gap-2 items-center" data-linea={i}>
             <input aria-label="Artículo o descripción" className={"campo-texto col-span-12 " + (conUnidad ? "md:col-span-3" : "md:col-span-5")} list="dl-art-compra" placeholder="Artículo del kardex o descripción libre (servicio, herramienta…)" value={l.texto} onChange={e => poner(i, 'texto', e.target.value)} />
             <input aria-label="Cantidad" className="campo-texto col-span-3 md:col-span-1 text-right" inputMode="decimal" value={l.cantidad} onChange={e => poner(i, 'cantidad', e.target.value)} />
-            <input aria-label="Unidad" className="campo-texto col-span-2 md:col-span-1" value={l.unidad} onChange={e => poner(i, 'unidad', e.target.value.toUpperCase())} />
+            <select aria-label="Medida" className="campo-texto col-span-2 md:col-span-1 !px-1" value={l.unidad} onChange={e => poner(i, 'unidad', e.target.value)}>
+              {MEDIDAS_COMPRA.map(m => <option key={m.k} value={m.k}>{m.n}</option>)}
+              {!MEDIDAS_COMPRA.some(m => m.k === l.unidad) && <option value={l.unidad}>{l.unidad} (antes)</option>}
+            </select>
             <select aria-label="Tipo de la línea" className="campo-texto col-span-3 md:col-span-2 !px-1" value={l.tipo} onChange={e => poner(i, 'tipo', e.target.value)}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select>
             {conUnidad && <input aria-label="Para qué unidad" className="campo-texto col-span-4 md:col-span-2" list="dl-veh-compra" placeholder="Unidad (ej. DP176)" value={l.veh} onChange={e => poner(i, 'veh', e.target.value.toUpperCase())} />}
             <input aria-label="Observación" className={"campo-texto md:col-span-2 " + (conUnidad ? "col-span-7" : "col-span-3")} placeholder="Marca, medida, nota…" value={l.observacion} onChange={e => poner(i, 'observacion', e.target.value)} />

@@ -15,6 +15,16 @@ export const TIPOS_COMPRA = [
   { k: 'repuesto', n: 'Repuesto' }, { k: 'insumo', n: 'Insumo' }, { k: 'herramienta', n: 'Herramienta' },
   { k: 'epp', n: 'EPP (protección personal)' }, { k: 'servicio', n: 'Servicio' }, { k: 'reparacion', n: 'Servicio de reparación (repuesto para stock)' }, { k: 'otro', n: 'Otro' }
 ]
+/** Medida de lo que se pide en una línea (050): unidades, litros o galones. */
+export const MEDIDAS_COMPRA = [{ k: 'UND', n: 'Unidades' }, { k: 'LT', n: 'Litros' }, { k: 'GL', n: 'Galones' }]
+/** Lleva una medida escrita a mano (UNIDAD, LITROS, GAL…) a UND, LT o GL; si no se reconoce, la deja como está. */
+export function medidaCompra(t?: string | null) {
+  const x = String(t || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '')
+  if (!x || /^(U|UN|UND|UNDS|UNID|UNIDAD|UNIDADES)$/.test(x)) return 'UND'
+  if (/^(L|LT|LTS|LTR|LITRO|LITROS)$/.test(x)) return 'LT'
+  if (/^(GL|GLS|GAL|GALON|GALONES)$/.test(x)) return 'GL'
+  return x
+}
 export const nombreTipoCompra = (k: string) => TIPOS_COMPRA.find(e => e.k === k)?.n || k
 export const PRIORIDADES = [{ k: 'alta', n: 'Alta' }, { k: 'media', n: 'Media' }, { k: 'baja', n: 'Baja' }]
 export const ORIGENES: Record<string, string> = { ot: 'Desde la OT', bodega: 'Bodega', manual: 'Manual' }

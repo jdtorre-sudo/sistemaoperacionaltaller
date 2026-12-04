@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 049. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 050. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -957,7 +957,7 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `articulo_id` | uuid | no |  |
 | `descripcion` | text | sí |  |
 | `cantidad` | numeric(14,3) | sí |  |
-| `unidad` | text | sí |  |
+| `unidad` | text | sí | Medida de lo que se pide: UND (unidades), LT (litros) o GL (galones). Desde el 050; líneas anteriores pueden tener otra. |
 | `observacion` | text | no |  |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
