@@ -298,6 +298,14 @@ export const MANUAL: Grupo[] = [
       ojo: ['Solo se programa y se paga lo que tiene OC. Lo que sube el proveedor entra en gestión hasta que compras lo acepte y tenga OC.', 'A = pagar primero (rojo), B = normal (amarillo), C = puede esperar (gris).'] }
   ] },
 
+  { titulo: 'Costo por kilómetro', icono: 'fa-chart-line', fichas: [
+    { id: 'costo_km', titulo: 'Costo de mantenimiento vs km', icono: 'fa-chart-line', roles: ['maestro'], ruta: '/costo-km',
+      para: 'El mismo tablero de costo por km que usaba como archivo HTML, ahora dentro del sistema y solo para el maestro.',
+      flujo: ['Primera vez: Cargar datos desde un HTML', 'Cargar archivos (OC, S3, E2, Hunter)', 'Se guarda solo', 'Ver resumen, carros, sistemas, gerencia'],
+      pasos: ['Inicio → Gestión → Costo mnto. vs km.', 'Solo la primera vez: toque Cargar datos desde un HTML y elija su archivo Costo_Mnto_vs_Km.html (el último que guardó). Sus datos pasan al sistema.', 'Desde ahí use el tablero como siempre: Cargar archivos, los dos ambientes (1 · Costo por km por edad, 2 · Análisis del gasto diario), las pestañas, premisas y parámetros.', 'Todo lo que cargue o cambie se guarda solo en el sistema (arriba dice “✓ Guardado en el sistema”).'],
+      ojo: ['Nadie más lo ve: ni la cápsula ni los datos (la base solo se los entrega al maestro).', 'Ya no hace falta “Guardar HTML con datos”; el botón sigue ahí por si quiere una copia para enviar.', 'Los cálculos son los mismos del archivo original.', 'Necesita internet: las gráficas y la lectura de Excel se cargan desde internet, igual que el archivo.'] }
+  ] },
+
   { titulo: 'Proveedores externos', icono: 'fa-handshake', fichas: [
     { id: 'portal', titulo: 'Su portal de proveedor', icono: 'fa-handshake', roles: ['proveedor'], ruta: '/proveedor',
       para: 'Cotizar lo que le pedimos, enviar proformas, informar avances, subir su factura y ver sus pagos.',

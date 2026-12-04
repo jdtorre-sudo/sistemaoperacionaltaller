@@ -9,7 +9,7 @@ const GRUPOS: { n: string; icono: string; k: string[] }[] = [
   { n: 'Flota y control', icono: 'fa-truck-fast', k: ['flota', 'actas'] },
   { n: 'Bodega y compras', icono: 'fa-boxes-stacked', k: ['bodega', 'bodega_soldadura', 'bodega_controlistas', 'inventarios', 'compras'] },
   { n: 'Personal', icono: 'fa-users-gear', k: ['perfil', 'produccion', 'tempario', 'historial', 'calendario', 'personal', 'nomina', 'contactos', 'mensajes'] },
-  { n: 'Gestión', icono: 'fa-chart-pie', k: ['ventas', 'cartera', 'tableros'] },
+  { n: 'Gestión', icono: 'fa-chart-pie', k: ['ventas', 'cartera', 'tableros', 'costo_km'] },
   { n: 'Sistema', icono: 'fa-gear', k: ['portal', 'manual', 'maestros'] }
 ]
 
@@ -22,7 +22,7 @@ const DESC: Record<string, string> = {
   inventarios: 'Kardex: saldos, movimientos, conteos y cierre.', compras: 'Solicitudes, cotizaciones, análisis y caja chica.', perfil: 'Sus datos, su historial y su producción.',
   produccion: 'Sus horas estándar del período.', tempario: 'Horas estándar de cada trabajo.', historial: 'Los trabajos que ha hecho.', calendario: 'Vacaciones, días libres y permisos.',
   personal: 'Asistencia, ausencias, horas extras y saldos.', nomina: 'Nómina con pisos y costo de la hora hombre.', contactos: 'Teléfonos del personal del taller.', mensajes: 'Chat interno: General y mensajes privados.',
-  ventas: 'Cotizaciones a clientes externos.', cartera: 'Facturas por pagar y plan de pagos.', tableros: 'Indicadores y reportes en Excel o PDF.',
+  costo_km: 'Costo de mantenimiento por km (solo maestro).', ventas: 'Cotizaciones a clientes externos.', cartera: 'Facturas por pagar y plan de pagos.', tableros: 'Indicadores y reportes en Excel o PDF.',
   portal: 'Cotizaciones, proformas y facturas.', manual: 'Cómo usar el sistema, por tipo de usuario.', maestros: 'Catálogos, usuarios y parámetros.'
 }
 

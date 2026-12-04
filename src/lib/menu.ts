@@ -53,6 +53,8 @@ export const MENU: ItemMenu[] = [
   { k: 'misrescates', n: 'Mis rescates', icono: 'fa-truck-medical', ruta: '/rescates', ver: r => r === 'tecnico' },
   { k: 'personal', n: 'Gestión de personal', icono: 'fa-users-gear', ruta: '/personal', ver: (r, t) => operan(r) || t('gestion_personal'),
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },
+  { k: 'costo_km', n: 'Costo mnto. vs km', icono: 'fa-chart-line', ruta: '/costo-km', ver: r => r === 'maestro',
+    descripcion: 'Tablero de costo de mantenimiento por kilómetro: por edad, por carro, por sistema, gasto diario y reporte a gerencia.' },
   { k: 'nomina', n: 'Nómina del taller', icono: 'fa-money-check-dollar', ruta: '/nomina', ver: r => r === 'maestro',
     descripcion: 'Pisos por el indicador de tiempo estándar, horas extras validadas, incentivos y costo de la hora hombre. Reporte mensual para RRHH.' },
   { k: 'calendario', n: 'Calendario y licencias', icono: 'fa-calendar-days', ruta: '/mi-calendario', ver: r => r === 'tecnico',

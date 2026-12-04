@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 047. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 048. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -124,6 +124,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
+- [`tablero_costo_km`](#tablero_costo_km) — Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
 - [`tarifas_tecnico`](#tarifas_tecnico) — Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
 - [`tecnicos`](#tecnicos) — Personal que ejecuta trabajos, con o sin usuario propio.
 - [`tecnicos_nomina`](#tecnicos_nomina) — Esquema de pago variable de cada técnico (solo el maestro lo ve): base, bonos por piso, incentivo nocturno.
@@ -2878,6 +2879,18 @@ Sistemas del registro de componentes y pronóstico del kardex, con sus intervalo
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## tablero_costo_km
+
+Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | integer | sí |  |
+| `datos_gz` | text | sí |  |
+| `bytes` | integer | no |  |
+| `actualizado_en` | timestamptz | sí |  |
+| `actualizado_por` | uuid | no |  |
 
 ## tarifas_tecnico
 

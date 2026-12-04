@@ -614,6 +614,15 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - **Configuración (una vez):** claves `VAPID_PUBLICA` y `VAPID_PRIVADA` (se generan en Maestros → Parámetros y clave → *Avisos al celular*), `AVISOS_CLAVE` inventada; todo en Cloudflare, y el webhook en Supabase. Guía: `docs/AVISOS_CELULAR.md`. Sin esto la campanita funciona igual; solo no suena el celular.
 - Tablas `notificaciones`, `notif_suscripciones`; funciones `mis_avisos`, `marcar_avisos_leidos`, `guardar_equipo_avisos`, `quitar_equipo_avisos`; internas `_notificar`, `_notificar_permiso`, `_notificar_rol`, `_notificar_proveedor`, `_permiso_de` (copia de `tiene_permiso` para otra persona: **si se cambia `tiene_permiso`, volver a correr el 047**).
 
+## 17e. Tablero de costo de mantenimiento vs km (048)
+
+- **Solo el maestro:** cápsula *Costo mnto. vs km* (grupo Gestión) y ruta `/costo-km`; cualquier otro rol no la ve y si escribe la dirección vuelve al inicio. La base solo entrega los datos al maestro (`costo_km_leer` / `costo_km_guardar` revisan `es_maestro()`; la tabla no se puede leer directo).
+- **Mismas condiciones:** es el mismo tablero HTML que el dueño usaba suelto (`public/costo-km.html`), con los mismos cálculos, ambientes (1 · Costo por km por edad, 2 · Análisis del gasto diario), pestañas, premisas y parámetros. Se probó con el archivo real: mismos resultados (gasto real, desvío, semáforo).
+- **Qué cambió:** los datos ya no van dentro del archivo ni en el navegador; se guardan en la tabla `tablero_costo_km` (una fila, JSON comprimido con gzip). Cada cambio en el tablero se guarda solo (1,5 s después). *Guardar HTML con datos* sigue disponible para sacar una copia.
+- **Primera carga:** botón *Cargar datos desde un HTML* (acepta el HTML guardado con datos o un respaldo `.json` del tablero).
+- **Actualizar el tablero:** si el dueño trae una versión nueva del HTML, se vuelve a convertir con el mismo procedimiento (se quita el bloque de datos y se agregan las llamadas a `window.parent.costoKm`); ver `docs/ENTREGA_TECNICA.md`.
+- Necesita internet: el tablero carga `xlsx` y `chart.js` desde cdn.jsdelivr.net, igual que el original.
+
 ## 18. Seguridad y respaldos
 
 - Reglas por rol en cada tabla (RLS) y funciones con validación propia.
@@ -664,6 +673,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Adjudicar parcial (046) | Se elige proveedor para lo que tiene precio; lo demás queda pendiente en otra SC o se rechaza con motivo |
 | — | Recepción ítem por ítem (046) | Visto “Llegó” por ítem; lo no marcado sigue pendiente |
 | — | Proveedor imprime sus proformas y cotizaciones | Con su nombre y RUC como emisor; documento del navegador (imprimir o guardar PDF) |
+| — | Tablero costo de mantenimiento vs km (048) | Solo el maestro; el mismo HTML con los mismos cálculos; los datos en la base y no dentro del archivo |
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 
