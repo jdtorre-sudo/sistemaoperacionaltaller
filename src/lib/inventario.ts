@@ -5,6 +5,7 @@ export interface SaldoArticulo {
   id: string; id_kardex: string | null; codigo: string | null; nombre: string; tipo: 'CONTABLE' | 'EXTRACONTABLE'
   maximo: number | null; minimo: number | null; ubicacion: string | null; subcentro: string | null; origen: string | null
   fecha_creacion: string | null; anulado: boolean
+  inhabilitado?: boolean; inhabilitado_motivo?: string | null; inhabilitado_en?: string | null
   saldo_inicial: number; entradas: number; salidas: number; saldo: number; ultimo_movimiento: string | null
   status_codigo: string | null; estado: 'OK' | 'SIN STOCK' | 'NEGATIVO' | 'BAJO MÍNIMO'
   costo: number | null; valor: number | null; costo_fuente: string | null; costo_revisar: string | null
@@ -74,15 +75,25 @@ export function mesesDesdeInicio(hoy: string): string[] {
 export function sumarDias(f: string, n: number) { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 export function inicioSemana(f: string) { const d = new Date(f + 'T12:00:00'); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d.toISOString().slice(0, 10) }
 
-/** Todos los artículos con su saldo (en páginas de 1000). */
-export async function leerSaldos(): Promise<SaldoArticulo[]> {
+/** Todos los artículos con su saldo (en páginas de 1000). Los códigos inhabilitados (051) solo con conInhabilitados. */
+export async function leerSaldos(conInhabilitados = false): Promise<SaldoArticulo[]> {
   const filas: SaldoArticulo[] = []
   for (let desde = 0; ; desde += 1000) {
     const datos = ok(await supabase.from('v_saldos_articulo').select('*').eq('anulado', false).order('nombre').range(desde, desde + 999)) as SaldoArticulo[]
     filas.push(...datos.map(r => ({ ...r, saldo: Number(r.saldo), saldo_inicial: Number(r.saldo_inicial), entradas: Number(r.entradas), salidas: Number(r.salidas), costo: r.costo === null ? null : Number(r.costo), valor: r.valor === null ? null : Number(r.valor) })))
     if (datos.length < 1000) break
   }
-  return filas
+  return conInhabilitados ? filas : filas.filter(r => !r.inhabilitado)
+}
+
+/** Inhabilita un código (queda en rojo, con motivo; no se borra) o lo vuelve a habilitar (051). */
+export async function inhabilitarArticulo(id: string, motivo: string) {
+  const { error } = await supabase.rpc('inhabilitar_articulo', { p_id: id, p_motivo: motivo })
+  if (error) throw new Error(mensajeError(error))
+}
+export async function habilitarArticulo(id: string) {
+  const { error } = await supabase.rpc('habilitar_articulo', { p_id: id })
+  if (error) throw new Error(mensajeError(error))
 }
 
 export async function leerSaldoDe(id: string): Promise<SaldoArticulo | null> {

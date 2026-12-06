@@ -64,7 +64,7 @@ export default function Inventarios() {
   const pidiendo = useRef(false)
 
   const recargar = useCallback(async () => {
-    try { setError(null); setSaldos(await leerSaldos()) } catch (e) { setError((e as Error).message) } finally { setCargando(false) }
+    try { setError(null); setSaldos(await leerSaldos(true)) } catch (e) { setError((e as Error).message) } finally { setCargando(false) }
   }, [])
   const recargarFoto = useCallback(async () => {
     try { const f = await cargarFoto(); setFoto(f) } catch (e) { setError(mensajeError(e)) }

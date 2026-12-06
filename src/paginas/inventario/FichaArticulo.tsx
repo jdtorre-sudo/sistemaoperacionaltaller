@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, ok } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
-import { buscarMovimientos, fD, fM, fN, leerSaldoDe, pNum, type Movimiento, type SaldoArticulo } from '../../lib/inventario'
+import { buscarMovimientos, fD, fM, fN, habilitarArticulo, inhabilitarArticulo, leerSaldoDe, pNum, type Movimiento, type SaldoArticulo } from '../../lib/inventario'
 import { hoyISO } from '../../lib/formato'
 import { Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../../components/ui'
 import { PildoraTipo } from '../../components/TablaKardex'
@@ -52,16 +52,40 @@ export function FichaArticulo({ id, onCerrar, onGuardado }: { id: string | null;
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
 
+  async function cambiarHabilitado() {
+    if (!art) return
+    msg.limpiar()
+    let motivo = ''
+    if (!art.inhabilitado) {
+      motivo = (window.prompt(`Inhabilitar el código ${art.codigo || ''} · ${art.nombre}\n\nNo se borra: queda en rojo y ya no recibe entradas, salidas ni pedidos de compra.\nEscriba el motivo:`) || '').trim()
+      if (!motivo) return
+    } else if (!window.confirm(`¿Volver a habilitar ${art.codigo || ''} · ${art.nombre}?`)) return
+    setOcupado(true)
+    try {
+      if (art.inhabilitado) await habilitarArticulo(art.id); else await inhabilitarArticulo(art.id, motivo)
+      toast(art.inhabilitado ? 'Código habilitado' : 'Código inhabilitado', art.nombre)
+      setArt(await leerSaldoDe(art.id)); await onGuardado()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+
   let corrido = art?.saldo_inicial ?? 0
   return (
     <Modal titulo={id ? (art?.nombre || 'Artículo') : 'Nuevo artículo'} icono="fa-box" onCerrar={onCerrar} ancho="max-w-5xl"
       pie={<>
         <button type="button" className="btn-gris" onClick={onCerrar}>Cerrar</button>
+        {puede && art && (art.inhabilitado
+          ? <button type="button" className="btn-gris" disabled={ocupado} onClick={() => void cambiarHabilitado()} data-habilitar><i className="fa-solid fa-rotate-left" />Volver a habilitar</button>
+          : <button type="button" className="btn-peligro" disabled={ocupado} onClick={() => void cambiarHabilitado()} data-inhabilitar><i className="fa-solid fa-ban" />Inhabilitar código</button>)}
         {puede && <button type="button" className="btn-rojo" disabled={ocupado} onClick={() => void guardar()}><i className="fa-solid fa-floppy-disk" />Guardar</button>}
       </>}>
       {id && !art && <Cargando />}
       {(!id || art) && (
         <>
+          {art?.inhabilitado && (
+            <div className="rounded-xl border border-red-300 bg-red-50 text-red-700 px-3 py-2 text-sm" data-inhabilitado>
+              <i className="fa-solid fa-ban mr-2" /><b>Código inhabilitado</b>{art.inhabilitado_en ? ` desde el ${fD(art.inhabilitado_en.slice(0, 10))}` : ''}: {art.inhabilitado_motivo || 'sin motivo'}. No recibe entradas, salidas ni pedidos de compra; su historia queda guardada.
+            </div>
+          )}
           {art && (
             <div className="flex flex-wrap gap-2 items-center">
               <PildoraTipo tipo={art.tipo} />

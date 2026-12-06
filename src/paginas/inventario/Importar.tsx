@@ -48,7 +48,7 @@ export default function Importar() {
       const { verificacion } = await importarKardex(archivo.datos, archivo.nombre, rpc, (t, p) => setAvance({ t, p }))
       // Reporte completo: saldo de cada artículo antes (archivo) y después (base)
       const antes = saldosKardex(archivo.datos)
-      const despues = await leerSaldos()
+      const despues = await leerSaldos(true)
       const porId = new Map(despues.filter(s => s.id_kardex).map(s => [s.id_kardex as string, s]))
       const items = new Map((archivo.datos.items as { id: string; cod?: string; art?: string; tipo?: string; del?: boolean }[]).filter(i => !i.del).map(i => [i.id, i]))
       const filas: FilaVerif[] = Object.entries(antes).map(([id, a]) => {

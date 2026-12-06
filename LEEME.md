@@ -302,6 +302,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/048_costo_km.sql` → **Run** (tablero de costo por km, solo maestro). Luego en el sistema: Costo mnto. vs km → *Cargar datos desde un HTML* con su archivo. Para probar: `CHART_JS=/ruta/chart.umd.js node pruebas/prueba_048.cjs`.
    Y otra con `base_de_datos/049_costo_km_inventario.sql` → **Run** (en el tablero, inventario = solo artículos contables del kardex; lo demás es gasto). Se prueba con la misma `prueba_048.cjs`.
    Y otra con `base_de_datos/050_medida_compras.sql` → **Run** (medida Unidades / Litros / Galones en la solicitud de compra). Para probar: `psql … -f pruebas/prueba_050.sql`.
+   Y otra con `base_de_datos/051_conteo_formal_e_inhabilitar.sql` → **Run** (inhabilitar códigos y conteo con fecha de corte). Después, una sola vez, el archivo **privado** `051b_conteo_04-12-2026_PRIVADO.sql` (no se sube a GitHub) → **Run**: deja el conteo del 04/12 por aprobar en Inventarios → Conteos. Para probar: `prueba_051.sql`, y `preparar_051.sql` + `node pruebas/prueba_051.cjs`.
    Y otra con `base_de_datos/047_avisos.sql` → **Run** (campanita de avisos). Para que suene el celular siga `docs/AVISOS_CELULAR.md`. Para probar: `prueba_047.sql`, luego `node pruebas/prueba_047.cjs` y `node pruebas/prueba_avisos_push.mjs`.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 
