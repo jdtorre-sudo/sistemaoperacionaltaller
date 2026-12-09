@@ -1,6 +1,6 @@
 # Sincroniza la flota con el sistema de la empresa (API flota/unidades): unidades, placas, km, chofer y su WhatsApp.
 # Corre cada hora de 06:00 a 22:00 (hora de Ecuador) y también a mano (Actions → Sincronizar flota → Run workflow).
-# Secretos: SUPABASE_DB_URL, FLOTA_API_URL y, si la API pide clave, FLOTA_API_TOKEN.
+# Secretos: SUPABASE_DB_URL (ya existe), FLOTA_API_URL (la dirección de la API) y, si la API pide clave, FLOTA_API_TOKEN.
 name: Sincronizar flota
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
 jobs:
   sincronizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       API_URL: ${{ secrets.FLOTA_API_URL }}
@@ -18,15 +18,25 @@ jobs:
       - name: Leer la API de flota
         run: |
           if [ -z "$API_URL" ]; then echo "Falta el secreto FLOTA_API_URL."; exit 1; fi
-          if [ -n "$API_TOKEN" ]; then
-            curl -sS -f --max-time 90 -H "Authorization: Bearer $API_TOKEN" "$API_URL" -o unidades.json
-          else
-            curl -sS -f --max-time 90 "$API_URL" -o unidades.json
-          fi
+          # Hasta 3 intentos de 4 minutos cada uno; dice cuánto tardó y qué respondió (sin mostrar la dirección)
+          URL=$(printf '%s' "$API_URL" | tr -d '[:space:]')
+          for i in 1 2 3; do
+            echo "Intento $i…"
+            if [ -n "$API_TOKEN" ]; then
+              codigo=$(curl -sS -L --connect-timeout 30 --max-time 240 -A "Mozilla/5.0 (Taller Distrilogico)" -H "Authorization: Bearer $API_TOKEN" \
+                       -w '%{http_code} en %{time_total}s' -o unidades.json "$URL" 2>err.txt) && ok=1 || ok=0
+            else
+              codigo=$(curl -sS -L --connect-timeout 30 --max-time 240 -A "Mozilla/5.0 (Taller Distrilogico)" \
+                       -w '%{http_code} en %{time_total}s' -o unidades.json "$URL" 2>err.txt) && ok=1 || ok=0
+            fi
+            echo "Respuesta: ${codigo:-ninguna}"; cat err.txt
+            if [ "$ok" = 1 ] && [ "${codigo%% *}" = 200 ]; then break; fi
+            [ "$i" = 3 ] && { echo "La API no respondió a GitHub después de 3 intentos."; exit 1; }
+            sleep 20
+          done
           python3 -c "import json; d=json.load(open('unidades.json')); assert d.get('status')=='ok' and d.get('unidades'), 'respuesta sin unidades'; print('Unidades recibidas:', len(d['unidades']))"
       - name: Actualizar la base del taller
         run: |
-          if [ -z "$DB_URL" ]; then echo "Falta el secreto SUPABASE_DB_URL."; exit 1; fi
           if grep -q 'flota\$' unidades.json; then echo "La respuesta trae un texto no permitido."; exit 1; fi
           { printf 'select sincronizar_flota($flota$'; cat unidades.json; printf '$flota$::jsonb, $o$automatica$o$);\n'; } > sinc.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f sinc.sql
