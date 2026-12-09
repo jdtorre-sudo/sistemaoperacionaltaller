@@ -326,6 +326,7 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 - **Acta de entrega:** la unidad queda asignada al chofer (accesorios, llantas por posición, daños, firmas).
 - **Acta de recepción:** se compara con la última entrega: accesorios que estaban OK y faltan → **descuento al chofer** con el valor de reposición; llantas que empeoraron o cambiaron de serie y daños nuevos → **hallazgos en la OT** (se abre una si no hay).
 - **Llantas:** posiciones `E1-I`, `E1-D`, `E2-IE`… y repuestos `R1`; después de un cambio, reparación o calibración la llanta cuenta como OK.
+- **Enviar el acta al chofer:** en la ficha del acta, botón **Enviar al chofer** (y *Descargar PDF*). Genera un PDF (datos, accesorios, daños con dibujo, llantas, novedades frente a la entrega en la recepción, firmas). En celular abre el menú de compartir con el PDF adjunto (WhatsApp → chofer); en computadora descarga el PDF y abre WhatsApp Web con el número del chofer y un mensaje (el PDF se adjunta a mano: WhatsApp no deja adjuntar desde un enlace). Número: `conductores.telefono_wa` (de la sincronización de flota) o `telefono`. No se guarda copia: el PDF se arma al momento. *Imprimir* sigue igual.
 - **Descuentos a choferes:** los resuelve el supervisor o el maestro (descontado o justificado); Excel y PDF para nómina.
 
 ---
@@ -680,6 +681,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Proveedor imprime sus proformas y cotizaciones | Con su nombre y RUC como emisor; documento del navegador (imprimir o guardar PDF) |
 | — | Tablero costo de mantenimiento vs km (048) | Solo el maestro; el mismo HTML con los mismos cálculos; los datos en la base y no dentro del archivo |
 | — | Conteo formal 04/12/2026 e inhabilitar códigos (051) | Los saldos contados entran con fecha del conteo, antes de los movimientos del 05/12; los códigos no se borran: se inhabilitan y quedan en rojo |
+| — | Enviar el acta de entrega o recepción al chofer | PDF por WhatsApp desde la ficha del acta, al número del chofer que trae la sincronización de flota |
 | — | Medida en la solicitud de compra (050) | Solo tres medidas: Unidades, Litros y Galones |
 | — | Inventario en el tablero = contables del kardex (049) | Compra para stock sin código de inventario (ej. GERONETO) es gasto; solo los artículos contables del kardex son inventario recibido |
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |

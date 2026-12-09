@@ -15,6 +15,8 @@ export interface DocActa {
   conductor: { nombre: string; cedula: string; telefono: string }; responsable: string
   lectura: number; combustible: string; motivo: string; observaciones: string
   checklist: FilaChk[]; danos: Dano[]; firmas: { conductor: string | null; responsable: string | null }
+  /** Opcionales (módulo de actas): filas de llantas y novedades frente a la entrega */
+  llantas?: string[][]; novedades?: string[][]
 }
 export interface DocOT {
   numero: string; empresa: Empresa; vehiculo: VehiculoDoc; estado: string; prioridad: string; inmovilizado: boolean
@@ -26,12 +28,12 @@ export interface DocOT {
   comentarios: { fecha_hora: string; usuario: string; texto: string }[]
 }
 
-async function empresa(): Promise<Empresa> {
+export async function empresa(): Promise<Empresa> {
   const c = (await cargarCatalogos()).config
   return { nombre: c.nombre_empresa || 'DISTRILÓGICO', ruc: c.ruc_empresa || '', direccion: c.direccion_empresa || '', telefono: c.telefono_empresa || '' }
 }
 
-async function vehiculoDoc(id: string): Promise<VehiculoDoc> {
+export async function vehiculoDoc(id: string): Promise<VehiculoDoc> {
   const cat = await cargarCatalogos()
   const v = cat.vehiculos.find(x => x.id === id) || (ok(await supabase.from('vehiculos').select('*').eq('id', id).single()) as Vehiculo)
   const t = tipoDe(cat, v)

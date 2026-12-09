@@ -222,7 +222,7 @@ function Resultado({ item, tipo, reiniciar }: { item: ItemCola; tipo: Tipo; rein
           <Aviso tipo="alerta">Novedades del chofer: <b>{r.accesorios}</b> accesorio(s){Number(r.descuento) > 0 ? ` (descuento ${fM(r.descuento)})` : ''}, <b>{r.danos}</b> daño(s) nuevo(s) y <b>{r.llantas}</b> llanta(s).
             {r.ot_numero && <> Los daños y llantas quedaron como hallazgos en la <b>{r.ot_numero}</b>.</>}</Aviso>
         ) : r.referencia ? <Aviso tipo="ok">Sin novedades frente a la entrega {r.referencia}.</Aviso> : null)}
-        <div className="flex flex-wrap gap-2"><Link className="btn-rojo" to={`/actas/ver/${tipo}/${r.acta_id}`}><i className="fa-solid fa-file-lines" />Ver el acta y el PDF</Link>
+        <div className="flex flex-wrap gap-2"><Link className="btn-rojo" to={`/actas/ver/${tipo}/${r.acta_id}`}><i className="fa-solid fa-file-lines" />Ver el acta, PDF y enviar al chofer</Link>
           <button type="button" className="btn-gris" onClick={reiniciar}>Hacer otra {tipo === 'recepcion' ? 'recepción' : 'entrega'}</button><Link className="btn-gris" to="/actas">Todas las actas</Link></div>
       </> : <>
         <Aviso tipo={sinRed ? 'alerta' : 'mal'}>{sinRed ? <>El acta de {item.descripcion} quedó <b>guardada en este equipo</b>. Se enviará sola cuando haya señal y ahí recibirá su número.</> : <>No se pudo registrar el acta: <b>{item.error}</b></>}</Aviso>

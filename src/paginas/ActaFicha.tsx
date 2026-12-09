@@ -12,6 +12,10 @@ import { leerActa, NOMBRE_DESCUENTO, NOMBRE_NOVEDAD } from '../lib/actas'
 import { ejesDe, nombreEstadoLlanta, nombrePosicion, todasLasPosiciones } from '../lib/llantas'
 import { svgCompleto, COLOR_MARCA, VISTAS } from '../lib/diagramas'
 import { printDoc } from '../lib/reportesKardex'
+import { empresa, vehiculoDoc, type DocActa } from '../lib/documentos'
+import { pdfActa } from '../lib/pdf'
+import { compartir, descargar } from '../lib/compartir'
+import { telefonoWhatsApp } from '../lib/formato'
 import { Aviso, BotonAnular, Cargando, Pildora, TituloSeccion, useToast } from '../components/ui'
 import DiagramaLlantas from '../components/Llantas'
 
@@ -26,6 +30,7 @@ export default function ActaFicha() {
   const [d, setD] = useState<Datos | null>(null)
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
   const cargar = () => leerActa(tipo, id!).then(setD).catch(e => setError((e as Error).message))
   useEffect(() => { void cargar(); cargarCatalogos().then(setCat).catch(() => undefined) }, [tipo, id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
@@ -53,14 +58,50 @@ export default function ActaFicha() {
     printDoc(`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`, html, perfil?.nombre_completo, 'Actas de entrega y recepción de unidades')
   }
 
+  // Teléfono del chofer: el WhatsApp que manda el sistema de flota o, si no, su celular
+  const chofer = cat.conductores.find(c => c.id === a.conductor_id) as (typeof cat.conductores[number] & { telefono_wa?: string | null }) | undefined
+  const telChofer = telefonoWhatsApp(chofer?.telefono_wa || chofer?.telefono || a.conductor_telefono)
+  const nombreActa = `${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`
+
+  /** El PDF del acta (el mismo contenido de la ficha), listo para enviar. */
+  async function pdfBlob() {
+    const doc: DocActa = {
+      tipo, numero: a.numero, fecha_hora: a.fecha_hora, empresa: await empresa(), vehiculo: await vehiculoDoc(a.vehiculo_id),
+      conductor: { nombre: a.conductor || '', cedula: a.conductor_cedula || '', telefono: chofer?.telefono || a.conductor_telefono || '' },
+      responsable: a.responsable || '', lectura: a.lectura, combustible: a.combustible || '', motivo: a.motivo, observaciones: [a.observaciones, a.anulado ? `ANULADA: ${a.anulado_motivo}` : ''].filter(Boolean).join(' · '),
+      checklist: checklist.map(c => ({ nombre: item(c.item_checklist_id)?.nombre || '', grupo: item(c.item_checklist_id)?.grupo || '', resultado: c.resultado, observacion: c.observacion || '' })),
+      danos: danos.filter(x => !(x as any).anulado), firmas: { conductor: a.firma_conductor_png || null, responsable: a.firma_responsable_png || null },
+      llantas: posiciones.filter(p => llantas[p]).map(p => { const l = llantas[p]; return [nombrePosicion(p), nombreEstadoLlanta(l.estado), l.labrado_mm != null ? `${l.labrado_mm} mm` : '', l.marca || '', l.serie || '', l.observacion || ''] }),
+      novedades: rec ? novedades.filter((n: any) => !n.anulado).map((n: any) => [NOMBRE_NOVEDAD[n.tipo], n.descripcion || '', n.valor != null ? fM(n.valor) : '', n.tipo === 'accesorio' ? NOMBRE_DESCUENTO[n.descuento]?.[0] || '' : '']) : undefined
+    }
+    return pdfActa(doc)
+  }
+  async function enviarChofer() {
+    setEnviando(true)
+    try {
+      const texto = `Hola ${a.conductor || ''}, le enviamos el ${nombreActa.toLowerCase()} de la unidad ${a.codigo}${a.placa ? ' (' + a.placa + ')' : ''} del ${fechaHora(a.fecha_hora)}. Distrilógico.`
+      const r = await compartir(await pdfBlob(), `${a.numero}.pdf`, 'whatsapp', texto, telChofer)
+      if (r === 'descargado') toast('PDF descargado', telChofer ? 'Se abrió WhatsApp con el chofer: adjunte el PDF descargado y envíe.' : 'El chofer no tiene WhatsApp registrado: elija el contacto en WhatsApp y adjunte el PDF.')
+    } catch (e) { toast('No se pudo preparar el PDF', (e as Error).message, 'alerta') } finally { setEnviando(false) }
+  }
+  async function bajarPdf() {
+    setEnviando(true)
+    try { descargar(await pdfBlob(), `${a.numero}.pdf`) } catch (e) { toast('No se pudo preparar el PDF', (e as Error).message, 'alerta') } finally { setEnviando(false) }
+  }
+
   return (
     <section className="space-y-5 max-w-6xl">
       <TituloSeccion icono={rec ? 'fa-truck-ramp-box' : 'fa-key'} titulo={`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`}
         subtitulo={`${a.codigo}${a.placa ? ' · ' + a.placa : ''} · ${a.conductor} · ${fechaHora(a.fecha_hora)}`}>
         <div className="flex gap-2"><Link to="/actas" className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</Link>
-          <button type="button" className="btn-rojo" onClick={pdf}><i className="fa-solid fa-file-pdf" />PDF del acta</button></div>
+          <button type="button" className="btn-gris" onClick={pdf}><i className="fa-solid fa-print" />Imprimir</button>
+          <button type="button" className="btn-gris" disabled={enviando} onClick={() => void bajarPdf()} data-bajar-pdf><i className="fa-solid fa-file-pdf" />Descargar PDF</button>
+          <button type="button" className="btn-rojo" disabled={enviando} onClick={() => void enviarChofer()} data-enviar-chofer
+            title={telChofer ? `WhatsApp del chofer: +${telChofer}` : 'El chofer no tiene WhatsApp registrado'}>
+            <i className={`fa-brands fa-whatsapp ${enviando ? 'fa-beat' : ''}`} />Enviar al chofer</button></div>
       </TituloSeccion>
       {a.anulado && <Aviso tipo="mal"><b>ANULADA:</b> {a.anulado_motivo}</Aviso>}
+      {!telChofer && <Aviso tipo="alerta">{a.conductor} no tiene celular/WhatsApp registrado: al enviar, elija el contacto a mano en WhatsApp. (Se llena solo con la sincronización de flota o en Maestros → Conductores.)</Aviso>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
         {[['Motivo', nombreMotivoActa(a.motivo)], [tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km')], ['Combustible', a.combustible], [rec ? 'Recibió' : 'Entregó', a.responsable || '—']].map(([k, v]) => (
           <div key={k} className="tarjeta p-3"><p className="text-[10px] font-bold uppercase text-slate-400">{k}</p><p className="font-bold text-slate-800">{v}</p></div>))}

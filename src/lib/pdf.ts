@@ -146,6 +146,11 @@ function tablaChecklist(doc: jsPDF, y: number, filas: FilaChk[], comparar: boole
   return finTabla(doc)
 }
 
+function tablaSimple(doc: jsPDF, y: number, head: string[], body: string[][]) {
+  autoTable(doc, { startY: y, margin: { left: M, right: M }, styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [220, 225, 231], textColor: 0 }, head: [head], body })
+  return finTabla(doc)
+}
+
 // ======================================================== Actas de entrega y de recepción
 export async function pdfActa(d: DocActa): Promise<Blob> {
   const rec = d.tipo === 'recepcion'
@@ -163,6 +168,8 @@ export async function pdfActa(d: DocActa): Promise<Blob> {
   y = seccion(doc, y, 'Daños registrados')
   y = await diagramas(doc, y, d.vehiculo, [{ danos: d.danos, color: COLOR_MARCA.preexistente }])
   y = tablaDanos(doc, y, d.danos)
+  if (d.llantas?.length) { y = seccion(doc, y + 2, 'Llantas'); y = tablaSimple(doc, y, ['Posición', 'Estado', 'Labrado', 'Marca', 'Serie', 'Observación'], d.llantas) }
+  if (rec && d.novedades) { y = seccion(doc, y + 2, 'Novedades frente a la última entrega'); y = d.novedades.length ? tablaSimple(doc, y, ['Tipo', 'Detalle', 'Valor', 'Descuento'], d.novedades) : parrafo(doc, y, 'Sin novedades.') }
   y = seccion(doc, y + 2, 'Firmas')
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS)
     .text(rec ? 'El conductor declara que devuelve el vehículo en el estado descrito en esta acta.'
