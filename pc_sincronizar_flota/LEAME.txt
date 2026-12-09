@@ -1,0 +1,34 @@
+﻿SINCRONIZAR LA FLOTA DESDE ESTA PC · Taller Distrilógico
+=========================================================
+
+Para qué sirve
+  El servidor del sistema de flota no deja entrar a GitHub, que está en Estados Unidos.
+  Esta PC, que está en Ecuador, sí entra. Cada hora, de 06:00 a 22:00, lee la API de
+  flota y manda los datos (unidades, km, choferes, WhatsApp) al sistema del taller.
+
+Antes de instalar
+  1. En el sistema del taller (como maestro): Flota -> abra "Sistema de flota de la empresa"
+     -> "Generar clave para la PC" -> Copiar. Pegue la clave en un Bloc de notas por ahora.
+  2. Tenga a mano:
+     - la dirección del sistema del taller (la que abre en el navegador);
+     - la dirección de la API de flota.
+
+Instalar
+  1. Copie esta carpeta a la PC (por ejemplo, al Escritorio).
+  2. Doble clic en INSTALAR.bat.
+     Si Windows dice "Windows protegió su PC": toque "Más información" -> "Ejecutar de todas formas".
+  3. Pegue los datos que pide (clic derecho pega) y presione Enter en cada uno.
+  4. Al final hace una prueba. Debe decir "LISTO".
+
+Después
+  - PROBAR_AHORA.bat   -> sincroniza en este momento y muestra el resultado.
+  - VER_REGISTRO.bat   -> muestra cada sincronización (OK o ERROR con el motivo).
+  - INSTALAR.bat       -> se puede volver a correr para cambiar un dato (por ejemplo, una clave nueva).
+  - DESINSTALAR.bat    -> quita todo de esta PC.
+
+Importante
+  - La PC tiene que estar prendida y con la sesión de Windows abierta. Si estuvo apagada,
+    se pone al día sola al prenderse.
+  - Los datos se guardan cifrados para su usuario de Windows: nadie más puede leerlos.
+  - En el sistema (Flota -> Sistema de flota) verá cada sincronización con origen
+    "PC de la oficina".

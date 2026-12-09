@@ -55,10 +55,35 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
         {u?.detalle?.cambio_chofer?.length > 0 && <p><b>Cambio de chofer:</b> {u.detalle.cambio_chofer.join(', ')}</p>}
         {u?.detalle?.no_vinieron?.length > 0 && <p className="text-industrial-red"><b>Ya no vienen en el sistema de flota:</b> {u.detalle.no_vinieron.join(', ')} (revise si se vendieron o dieron de baja).</p>}
         <table className="w-full"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Fecha</th><th className="text-left">Origen</th><th className="text-right">Unidades</th><th className="text-right">Nuevas</th><th className="text-right">Km</th><th className="text-right">Chofer</th></tr></thead>
-          <tbody>{lista.map(x => <tr key={x.id} className="border-t border-slate-100"><td className="py-1">{fechaHora(x.creado_en)}</td><td>{x.origen === 'archivo' ? 'Archivo' : 'Automática'}</td><td className="text-right">{x.total}</td><td className="text-right">{x.nuevas}</td><td className="text-right">{x.km_actualizados}</td><td className="text-right">{x.cambios_chofer}</td></tr>)}</tbody></table>
+          <tbody>{lista.map(x => <tr key={x.id} className="border-t border-slate-100"><td className="py-1">{fechaHora(x.creado_en)}</td><td>{x.origen === 'archivo' ? 'Archivo' : x.origen === 'pc' ? 'PC de la oficina' : 'Automática'}</td><td className="text-right">{x.total}</td><td className="text-right">{x.nuevas}</td><td className="text-right">{x.km_actualizados}</td><td className="text-right">{x.cambios_chofer}</td></tr>)}</tbody></table>
         {perfil?.rol === 'maestro' && <label className="btn-gris w-fit cursor-pointer"><i className={`fa-solid ${ocupado ? 'fa-spinner fa-spin' : 'fa-file-arrow-up'}`} />Cargar a mano el archivo de la API (.json)
           <input type="file" accept=".json,.txt,application/json" className="hidden" aria-label="Archivo de la API de flota" disabled={ocupado} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void subir(f) }} /></label>}
+        {perfil?.rol === 'maestro' && <ClavePc />}
       </div>
     </details>
+  )
+}
+
+/** El maestro genera la clave que usa el programa de la PC de la oficina (se muestra una sola vez). */
+function ClavePc() {
+  const toast = useToast()
+  const [est, setEst] = useState<any>(undefined)
+  const [clave, setClave] = useState('')
+  const leer = () => { rpc('estado_clave_flota_pc', {}).then(setEst).catch(() => setEst(null)) }
+  useEffect(leer, [])
+  async function generar() {
+    if (est && !window.confirm('Se genera una clave nueva y la anterior deja de servir: tendrá que ponerla otra vez en la PC. ¿Seguir?')) return
+    try { setClave(String(await rpc('generar_clave_flota_pc', {}))); leer() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') }
+  }
+  return (
+    <div className="border-t border-slate-100 pt-2 space-y-1" data-clave-pc>
+      <p><b className="text-industrial-navy">PC de la oficina</b> (sincroniza cada hora cuando el sistema de flota no deja entrar a GitHub):{' '}
+        {est === undefined ? '…' : est ? <>clave creada el {fechaHora(est.creada_en)} · {est.ultima_vez ? <>último envío <b>{fechaHora(est.ultima_vez)}</b> ({est.usos} envíos)</> : 'todavía no ha enviado datos'}</> : 'sin clave todavía'}</p>
+      {clave ? <div className="flex flex-wrap items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2">
+          <span>Clave para la PC (cópiela ahora: no se vuelve a mostrar):</span>
+          <input readOnly value={clave} aria-label="Clave de la PC" className="campo-texto !w-72 font-mono" onFocus={e => e.target.select()} />
+          <button type="button" className="btn-gris" onClick={() => { void navigator.clipboard?.writeText(clave); toast('Clave copiada') }}><i className="fa-solid fa-copy" />Copiar</button></div>
+        : <button type="button" className="btn-gris w-fit" onClick={() => void generar()}><i className="fa-solid fa-key" />{est ? 'Generar clave nueva para la PC' : 'Generar clave para la PC'}</button>}
+    </div>
   )
 }
