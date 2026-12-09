@@ -21,13 +21,6 @@ async function firmar(p, canvas) {
   await p.mouse.up()
 }
 const siguiente = p => p.click('button:has-text("Siguiente")')
-async function paso1(p, km, motivo) {
-  await p.fill('#buscar-vehiculo', 'DP151'); await p.click('button:has-text("DP151")')
-  await p.locator('.etiqueta:has-text("Chofer que") + select').selectOption({ index: 1 })
-  await p.fill('input[aria-label="Kilometraje"]', km)
-  await p.click('button:has-text("3/4")'); await p.click(`button:has-text("${motivo}")`)
-  await siguiente(p)
-}
 
 ;(async () => {
   const nav = await chromium.launch()
@@ -40,7 +33,13 @@ async function paso1(p, km, motivo) {
   await pc.click('[data-capsula="actas"]'); await pc.waitForSelector('text=Actas de entrega y recepción')
   ok(await pc.locator('nav a:has-text("Órdenes de trabajo")').count() === 0, 'el controlista entra a Actas y no ve las OT')
   await pc.click('a:has-text("Entregar unidad")'); await pc.waitForSelector('#buscar-vehiculo')
-  await paso1(pc, '360000', 'Contratación')
+  // Próximo cambio de aceite (opcional): no puede ser menor al km de hoy
+  await pc.fill('#buscar-vehiculo', 'DP151'); await pc.click('button:has-text("DP151")')
+  await pc.locator('.etiqueta:has-text("Chofer que") + select').selectOption({ index: 1 })
+  await pc.fill('input[aria-label="Kilometraje"]', '360000'); await pc.click('button:has-text("3/4")'); await pc.click('button:has-text("Contratación")')
+  await pc.fill('input[aria-label="Próximo cambio de aceite de motor"]', '359000'); await siguiente(pc)
+  await pc.waitForSelector('text=debe ser mayor al kilometraje de hoy'); ok(true, 'el próximo cambio de aceite menor al km de hoy no se acepta')
+  await pc.fill('input[aria-label="Próximo cambio de aceite de motor"]', '365000'); await pc.fill('input[aria-label="Próximo cambio de aceite de caja y corona"]', '400000'); await siguiente(pc)
   await pc.click('button:has-text("Marcar todo OK")'); await siguiente(pc)
   await pc.waitForSelector('[data-llantas]')
   await pc.click('[data-llanta="E1-I"]'); await pc.fill('input[aria-label="Serie"]', 'AA111')
@@ -54,6 +53,7 @@ async function paso1(p, km, motivo) {
   await pc.goto(BASE + '#/actas/nueva/recepcion'); await pc.waitForSelector('#buscar-vehiculo')
   await pc.fill('#buscar-vehiculo', 'DP151'); await pc.click('button:has-text("DP151")')
   await pc.waitForSelector('text=Última entrega: AE-2026-00001')
+  ok(await pc.locator('[data-proximo-aceite] >> text=Último anotado: 365').count() === 1 && await pc.locator('[data-proximo-aceite] >> text=Último anotado: 400').count() === 1, 'la unidad guarda el próximo cambio de aceite de motor y de caja y corona')
   ok(await pc.locator('.etiqueta:has-text("Chofer que deja") + select').inputValue() !== '', 'el chofer asignado viene elegido')
   await pc.fill('input[aria-label="Kilometraje"]', '361200'); await pc.click('button:has-text("1/4")'); await pc.click('button:has-text("Sale libre")'); await siguiente(pc)
   await pc.click('button:has-text("Marcar todo OK")')

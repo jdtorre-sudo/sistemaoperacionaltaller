@@ -160,6 +160,10 @@ export async function pdfActa(d: DocActa): Promise<Blob> {
     [d.vehiculo.unidad === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(d.lectura, d.vehiculo.unidad)]])
   y = seccion(doc, y, 'Vehículo')
   y = datos(doc, y, [...datosVehiculo(d.vehiculo), ['Combustible', d.combustible]], 3)
+  if (d.proximoAceite && (d.proximoAceite.motor != null || d.proximoAceite.caja != null)) {
+    y = seccion(doc, y, 'Próximo cambio de aceite')
+    y = datos(doc, y, [['Aceite de motor', d.proximoAceite.motor != null ? lectura(d.proximoAceite.motor, d.vehiculo.unidad) : '—'], ['Aceite de caja y corona', d.proximoAceite.caja != null ? lectura(d.proximoAceite.caja, d.vehiculo.unidad) : '—']])
+  }
   y = seccion(doc, y, rec ? 'Conductor que entrega / responsable que recibe' : 'Responsable que entrega / conductor que recibe')
   y = datos(doc, y, [['Conductor', d.conductor.nombre], ['Cédula', d.conductor.cedula], ['Teléfono', d.conductor.telefono], [rec ? 'Recibe' : 'Entrega', d.responsable]])
   if (d.observaciones) { y = seccion(doc, y, rec ? 'Novedades y observaciones' : 'Observaciones'); y = parrafo(doc, y, d.observaciones) }

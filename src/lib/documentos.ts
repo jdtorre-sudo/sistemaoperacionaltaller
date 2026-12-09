@@ -17,6 +17,8 @@ export interface DocActa {
   checklist: FilaChk[]; danos: Dano[]; firmas: { conductor: string | null; responsable: string | null }
   /** Opcionales (módulo de actas): filas de llantas y novedades frente a la entrega */
   llantas?: string[][]; novedades?: string[][]
+  /** Opcional: próximo cambio de aceite de motor y de caja y corona (km u horas) */
+  proximoAceite?: { motor: number | null; caja: number | null }
 }
 export interface DocOT {
   numero: string; empresa: Empresa; vehiculo: VehiculoDoc; estado: string; prioridad: string; inmovilizado: boolean

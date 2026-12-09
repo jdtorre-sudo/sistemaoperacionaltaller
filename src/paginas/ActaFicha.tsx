@@ -50,7 +50,7 @@ export default function ActaFicha() {
     const fila = (k: string, v: unknown) => `<tr><th style="width:28%">${esc(k)}</th><td>${esc(v)}</td></tr>`
     const vistas = tv ? VISTAS.filter(v => danos.some(x => x.vista === v.k)).map(v => `<div style="display:inline-block;width:48%;margin:1%">${svgCompleto(tv.diagrama, v.k, danos.filter(x => x.vista === v.k).map(x => ({ n: x.numero_marca, x: Number(x.posicion_x), y: Number(x.posicion_y), color: rec ? COLOR_MARCA.nuevo : COLOR_MARCA.preexistente })))}<div class="mute">${esc(v.n)}</div></div>`).join('') : ''
     const html = `<table>${fila('Unidad', `${a.codigo}${a.placa ? ' · ' + a.placa : ''}`)}${fila('Chofer', `${a.conductor} · C.I. ${a.conductor_cedula || ''}`)}${fila('Fecha', fechaHora(a.fecha_hora))}
-      ${fila('Motivo', nombreMotivoActa(a.motivo))}${fila(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km'))}${fila('Combustible', a.combustible)}
+      ${fila('Motivo', nombreMotivoActa(a.motivo))}${fila(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km'))}${fila('Combustible', a.combustible)}${a.proximo_aceite_motor != null ? fila('Próximo cambio aceite de motor', lectura(a.proximo_aceite_motor, tv?.unidad_medida || 'km')) : ''}${a.proximo_aceite_caja != null ? fila('Próximo cambio aceite de caja y corona', lectura(a.proximo_aceite_caja, tv?.unidad_medida || 'km')) : ''}
       ${fila(rec ? 'Recibió' : 'Entregó', a.responsable)}${a.observaciones ? fila('Observaciones', a.observaciones) : ''}${rec && a.referencia ? fila('Comparada con', a.referencia) : ''}</table>
       <h2>Accesorios y documentos</h2><table><thead><tr><th>Ítem</th><th>Estado</th><th>Observación</th></tr></thead><tbody>${checklist.map(c => `<tr><td>${esc(item(c.item_checklist_id)?.nombre)}</td><td>${esc(nombreResultado(c.resultado))}</td><td>${esc(c.observacion)}</td></tr>`).join('')}</tbody></table>
       <h2>Llantas</h2><table><thead><tr><th>Posición</th><th>Estado</th><th>Labrado</th><th>Marca</th><th>Serie</th><th>Observación</th></tr></thead><tbody>${posiciones.filter(p => llantas[p]).map(p => { const l = llantas[p]; return `<tr><td>${esc(nombrePosicion(p))}</td><td>${esc(nombreEstadoLlanta(l.estado))}</td><td>${esc(l.labrado_mm ?? '')}</td><td>${esc(l.marca)}</td><td>${esc(l.serie)}</td><td>${esc(l.observacion)}</td></tr>` }).join('')}</tbody></table>
@@ -74,6 +74,7 @@ export default function ActaFicha() {
       responsable: a.responsable || '', lectura: a.lectura, combustible: a.combustible || '', motivo: a.motivo, observaciones: [a.observaciones, a.anulado ? `ANULADA: ${a.anulado_motivo}` : ''].filter(Boolean).join(' · '),
       checklist: checklist.map(c => ({ nombre: item(c.item_checklist_id)?.nombre || '', grupo: item(c.item_checklist_id)?.grupo || '', resultado: c.resultado, observacion: c.observacion || '' })),
       danos: danos.filter(x => !(x as any).anulado), firmas: { conductor: a.firma_conductor_png || null, responsable: a.firma_responsable_png || null },
+      proximoAceite: { motor: a.proximo_aceite_motor ?? null, caja: a.proximo_aceite_caja ?? null },
       llantas: posiciones.filter(p => llantas[p]).map(p => { const l = llantas[p]; return [nombrePosicion(p), nombreEstadoLlanta(l.estado), l.labrado_mm != null ? `${l.labrado_mm} mm` : '', l.marca || '', l.serie || '', l.observacion || ''] }),
       novedades: rec ? novedades.filter((n: any) => !n.anulado).map((n: any) => [NOMBRE_NOVEDAD[n.tipo], n.descripcion || '', n.valor != null ? fM(n.valor) : '', n.tipo === 'accesorio' ? NOMBRE_DESCUENTO[n.descuento]?.[0] || '' : '']) : undefined
     }
@@ -130,7 +131,9 @@ export default function ActaFicha() {
       {a.anulado && <Aviso tipo="mal"><b>ANULADA:</b> {a.anulado_motivo}</Aviso>}
       {!telChofer && <Aviso tipo="alerta">{a.conductor} no tiene celular/WhatsApp registrado: al enviar, elija el contacto a mano en WhatsApp. (Se llena solo con la sincronización de flota o en Maestros → Conductores.)</Aviso>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-        {[['Motivo', nombreMotivoActa(a.motivo)], [tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km')], ['Combustible', a.combustible], [rec ? 'Recibió' : 'Entregó', a.responsable || '—']].map(([k, v]) => (
+        {[['Motivo', nombreMotivoActa(a.motivo)], [tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km')], ['Combustible', a.combustible], [rec ? 'Recibió' : 'Entregó', a.responsable || '—'],
+          ...(a.proximo_aceite_motor != null ? [['Próx. cambio aceite motor', lectura(a.proximo_aceite_motor, tv?.unidad_medida || 'km')]] : []),
+          ...(a.proximo_aceite_caja != null ? [['Próx. cambio aceite caja y corona', lectura(a.proximo_aceite_caja, tv?.unidad_medida || 'km')]] : [])].map(([k, v]) => (
           <div key={k} className="tarjeta p-3"><p className="text-[10px] font-bold uppercase text-slate-400">{k}</p><p className="font-bold text-slate-800">{v}</p></div>))}
       </div>
       {a.observaciones && <p className="text-xs"><b>Observaciones:</b> {a.observaciones}</p>}

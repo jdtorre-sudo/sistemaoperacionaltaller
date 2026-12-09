@@ -20,7 +20,7 @@ import { Aviso, Campo, Cargando, Chips, Segmentado, TituloSeccion } from '../com
 type Tipo = 'entrega' | 'recepcion'
 interface Borrador {
   id_local: string; fecha_hora: string; paso: number; ejes_id?: string
-  vehiculo_id?: string; conductor_id?: string; lectura?: string; combustible?: string; motivo?: string; observaciones?: string
+  vehiculo_id?: string; conductor_id?: string; lectura?: string; prox_motor?: string; prox_caja?: string; combustible?: string; motivo?: string; observaciones?: string
   checklist: FilaChecklist[]; danos: Dano[]; llantas: Record<string, FilaLlanta>; firmaConductor: string; firmaResponsable: string
 }
 const nuevo = (): Borrador => ({ id_local: uuid(), fecha_hora: new Date().toISOString(), paso: 1, checklist: [], danos: [], llantas: {}, firmaConductor: '', firmaResponsable: '' })
@@ -88,6 +88,8 @@ export default function ActaNueva() {
       if (!b!.conductor_id) return rec ? 'Elija el chofer que deja la unidad.' : 'Elija el chofer que recibe la unidad.'
       if (!b!.lectura || isNaN(lect)) return `Escriba el ${tv?.unidad_medida === 'horas' ? 'horómetro' : 'kilometraje'}.`
       if (lect < Number(veh.lectura_actual)) return `La lectura no puede ser menor a la última registrada (${fmtLectura(veh.lectura_actual, tv?.unidad_medida)}).`
+      if (b!.prox_motor && !(Number(b!.prox_motor) > lect)) return 'El próximo cambio de aceite de motor debe ser mayor al kilometraje de hoy.'
+      if (b!.prox_caja && !(Number(b!.prox_caja) > lect)) return 'El próximo cambio de aceite de caja y corona debe ser mayor al kilometraje de hoy.'
       if (!b!.combustible) return 'Elija el nivel de combustible.'
       if (!b!.motivo) return 'Elija el motivo.'
     }
@@ -110,7 +112,8 @@ export default function ActaNueva() {
       carpeta: (veh!.placa || veh!.codigo).replace(/[^A-Za-z0-9-]/g, ''),
       payload: {
         tipo, id_local: b!.id_local, vehiculo_id: veh!.id, conductor_id: b!.conductor_id, fecha_hora: b!.fecha_hora, lectura: lect,
-        combustible: b!.combustible, motivo: b!.motivo, observaciones: b!.observaciones || null, checklist: b!.checklist, danos: b!.danos,
+        combustible: b!.combustible, motivo: b!.motivo, observaciones: b!.observaciones || null,
+        proximo_aceite_motor: b!.prox_motor ? Number(b!.prox_motor) : null, proximo_aceite_caja: b!.prox_caja ? Number(b!.prox_caja) : null, checklist: b!.checklist, danos: b!.danos,
         llantas: posiciones.map(p => b!.llantas[p]).filter(Boolean), firma_conductor: b!.firmaConductor, firma_responsable: b!.firmaResponsable
       }
     }
@@ -155,6 +158,17 @@ export default function ActaNueva() {
             </Campo>
             <Campo etiqueta="Combustible"><Segmentado opciones={COMBUSTIBLE.map(c => ({ k: c, n: c }))} valor={b.combustible} onChange={k => cambiar({ combustible: k })} /></Campo>
           </div>
+          <div className="grid sm:grid-cols-2 gap-4" data-proximo-aceite>
+            {([['prox_motor', 'Próximo cambio de aceite de motor', 'proximo_aceite_motor'], ['prox_caja', 'Próximo cambio de aceite de caja y corona', 'proximo_aceite_caja']] as const).map(([k, n, col]) => {
+              const antes = veh ? (veh as unknown as Record<string, number | null>)[col] : null
+              const v = b[k]
+              return <Campo key={k} etiqueta={`${n} (${tv?.unidad_medida === 'horas' ? 'horas' : 'km'}, opcional)`} ayuda={antes != null ? `Último anotado: ${fmtLectura(antes, tv?.unidad_medida)}` : 'Lo que dice el sticker o la orden del último cambio.'}
+                error={v && b.lectura && !(Number(v) > lect) ? 'Debe ser mayor al kilometraje de hoy.' : undefined}>
+                <input aria-label={n} className="campo-texto" inputMode="decimal" value={v || ''}
+                  onChange={e => cambiar({ [k]: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} />
+              </Campo>
+            })}
+          </div>
           <Campo etiqueta="Motivo"><Chips opciones={rec ? MOTIVOS_RECEPCION : MOTIVOS_ENTREGA} valor={b.motivo} onChange={k => cambiar({ motivo: k })} /></Campo>
           <Campo etiqueta={rec ? 'Lo que reporta el chofer y observaciones (opcional)' : 'Observaciones (opcional)'}>
             <textarea className="campo-texto" rows={2} value={b.observaciones || ''} onChange={e => cambiar({ observaciones: e.target.value })} /></Campo>
@@ -180,6 +194,7 @@ export default function ActaNueva() {
         {b.paso === 5 && <>
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs space-y-1">
             <p><b>{etiquetaVehiculo(veh)}</b> · {fmtLectura(lect, tv?.unidad_medida)} · combustible {b.combustible} · {nombreMotivoActa(b.motivo || '')}</p>
+            {(b.prox_motor || b.prox_caja) && <p>Próximo cambio de aceite: {b.prox_motor ? <>motor <b>{fmtLectura(Number(b.prox_motor), tv?.unidad_medida)}</b></> : null}{b.prox_motor && b.prox_caja ? ' · ' : ''}{b.prox_caja ? <>caja y corona <b>{fmtLectura(Number(b.prox_caja), tv?.unidad_medida)}</b></> : null}</p>}
             <p className="text-slate-500">{rec ? 'Deja la unidad' : 'Recibe la unidad'}: <b>{nombreConductor(conductor)}</b> · {b.checklist.filter(c => c.resultado !== 'ok').length} accesorios con novedad · {b.danos.length} daños marcados</p>
           </div>
           {rec && (nov ? (

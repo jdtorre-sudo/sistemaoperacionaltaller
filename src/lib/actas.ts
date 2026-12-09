@@ -30,7 +30,7 @@ export async function leerActa(tipo: 'entrega' | 'recepcion', id: string) {
   const tabla = tipo === 'entrega' ? 'actas_entrega' : 'actas_recepcion', fk = tipo === 'entrega' ? 'acta_entrega_id' : 'acta_recepcion_id'
   const [base, raw, chk, danos, llantas, novedades] = await Promise.all([
     supabase.from('v_actas').select('*').eq('tipo', tipo).eq('id', id).single().then(r => ok(r) as any),
-    supabase.from(tabla).select('firma_conductor_png, firma_responsable_png').eq('id', id).single().then(r => ok(r) as any),
+    supabase.from(tabla).select('firma_conductor_png, firma_responsable_png, proximo_aceite_motor, proximo_aceite_caja').eq('id', id).single().then(r => ok(r) as any),
     supabase.from(tipo === 'entrega' ? 'checklist_entrega' : 'checklist_recepcion').select('item_checklist_id, resultado, observacion').eq(fk, id).then(r => ok(r) as FilaChecklist[]),
     supabase.from('danos_vehiculo').select('*').eq(fk, id).then(r => ok(r) as Dano[]),
     supabase.from('llantas_registro').select('*').eq(fk, id).then(r => ok(r) as any[]),

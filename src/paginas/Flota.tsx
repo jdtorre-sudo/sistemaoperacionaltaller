@@ -93,6 +93,7 @@ function FichaVehiculo({ id }: { id: string }) {
       <div className="tarjeta p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {dato('Estado', nombreEstadoVeh(v.estado))}{dato('Desde', fecha(v.estado_desde))}{dato('Marca', v.marca)}{dato('Modelo', v.modelo)}{dato('Año', v.anio)}{dato('Edad', edad(v.fecha_ingreso_flota))}
         {dato('Tonelaje', v.tonelaje != null ? `${fN(v.tonelaje, 2)} t` : '')}{dato('Capacidad de bines', v.capacidad_bines)}{dato('Configuración', v.configuracion)}{dato(v.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(v.lectura_actual, v.unidad_medida))}
+        {dato('Próx. cambio aceite motor', v.proximo_aceite_motor != null ? `${lectura(v.proximo_aceite_motor, v.unidad_medida)} (${v.proximo_aceite_motor_acta || ''})` : '')}{dato('Próx. cambio aceite caja y corona', v.proximo_aceite_caja != null ? `${lectura(v.proximo_aceite_caja, v.unidad_medida)} (${v.proximo_aceite_caja_acta || ''})` : '')}
         {dato('Chofer', v.conductor)}<div><p className="text-[10px] uppercase text-slate-400 font-bold">Teléfono del chofer</p><p className="font-bold text-sm flex items-center gap-2">{v.conductor_telefono || '—'} <BotonWhatsApp telefono={v.conductor_telefono} texto="WhatsApp" /></p></div>{dato('Propiedad', v.propiedad === 'rentado' ? `Rentado a ${v.cliente}` : 'Propio')}{dato('Centro de costo', v.centro_costo)}
         {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
       </div>
