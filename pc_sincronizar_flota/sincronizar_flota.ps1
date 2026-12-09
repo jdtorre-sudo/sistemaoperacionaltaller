@@ -1,6 +1,6 @@
 ﻿# Taller Distrilógico · Sincronizar la flota desde esta PC
 # Lee la API del sistema de flota (desde Ecuador sí entra) y manda los datos al sistema del taller
-# (dirección /api/flota) con la clave de la PC. Lo corre solo cada hora, de 06:00 a 22:00, la tarea
+# (dirección /api/flota) con la clave de la PC. Lo corre solo cada 10 minutos, de 06:00 a 23:00, la tarea
 # programada "Taller Distrilogico - Sincronizar flota". Con -Ahora corre a cualquier hora y muestra el resultado.
 param([switch]$Ahora)
 $ErrorActionPreference = 'Stop'
@@ -53,6 +53,6 @@ try {
   Anotar ('ERROR · ' + (MotivoError $_))
   $codigo = 1
 }
-# El registro guarda solo las últimas 500 líneas
-try { $l = @(Get-Content $log -Encoding UTF8); if ($l.Count -gt 500) { $l | Select-Object -Last 500 | Set-Content $log -Encoding UTF8 } } catch { }
+# El registro guarda solo las últimas 2000 líneas (unos 15 días)
+try { $l = @(Get-Content $log -Encoding UTF8); if ($l.Count -gt 2000) { $l | Select-Object -Last 2000 | Set-Content $log -Encoding UTF8 } } catch { }
 exit $codigo

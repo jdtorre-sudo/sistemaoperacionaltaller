@@ -77,7 +77,7 @@ function ClavePc() {
   }
   return (
     <div className="border-t border-slate-100 pt-2 space-y-1" data-clave-pc>
-      <p><b className="text-industrial-navy">PC de la oficina</b> (sincroniza cada hora cuando el sistema de flota no deja entrar a GitHub):{' '}
+      <p><b className="text-industrial-navy">PC de la oficina</b> (sincroniza cada 10 minutos cuando el sistema de flota no deja entrar a GitHub):{' '}
         {est === undefined ? '…' : est ? <>clave creada el {fechaHora(est.creada_en)} · {est.ultima_vez ? <>último envío <b>{fechaHora(est.ultima_vez)}</b> ({est.usos} envíos)</> : 'todavía no ha enviado datos'}</> : 'sin clave todavía'}</p>
       {clave ? <div className="flex flex-wrap items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2">
           <span>Clave para la PC (cópiela ahora: no se vuelve a mostrar):</span>
