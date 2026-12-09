@@ -306,6 +306,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/052_actas_pdf_enlace.sql` → **Run** (Enviar al chofer abre su chat de WhatsApp con un enlace privado al PDF del acta, válido 30 días). Para probar: `preparar_fase8.sql` y `node pruebas/prueba_fase8.cjs`.
    Y otra con `base_de_datos/053_actas_proximo_aceite.sql` → **Run** (en el acta, el próximo cambio de aceite de motor y de caja y corona; se ve en la ficha del vehículo). Para probar: `prueba_053.sql` y `node pruebas/prueba_fase8.cjs`.
    Y otra con `base_de_datos/054_odometro_diario.sql` → **Run** (el registro de componentes toma solo el km de cada día desde la sincronización de flota; Hunter queda de respaldo). Para probar: `prueba_054.sql`.
+   Y otra con `base_de_datos/055_reglas_comunes_seguras.sql` → **Run** (arregla el error “record new has no field creado_por” al aprobar compras o al guardar el km). Se puede correr las veces que haga falta. Para probar: `prueba_055.sql`.
    Y otra con `base_de_datos/047_avisos.sql` → **Run** (campanita de avisos). Para que suene el celular siga `docs/AVISOS_CELULAR.md`. Para probar: `prueba_047.sql`, luego `node pruebas/prueba_047.cjs` y `node pruebas/prueba_avisos_push.mjs`.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
 

@@ -381,6 +381,9 @@ begin
     execute format('drop trigger if exists t0_sin_borrar on %I', t.table_name);
     execute format('create trigger t0_sin_borrar before delete on %I for each row execute function tg_prohibir_borrado()', t.table_name);
     continue when t.table_name = 'bitacora_auditoria';
+    -- solo tablas con creado_por (ver 055)
+    continue when not exists (select 1 from information_schema.columns
+                              where table_schema = 'public' and table_name = t.table_name and column_name = 'creado_por');
     execute format('drop trigger if exists t1_columnas_comunes on %I', t.table_name);
     execute format('create trigger t1_columnas_comunes before insert or update on %I for each row execute function tg_columnas_comunes()', t.table_name);
     execute format('drop trigger if exists t9_auditoria on %I', t.table_name);

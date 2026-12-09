@@ -72,6 +72,8 @@ begin
            where table_schema = 'public' and table_type = 'BASE TABLE'
              and table_name not in ('bitacora_auditoria')
   loop
+    continue when not exists (select 1 from information_schema.columns
+                              where table_schema = 'public' and table_name = t.table_name and column_name = 'creado_por');
     execute format('drop trigger if exists t1_columnas_comunes on %I', t.table_name);
     execute format('create trigger t1_columnas_comunes before insert or update on %I
                     for each row execute function tg_columnas_comunes()', t.table_name);
