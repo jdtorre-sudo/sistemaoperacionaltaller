@@ -85,6 +85,15 @@ http.createServer(async (req, res) => {
       r.headers.forEach((v, k) => { if (!['content-encoding', 'transfer-encoding', 'connection'].includes(k) && !k.startsWith('access-control')) cab[k] = v })
       res.writeHead(r.status, cab); return res.end(b)
     }
+    // Enlace firmado (createSignedUrl): POST crea el enlace, GET con ?token= entrega el archivo sin sesión
+    const sg = /^\/storage\/v1\/object\/sign\/archivos\/(.+)$/.exec(url.pathname)
+    if (sg) {
+      const ruta = path.join(DIR, decodeURIComponent(sg[1]))
+      if (!fs.existsSync(ruta)) return enviar(res, 404, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+      if (req.method === 'POST') return enviar(res, 200, { signedURL: `/object/sign/archivos/${sg[1]}?token=simulado${Date.now()}` })
+      if (!url.searchParams.get('token')) return enviar(res, 400, { message: 'Falta el token' })
+      res.writeHead(200, { 'Content-Type': ruta.endsWith('.pdf') ? 'application/pdf' : 'image/png', ...cors }); return res.end(fs.readFileSync(ruta))
+    }
     const st = /^\/storage\/v1\/object\/(?:authenticated\/)?archivos\/(.+)$/.exec(url.pathname)
     if (st) {
       const ruta = path.join(DIR, decodeURIComponent(st[1]))

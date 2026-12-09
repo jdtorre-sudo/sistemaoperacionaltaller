@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 050. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 052. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -29,8 +29,6 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`cartera_planes`](#cartera_planes) — Plan de pagos semanal: facturas programadas para pagar en la semana; lo aprueba el maestro o el gerente.
 - [`categorias_gasto`](#categorias_gasto) — Clasificación de cada trabajo (sin montos), para contar trabajos por categoría.
 - [`centros_costo`](#centros_costo) — Centros de costo a los que se carga el gasto de los vehículos.
-- [`chat_lecturas`](#chat_lecturas) — 
-- [`chat_mensajes`](#chat_mensajes) — Chat interno. canal = general (todos) o dm:<usuario1>:<usuario2> (conversación entre dos). Los mensajes no se borran: se anulan.
 - [`checklist_entrega`](#checklist_entrega) — Resultado de cada ítem del checklist en el acta de entrega.
 - [`checklist_recepcion`](#checklist_recepcion) — Resultado de cada ítem del checklist en el acta de recepción.
 - [`clave_aprobacion`](#clave_aprobacion) — Clave de aprobación de ajustes del kardex, cifrada. Nadie la puede leer; se fija y se verifica con funciones.
@@ -83,8 +81,6 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
 - [`nomina_lineas`](#nomina_lineas) — Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
 - [`nominas`](#nominas) — Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; cerrada queda fija para RRHH.
-- [`notif_suscripciones`](#notif_suscripciones) — Equipos (celular o computadora) donde cada usuario activó los avisos. Si el equipo ya no responde, queda activo = false.
-- [`notificaciones`](#notificaciones) — Avisos de cada usuario (campanita). Los crea el sistema con _notificar. No se borran: se marcan leídos (leida_en). clave evita repetir el mismo aviso mientras no se lea.
 - [`novedades_personal`](#novedades_personal) — Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
 - [`ordenes_trabajo`](#ordenes_trabajo) — Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
 - [`ot_actas_entrega`](#ot_actas_entrega) — Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
@@ -124,7 +120,6 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
-- [`tablero_costo_km`](#tablero_costo_km) — Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
 - [`tarifas_tecnico`](#tarifas_tecnico) — Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
 - [`tecnicos`](#tecnicos) — Personal que ejecuta trabajos, con o sin usuario propio.
 - [`tecnicos_nomina`](#tecnicos_nomina) — Esquema de pago variable de cada técnico (solo el maestro lo ve): base, bonos por piso, incentivo nocturno.
@@ -686,37 +681,6 @@ Centros de costo a los que se carga el gasto de los vehículos.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
-## chat_lecturas
-
-| Campo | Tipo | Obligatorio | Significado |
-|---|---|---|---|
-| `usuario_id` | uuid | sí |  |
-| `canal` | text | sí |  |
-| `leido_hasta` | timestamptz | sí |  |
-| `creado_en` | timestamptz | sí |  |
-| `creado_por` | uuid | no |  |
-| `actualizado_en` | timestamptz | no |  |
-| `actualizado_por` | uuid | no |  |
-
-## chat_mensajes
-
-Chat interno. canal = general (todos) o dm:<usuario1>:<usuario2> (conversación entre dos). Los mensajes no se borran: se anulan.
-
-| Campo | Tipo | Obligatorio | Significado |
-|---|---|---|---|
-| `id` | uuid | sí |  |
-| `canal` | text | sí |  |
-| `autor_id` | uuid | sí |  |
-| `texto` | text | sí |  |
-| `anulado` | boolean | sí |  |
-| `anulado_motivo` | text | no |  |
-| `anulado_por` | uuid | no |  |
-| `anulado_en` | timestamptz | no |  |
-| `creado_en` | timestamptz | sí |  |
-| `creado_por` | uuid | no |  |
-| `actualizado_en` | timestamptz | no |  |
-| `actualizado_por` | uuid | no |  |
-
 ## checklist_entrega
 
 Resultado de cada ítem del checklist en el acta de entrega.
@@ -957,7 +921,7 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `articulo_id` | uuid | no |  |
 | `descripcion` | text | sí |  |
 | `cantidad` | numeric(14,3) | sí |  |
-| `unidad` | text | sí | Medida de lo que se pide: UND (unidades), LT (litros) o GL (galones). Desde el 050; líneas anteriores pueden tener otra. |
+| `unidad` | text | sí |  |
 | `observacion` | text | no |  |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
@@ -969,8 +933,6 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `actualizado_por` | uuid | no |  |
 | `cantidad_cancelada` | numeric(14,3) | sí | Lo que el proveedor ya no va a entregar (se cerró lo pendiente con motivo). |
 | `cancelado_motivo` | text | no |  |
-| `tipo` | text | no | Tipo de lo que se compra en esta línea (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Si viene vacío toma el de la solicitud. |
-| `vehiculo_id` | uuid | no | Para qué unidad (vehículo) es esta línea. En compras de una OT, la unidad de la OT. |
 
 ## compras_recepcion_items
 
@@ -1875,41 +1837,6 @@ Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; ce
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 
-## notif_suscripciones
-
-Equipos (celular o computadora) donde cada usuario activó los avisos. Si el equipo ya no responde, queda activo = false.
-
-| Campo | Tipo | Obligatorio | Significado |
-|---|---|---|---|
-| `id` | uuid | sí |  |
-| `usuario_id` | uuid | sí |  |
-| `endpoint` | text | sí |  |
-| `p256dh` | text | sí |  |
-| `auth` | text | sí |  |
-| `equipo` | text | no |  |
-| `activo` | boolean | sí |  |
-| `ultimo_error` | text | no |  |
-| `creado_en` | timestamptz | sí |  |
-| `actualizado_en` | timestamptz | no |  |
-
-## notificaciones
-
-Avisos de cada usuario (campanita). Los crea el sistema con _notificar. No se borran: se marcan leídos (leida_en). clave evita repetir el mismo aviso mientras no se lea.
-
-| Campo | Tipo | Obligatorio | Significado |
-|---|---|---|---|
-| `id` | uuid | sí |  |
-| `usuario_id` | uuid | sí |  |
-| `tipo` | text | sí |  |
-| `titulo` | text | sí |  |
-| `texto` | text | no |  |
-| `enlace` | text | no |  |
-| `clave` | text | no |  |
-| `veces` | integer | sí |  |
-| `creado_en` | timestamptz | sí |  |
-| `actualizado_en` | timestamptz | no |  |
-| `leida_en` | timestamptz | no |  |
-
 ## novedades_personal
 
 Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
@@ -1988,14 +1915,14 @@ Acta de entrega del vehículo: km de salida, combustible, quién recibe, checkli
 | `id` | uuid | sí |  |
 | `orden_trabajo_id` | uuid | sí |  |
 | `fecha_hora` | timestamptz | sí |  |
-| `km_salida` | numeric(10,1) | no |  |
-| `combustible` | text | no |  |
+| `km_salida` | numeric(10,1) | sí |  |
+| `combustible` | text | sí |  |
 | `conductor_id` | uuid | no |  |
-| `recibe_nombre` | text | no |  |
+| `recibe_nombre` | text | sí |  |
 | `checklist` | jsonb | sí |  |
 | `observaciones` | text | no |  |
-| `firma_recibe` | text | no |  |
-| `firma_entrega` | text | no |  |
+| `firma_recibe` | text | sí |  |
+| `firma_entrega` | text | sí |  |
 | `entregado_por` | uuid | no |  |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
@@ -2339,8 +2266,6 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `modo_horas` | text | sí | bloques = horas_unitarias es el bloque (0:30) y cantidad = número de bloques; tempario = cálculo anterior (tempario × cantidad × complejidad). |
 | `horas_tempario` | numeric(6,2) | no | Horas del tempario del trabajo (referencia; en modo bloques no se usa para producción). |
-| `horas_registradas` | numeric(8,2) | no | Bloques × 0:30 que se registraron (en modo bloques). |
-| `excede_sin_novedad` | boolean | sí | Se registró más tiempo que el tempario sin un imprevisto aprobado: se reconoce solo el tempario (horas_estandar). |
 
 ## parados
 
@@ -2536,8 +2461,6 @@ Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
-| `tipos` | text[] | no | Tipos de línea de la SC que el proveedor puede ver y cotizar. Vacío = todas las líneas (invitaciones anteriores al 044). |
-| `lineas` | uuid[] | no | Líneas de la SC que el proveedor puede ver y cotizar (marcadas por compras). Vacío = según los tipos, o todas. |
 
 ## proveedor_proformas
 
@@ -2595,7 +2518,6 @@ Proveedores de repuestos y talleres externos (terceros).
 | `dias_credito` | integer | sí | Días de crédito: la factura vence a la fecha de emisión + estos días. |
 | `criticidad` | text | sí | A = crítico (pagar primero), B = normal, C = puede esperar. Se copia a sus facturas. |
 | `nombre_comercial` | text | no | Nombre con el que se conoce al proveedor (ej. TRUCKING para VERGARA OTTO LUGO). Sirve para buscarlo. |
-| `vende` | text[] | sí | Qué le vende al taller (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Vacío = sin clasificar: aparece para todos los tipos al invitar. |
 
 ## recorrido_hunter
 
@@ -2880,18 +2802,6 @@ Sistemas del registro de componentes y pronóstico del kardex, con sus intervalo
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
-## tablero_costo_km
-
-Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
-
-| Campo | Tipo | Obligatorio | Significado |
-|---|---|---|---|
-| `id` | integer | sí |  |
-| `datos_gz` | text | sí |  |
-| `bytes` | integer | no |  |
-| `actualizado_en` | timestamptz | sí |  |
-| `actualizado_por` | uuid | no |  |
-
 ## tarifas_tecnico
 
 Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
@@ -2930,7 +2840,7 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 | `codigo` | text | sí | Código corto del técnico (ej. T01). Aparece en sus observaciones y en la producción. |
-| `especialidad` | text | no | mecanica / soldadura / ambas. |
+| `especialidad` | text | sí | mecanica / soldadura / ambas. |
 | `cargo` | text | no | Cargo (ej. mecánico A, soldador, ayudante). |
 | `jornada_horas` | numeric(4,1) | sí | Horas de trabajo por día. Base de las horas disponibles. |
 | `fecha_ingreso` | date | no | Fecha de ingreso a la empresa (para el saldo de vacaciones). |
@@ -2939,7 +2849,6 @@ Personal que ejecuta trabajos, con o sin usuario propio.
 | `saldo_vacaciones_inicial` | numeric(6,2) | no | Días de vacaciones pendientes a la fecha de arranque (saldo_vacaciones_fecha). Desde ahí el sistema suma 15 días por año y resta lo tomado. |
 | `saldo_vacaciones_fecha` | date | no |  |
 | `saldo_libres_inicial` | numeric(6,2) | no | Días libres a favor (feriados trabajados) a la fecha de arranque. |
-| `tipo_personal` | text | sí | tecnico = trabaja en las OT (producción, nómina del taller) / administrativo = personal de apoyo: solo asistencia, vacaciones, libres y horas extras. |
 
 ## tecnicos_nomina
 

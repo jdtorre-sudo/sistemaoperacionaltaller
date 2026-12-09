@@ -79,12 +79,19 @@ async function paso1(p, km, motivo) {
   await pop.waitForLoadState(); const html = await pop.content()
   ok(html.includes('Novedades frente a la entrega') && html.includes('<img'), 'PDF del acta con novedades y firmas'); await pop.close()
   await foto(pc, 'ficha_acta')
-  // Enviar al chofer: en la computadora descarga el PDF y abre WhatsApp con el número del chofer
+  // Descargar PDF
+  const [bajada] = await Promise.all([pc.waitForEvent('download'), pc.click('[data-bajar-pdf]')])
+  const pdf = require('fs').readFileSync(await bajada.path())
+  ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 5000 && bajada.suggestedFilename() === 'AR-2026-00001.pdf', `Descargar PDF del acta (${pdf.length} bytes)`)
+  // Enviar al chofer: guarda el PDF y abre WhatsApp en el chat del chofer con el enlace privado
   await pc.context().route('https://wa.me/**', r => r.fulfill({ body: 'WhatsApp' }))
-  const [bajada, wa] = await Promise.all([pc.waitForEvent('download'), pc.waitForEvent('popup'), pc.click('[data-enviar-chofer]')])
-  const ruta = await bajada.path(); const pdf = require('fs').readFileSync(ruta)
-  ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 5000 && bajada.suggestedFilename() === 'AR-2026-00001.pdf', `PDF del acta para el chofer (${pdf.length} bytes)`)
-  ok(/wa\.me\//.test(wa.url()) && /recepci%C3%B3n/.test(wa.url()), 'abre WhatsApp con el mensaje del acta: ' + wa.url().slice(0, 60))
+  const [wa] = await Promise.all([pc.waitForEvent('popup'), pc.click('[data-enviar-chofer]')])
+  await wa.waitForURL(/wa\.me\//, { timeout: 20000 })
+  const textoWa = new URL(wa.url()).searchParams.get('text') || ''
+  ok(/wa\.me\/593\d+/.test(wa.url()) && /recepción/.test(textoWa) && /disponible hasta el/.test(textoWa), 'abre WhatsApp en el chat del chofer con el mensaje: ' + wa.url().slice(0, 40))
+  const enlace = (textoWa.match(/https?:\/\/\S+/) || [''])[0]
+  const rpdf = await fetch(enlace); const cuerpo = Buffer.from(await rpdf.arrayBuffer())
+  ok(/\/object\/sign\/archivos\/actas_pdf\//.test(enlace) && rpdf.ok && cuerpo.subarray(0, 5).toString() === '%PDF-', `el enlace del mensaje abre el PDF sin iniciar sesión (${cuerpo.length} bytes)`)
   await pc.goto(BASE + '#/actas/chofer'); await pc.locator('select[aria-label="Chofer"]').selectOption({ index: 1 }); await pc.waitForSelector('text=Novedades atribuidas')
   ok(await pc.locator('text=Compuerta abollada').count() > 0, 'historial por chofer con sus novedades')
   await salir(pc)

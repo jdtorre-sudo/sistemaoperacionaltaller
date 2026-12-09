@@ -15,10 +15,13 @@ import { printDoc } from '../lib/reportesKardex'
 import { empresa, vehiculoDoc, type DocActa } from '../lib/documentos'
 import { pdfActa } from '../lib/pdf'
 import { compartir, descargar } from '../lib/compartir'
+import { subirArchivo } from '../lib/cola'
 import { telefonoWhatsApp } from '../lib/formato'
 import { Aviso, BotonAnular, Cargando, Pildora, TituloSeccion, useToast } from '../components/ui'
 import DiagramaLlantas from '../components/Llantas'
 
+/** Días que dura el enlace al PDF que se manda al chofer. */
+const DIAS_ENLACE = 30
 type Datos = Awaited<ReturnType<typeof leerActa>>
 const esc = (v: unknown) => v == null ? '' : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c])
 
@@ -76,13 +79,37 @@ export default function ActaFicha() {
     }
     return pdfActa(doc)
   }
+  /**
+   * Enviar al chofer: guarda el PDF en el almacenamiento privado y abre WhatsApp directo en el chat
+   * del chofer con el mensaje y un enlace privado al PDF que vence a los 30 días. Solo falta tocar Enviar.
+   * Si no hay internet o no se pudo guardar, cae al método anterior (compartir o descargar el archivo).
+   */
   async function enviarChofer() {
     setEnviando(true)
+    // La ventana se abre en el mismo toque (si se abre después, el navegador la bloquea)
+    const ventana = window.open('', '_blank')
     try {
+      const blob = await pdfBlob()
       const texto = `Hola ${a.conductor || ''}, le enviamos el ${nombreActa.toLowerCase()} de la unidad ${a.codigo}${a.placa ? ' (' + a.placa + ')' : ''} del ${fechaHora(a.fecha_hora)}. Distrilógico.`
-      const r = await compartir(await pdfBlob(), `${a.numero}.pdf`, 'whatsapp', texto, telChofer)
-      if (r === 'descargado') toast('PDF descargado', telChofer ? 'Se abrió WhatsApp con el chofer: adjunte el PDF descargado y envíe.' : 'El chofer no tiene WhatsApp registrado: elija el contacto en WhatsApp y adjunte el PDF.')
-    } catch (e) { toast('No se pudo preparar el PDF', (e as Error).message, 'alerta') } finally { setEnviando(false) }
+      let enlace = ''
+      try {
+        const ruta = `actas_pdf/${id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.pdf`
+        await subirArchivo(ruta, new Blob([blob], { type: 'application/pdf' }))
+        const r = await supabase.storage.from('archivos').createSignedUrl(ruta, DIAS_ENLACE * 86400)
+        if (r.error || !r.data?.signedUrl) throw new Error(r.error?.message || 'sin enlace')
+        enlace = r.data.signedUrl
+      } catch (e) { console.warn('No se pudo guardar el PDF para el enlace', e) }
+      if (enlace) {
+        const vence = new Date(Date.now() + DIAS_ENLACE * 86400000).toLocaleDateString('es-EC')
+        const url = `https://wa.me/${telChofer || ''}?text=${encodeURIComponent(`${texto}\n\nVea o descargue su acta aquí (disponible hasta el ${vence}):\n${enlace}`)}`
+        if (ventana) ventana.location.href = url; else window.location.href = url
+        if (!telChofer) toast('Elija el contacto', 'El chofer no tiene WhatsApp registrado: elija su contacto en WhatsApp y toque Enviar.')
+        return
+      }
+      ventana?.close()
+      const r = await compartir(blob, `${a.numero}.pdf`, 'whatsapp', texto, telChofer)
+      if (r === 'descargado') toast('PDF descargado', 'No se pudo crear el enlace (¿sin internet?). Se abrió WhatsApp: adjunte el PDF descargado y envíe.', 'alerta')
+    } catch (e) { ventana?.close(); toast('No se pudo preparar el PDF', (e as Error).message, 'alerta') } finally { setEnviando(false) }
   }
   async function bajarPdf() {
     setEnviando(true)
