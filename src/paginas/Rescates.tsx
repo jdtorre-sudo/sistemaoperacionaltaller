@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Rescates de unidades en ruta: orden de rescate, técnicos, bitácora, repuestos (despacho y liquidación) y cierre.
 import Fotos from '../components/Fotos'
+import BuscadorChofer from '../components/BuscadorChofer'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { supabase, ok } from '../lib/supabase'
-import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
+import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fechaHora, hm } from '../lib/formato'
 import { fM, fN, leerSaldos, norm, pNum, type SaldoArticulo } from '../lib/inventario'
 import { rpc } from '../lib/personal'
@@ -82,7 +83,7 @@ function ModalRescate({ cat, inicial, onCerrar, onGuardado }: { cat: Catalogos; 
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>{inicial ? 'Guardar' : 'Asignar rescate'}</button></>}>
       {!inicial && <Campo etiqueta="Unidad varada"><BuscadorVehiculo cat={cat} valor={veh} onChange={x => { setVeh(x); if (x?.conductor_asignado_id) setV(y => ({ ...y, conductor_id: x.conductor_asignado_id! })) }} /></Campo>}
       <div className="grid sm:grid-cols-2 gap-3">
-        <Campo etiqueta="Chofer"><select className="campo-texto" value={v.conductor_id} onChange={e => setV({ ...v, conductor_id: e.target.value })}><option value="">—</option>{cat.conductores.filter(c => c.activo).map(c => <option key={c.id} value={c.id}>{nombreConductor(c)}</option>)}</select></Campo>
+        <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={v.conductor_id} onChange={id => setV({ ...v, conductor_id: id })} vacio="— Sin chofer —" /></Campo>
         <Campo etiqueta="Prioridad"><select className="campo-texto" value={v.prioridad} onChange={e => setV({ ...v, prioridad: e.target.value })}><option value="alta">Urgente</option><option value="media">Media</option><option value="baja">Baja</option></select></Campo>
       </div>
       <Campo etiqueta="Dónde está (ruta, referencia, km)"><input className="campo-texto" value={v.ubicacion} onChange={e => setV({ ...v, ubicacion: e.target.value })} /></Campo>

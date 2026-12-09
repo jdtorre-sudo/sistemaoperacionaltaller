@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 057. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 058. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -60,6 +60,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`fichas_mantenimiento`](#fichas_mantenimiento) — Ficha técnica por marca y modelo: la heredan todos los vehículos con esa marca y modelo.
 - [`fichas_mantenimiento_items`](#fichas_mantenimiento_items) — Líquidos y filtros de una ficha (ficha_id) o la excepción de un vehículo (vehiculo_id). En la excepción, cantidad 0 = ese carro no lleva.
 - [`flota_claves_pc`](#flota_claves_pc) — Claves de la PC que sincroniza la flota (cifradas con bcrypt). Solo una activa; las anteriores quedan desactivadas.
+- [`flota_pedidos_sincronizar`](#flota_pedidos_sincronizar) — Pedidos de "Sincronizar ahora" (botón en Flota). La PC de la oficina los atiende en menos de 1 minuto.
 - [`flota_sincronizaciones`](#flota_sincronizaciones) — Bitácora de cada sincronización con el sistema de flota: cuántas unidades llegaron, nuevas, cambios de km y de chofer.
 - [`friccion_insumos`](#friccion_insumos) — Insumos (bandas, remaches, pegamento…) que bodega principal despacha a una orden de fricción. Salen del kardex.
 - [`friccion_ordenes`](#friccion_ordenes) — Cada pieza (o lote de piezas iguales) que entra al taller de fricción para reconstruir.
@@ -1335,6 +1336,18 @@ Claves de la PC que sincroniza la flota (cifradas con bcrypt). Solo una activa; 
 | `creada_por` | uuid | no |  |
 | `ultima_vez` | timestamptz | no |  |
 | `usos` | integer | sí |  |
+| `ultima_consulta` | timestamptz | no | Última vez que la PC preguntó si hay pedido (sirve para saber si la PC está prendida). |
+
+## flota_pedidos_sincronizar
+
+Pedidos de "Sincronizar ahora" (botón en Flota). La PC de la oficina los atiende en menos de 1 minuto.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `pedido_en` | timestamptz | sí |  |
+| `pedido_por` | uuid | no |  |
+| `atendido_en` | timestamptz | no |  |
 
 ## flota_sincronizaciones
 

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Módulo de actas de unidades (controlista): historial, por unidad, por chofer y descuentos.
 import { useEffect, useMemo, useState } from 'react'
+import BuscadorChofer from '../components/BuscadorChofer'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { supabase, ok } from '../lib/supabase'
@@ -139,9 +140,7 @@ function PorChofer({ cat }: { cat: Catalogos }) {
   const pend = (d?.nov || []).filter(n => n.tipo === 'accesorio' && n.descuento === 'pendiente'), apl = (d?.nov || []).filter(n => n.tipo === 'accesorio' && n.descuento === 'aplicado')
   return (
     <div className="space-y-4">
-      <select aria-label="Chofer" className="campo-texto max-w-md" value={cond} onChange={e => setCond(e.target.value)}>
-        <option value="">— Elija un chofer —</option>{cat.conductores.map(x => <option key={x.id} value={x.id}>{nombreConductor(x)} · {x.cedula}{x.activo ? '' : ' (inactivo)'}</option>)}
-      </select>
+      <div className="max-w-md"><BuscadorChofer conductores={cat.conductores} valor={cond} onChange={setCond} inactivos /></div>
       {!c ? <p className="text-xs text-slate-400">Elija un chofer para ver sus actas y novedades.</p> : !d ? <Cargando /> : <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <Tarjeta k="Unidad a cargo" v={unidad ? etiquetaVehiculo(unidad) : 'Ninguna'} s={`C.I. ${c.cedula}`} tono="azul" />

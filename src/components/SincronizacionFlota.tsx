@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Sincronización con el sistema de flota de la empresa: última corrida, resumen y carga manual del archivo de la API.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { rpc } from '../lib/personal'
 import { useSesion } from '../lib/sesion'
@@ -25,10 +25,36 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
   const toast = useToast()
   const [lista, setLista] = useState<any[] | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [pc, setPc] = useState<any>(null)
+  const [esperando, setEsperando] = useState(false)
+  const reloj = useRef<number>()
   const cargar = () => { void supabase.from('flota_sincronizaciones').select('*').order('creado_en', { ascending: false }).limit(5).then(r => setLista((r.data || []) as any[])) }
-  useEffect(cargar, [])
+  const leerPc = () => { rpc('estado_sincronizacion_pc', {}).then(setPc).catch(() => setPc(null)) }
+  useEffect(() => { cargar(); leerPc(); return () => window.clearInterval(reloj.current) }, [])
   if (!lista) return null
   const u = lista[0]
+  // La PC pregunta cada minuto: si preguntó hace menos de 3 minutos, está prendida
+  const pcConectada = pc?.ultima_consulta && Date.now() - new Date(pc.ultima_consulta).getTime() < 3 * 60000
+
+  /** Deja un pedido; la PC de la oficina lo ve en menos de 1 minuto y sincroniza. */
+  async function sincronizarAhora() {
+    try { await rpc('pedir_sincronizacion_flota', {}) } catch (e) { toast('No se pudo pedir', (e as Error).message, 'alerta'); return }
+    toast('Pedido enviado', 'La PC de la oficina sincroniza en menos de 1 minuto. Espere aquí.')
+    setEsperando(true)
+    const desde = Date.now(), antes = u?.id
+    window.clearInterval(reloj.current)
+    reloj.current = window.setInterval(async () => {
+      const r = await supabase.from('flota_sincronizaciones').select('*').order('creado_en', { ascending: false }).limit(5)
+      const nueva = (r.data || [])[0] as any
+      if (nueva && nueva.id !== antes) {
+        window.clearInterval(reloj.current); setEsperando(false); setLista(r.data as any[]); leerPc(); onListo?.()
+        toast('Flota sincronizada', `${nueva.total} unidades · ${nueva.km_actualizados} km · ${nueva.cambios_chofer} cambios de chofer`)
+      } else if (Date.now() - desde > 150000) {
+        window.clearInterval(reloj.current); setEsperando(false); leerPc()
+        toast('La PC no respondió', 'Revise que la PC de la oficina esté prendida, con la sesión de Windows abierta y con internet.', 'alerta')
+      }
+    }, 5000)
+  }
   async function subir(f?: File) {
     if (!f) return
     setOcupado(true)
@@ -48,9 +74,15 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
           <Pildora tipo="info">{u.total} unidades</Pildora>{u.nuevas > 0 && <Pildora tipo="ok">{u.nuevas} nuevas</Pildora>}{u.cambios_chofer > 0 && <Pildora tipo="alerta">{u.cambios_chofer} cambios de chofer</Pildora>}
           {u.no_vinieron > 0 && <Pildora tipo="mal">{u.no_vinieron} ya no vienen</Pildora>}</>
           : <span className="text-slate-400">todavía no se ha sincronizado</span>}
+        <button type="button" className="btn-gris py-1 ml-auto" disabled={esperando} data-sincronizar-ahora
+          onClick={e => { e.preventDefault(); e.stopPropagation(); void sincronizarAhora() }}>
+          <i className={`fa-solid fa-rotate ${esperando ? 'fa-spin' : ''}`} />{esperando ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
       </summary>
       <div className="mt-2 space-y-2">
-        <p className="text-slate-500">Cada hora (6:00 a 22:00) una tarea automática trae del sistema de flota: unidades nuevas, placas, datos, <b>kilometraje</b>, <b>chofer asignado</b> y su WhatsApp, y el <b>estado de flota</b> (informativo). El estado del taller (en taller, parada) lo sigue llevando el taller. Nada se borra.</p>
+        {pc && <p data-estado-pc>{pcConectada
+          ? <><Pildora tipo="ok">PC de la oficina conectada</Pildora> <span className="text-slate-500">revisó por última vez {fechaHora(pc.ultima_consulta)}</span></>
+          : <><Pildora tipo="alerta">PC de la oficina sin conexión</Pildora> <span className="text-slate-500">{pc.ultima_consulta ? `última señal ${fechaHora(pc.ultima_consulta)}` : 'todavía no ha dado señal'} · fuera de 06:00 a 23:00 es normal</span></>}</p>}
+        <p className="text-slate-500">Cada 10 minutos (6:00 a 23:00) la PC de la oficina trae del sistema de flota: unidades nuevas, placas, datos, <b>kilometraje</b>, <b>chofer asignado</b> y su WhatsApp, y el <b>estado de flota</b> (informativo). El estado del taller (en taller, parada) lo sigue llevando el taller. Nada se borra. Con <b>Sincronizar ahora</b> no hay que esperar: la PC lo hace en menos de 1 minuto.</p>
         {u?.detalle?.nuevas?.length > 0 && <p><b>Nuevas:</b> {u.detalle.nuevas.join(', ')}</p>}
         {u?.detalle?.cambio_chofer?.length > 0 && <p><b>Cambio de chofer:</b> {u.detalle.cambio_chofer.join(', ')}</p>}
         {u?.detalle?.no_vinieron?.length > 0 && <p className="text-industrial-red"><b>Ya no vienen en el sistema de flota:</b> {u.detalle.no_vinieron.join(', ')} (revise si se vendieron o dieron de baja).</p>}

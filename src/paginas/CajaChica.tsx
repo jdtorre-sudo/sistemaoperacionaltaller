@@ -2,10 +2,11 @@
 // Caja chica (pestaña de Compras): fondo fijo, gastos con comprobante, vales con rendición y reposición aprobada por el maestro.
 // Los repuestos e insumos comprados con caja chica entran al kardex y después bodega los despacha.
 import Fotos from '../components/Fotos'
+import BuscadorChofer from '../components/BuscadorChofer'
 import { useEffect, useMemo, useState } from 'react'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
-import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
+import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fecha, hoyISO } from '../lib/formato'
 import { fM, fN, leerSaldos, norm, pNum, type SaldoArticulo } from '../lib/inventario'
 import { rpc } from '../lib/personal'
@@ -238,7 +239,7 @@ function ModalVale({ caja, saldo, cat, onCerrar, onGuardado }: { caja: R; saldo:
       <p className="text-xs text-slate-500">Efectivo disponible: {fM(saldo.efectivo)}. Quien recibe el vale trae los comprobantes y el vuelto.</p>
       <Campo etiqueta="¿A quién?"><select className="campo-texto" value={v.quien} onChange={e => setV({ ...v, quien: e.target.value })}><option value="tecnico">Técnico</option><option value="conductor">Chofer</option><option value="otro">Otra persona</option></select></Campo>
       {v.quien === 'tecnico' ? <Campo etiqueta="Técnico"><select aria-label="Técnico" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>{cat.tecnicos.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
-        : v.quien === 'conductor' ? <Campo etiqueta="Chofer"><select className="campo-texto" value={v.conductor_id} onChange={e => setV({ ...v, conductor_id: e.target.value })}><option value="">— Elija —</option>{cat.conductores.map(c => <option key={c.id} value={c.id}>{nombreConductor(c)}</option>)}</select></Campo>
+        : v.quien === 'conductor' ? <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={v.conductor_id} onChange={id => setV({ ...v, conductor_id: id })} inactivos /></Campo>
         : <Campo etiqueta="Nombre"><input className="campo-texto" value={v.entregado_a} onChange={e => setV({ ...v, entregado_a: e.target.value })} /></Campo>}
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Monto"><input aria-label="Monto del vale" className="campo-texto" inputMode="decimal" value={v.monto} onChange={e => setV({ ...v, monto: e.target.value })} /></Campo>

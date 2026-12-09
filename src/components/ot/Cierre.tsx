@@ -3,6 +3,7 @@
 // cierre de la OT, costos e impresión de la OT y del acta.
 import { ModalInvitar } from '../../paginas/CompraDetalle'
 import SelectorProveedor from '../SelectorProveedor'
+import BuscadorChofer from '../BuscadorChofer'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
@@ -346,7 +347,7 @@ function FormActa({ ot, cat, checklistIngreso, onCerrar, onGuardado }: { ot: R; 
         <Campo etiqueta={`Km de salida · opcional (ingresó con ${fN(ot.lectura, 0)})`}><input className="campo-texto" inputMode="decimal" value={v.km_salida} onChange={e => setV({ ...v, km_salida: e.target.value })} /></Campo>
         <div className="md:col-span-2"><Campo etiqueta="Combustible (opcional)"><div className="flex gap-1.5">{COMBUSTIBLE.map(c => <button type="button" key={c} onClick={() => setV({ ...v, combustible: c })}
           className={'flex-1 py-2 rounded-xl text-xs font-bold border ' + (v.combustible === c ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-white border-slate-200')}>{c}</button>)}</div></Campo></div>
-        <Campo etiqueta="Chofer que se lo lleva (opcional)"><select className="campo-texto" aria-label="Chofer que se lo lleva" value={v.conductor_id} onChange={e => setV({ ...v, conductor_id: e.target.value, recibe_nombre: '' })}><option value="">— Ninguno / otro —</option>{choferes.map(c => <option key={c.id} value={c.id}>{c.apellidos} {c.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Chofer que se lo lleva (opcional)"><BuscadorChofer conductores={choferes} valor={v.conductor_id} onChange={id => setV({ ...v, conductor_id: id, recibe_nombre: '' })} etiqueta="Chofer que se lo lleva" vacio="— Ninguno / otro —" /></Campo>
         <div className="md:col-span-2"><Campo etiqueta="Nombre de quien recibe (opcional)"><input className="campo-texto" value={v.recibe_nombre} onChange={e => setV({ ...v, recibe_nombre: e.target.value })} /></Campo></div>
       </div>
       <div><p className="etiqueta">Checklist de entrega (comparado con el ingreso)</p><Checklist items={items} valores={chk} onChange={setChk} ingreso={checklistIngreso} /></div>

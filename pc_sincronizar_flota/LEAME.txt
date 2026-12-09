@@ -24,8 +24,10 @@ Después
   - PROBAR_AHORA.bat   -> sincroniza en este momento y muestra el resultado.
   - VER_REGISTRO.bat   -> muestra cada sincronización (OK o ERROR con el motivo).
   - INSTALAR.bat       -> se puede volver a correr para cambiar un dato (por ejemplo, una clave nueva).
-  - CAMBIAR_FRECUENCIA.bat -> si ya lo tenía instalado cada hora, lo pasa a cada 10 minutos
+  - ACTUALIZAR.bat     -> si ya lo tenía instalado, lo pone al día con esta versión
                           sin volver a pedir los datos ni la clave.
+  - En el sistema, el botón "Sincronizar ahora" (Flota -> Sistema de flota) le pide a esta PC
+    que sincronice en ese momento: la PC pregunta cada minuto y lo hace en menos de 1 minuto.
   - DESINSTALAR.bat    -> quita todo de esta PC.
 
 Importante

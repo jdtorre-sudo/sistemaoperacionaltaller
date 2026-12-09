@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import BuscadorChofer from '../components/BuscadorChofer'
 import { useNavigate } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
-import { cargarCatalogos, invalidarCatalogos, tipoDe, nombreConductor, type Catalogos } from '../lib/catalogos'
+import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { COMBUSTIBLE, TALLERES, lectura as fmtLectura, uuid } from '../lib/formato'
 import { TIPOS_OT } from '../lib/ot'
@@ -93,8 +94,7 @@ export default function NuevaOrden() {
         )}
         {veh && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Campo etiqueta="Chofer"><select className="campo-texto" value={f.conductor_id} onChange={e => setF({ ...f, conductor_id: e.target.value })}>
-              <option value="">—</option>{cat.conductores.filter(c => c.activo).map(c => <option key={c.id} value={c.id}>{nombreConductor(c)}</option>)}</select></Campo>
+            <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={f.conductor_id} onChange={id => setF({ ...f, conductor_id: id })} vacio="— Sin chofer —" /></Campo>
             <Campo etiqueta="Fecha y hora de ingreso"><input type="datetime-local" className="campo-texto" value={f.fecha_hora} onChange={e => setF({ ...f, fecha_hora: e.target.value })} /></Campo>
             <Campo etiqueta={(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje') + ' de ingreso *'} error={errorKm} ayuda={avisoKm || `Última registrada: ${fmtLectura(veh.lectura_actual, tv?.unidad_medida)}`}>
               <input id="lectura" className="campo-texto font-bold" inputMode="decimal" value={f.lectura} onChange={e => setF({ ...f, lectura: e.target.value })} />

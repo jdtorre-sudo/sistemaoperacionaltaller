@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Acta de entrega o de recepción de una unidad (controlista): unidad y chofer → accesorios → llantas → daños → novedades y firmas.
 import { useEffect, useMemo, useState } from 'react'
+import BuscadorChofer from '../components/BuscadorChofer'
 import { Link, useParams } from 'react-router-dom'
 import { cargarCatalogos, etiquetaVehiculo, invalidarCatalogos, nombreConductor, tipoDe, type Catalogos } from '../lib/catalogos'
 import { agregarACola, borrarBorrador, enviarAhora, guardarBorrador, leerBorrador, type ItemCola } from '../lib/cola'
@@ -145,9 +146,7 @@ export default function ActaNueva() {
             {rec && <> · Última entrega: <b>{ref?.acta ? `${ref.acta.numero} a ${ref.acta.conductor}` : 'no hay (no se podrá comparar)'}</b></>}</p>}
           {!rec && asignado && <Aviso tipo="alerta">La unidad está asignada a <b>{nombreConductor(asignado)}</b>. Lo correcto es hacer primero su acta de recepción.</Aviso>}
           <Campo etiqueta={rec ? 'Chofer que deja la unidad' : 'Chofer que recibe la unidad'}>
-            <select className="campo-texto" value={b.conductor_id || ''} onChange={e => cambiar({ conductor_id: e.target.value })}>
-              <option value="">— Elija —</option>{cat.conductores.filter(c => c.activo).map(c => <option key={c.id} value={c.id}>{nombreConductor(c)} · {c.cedula}</option>)}
-            </select>
+            <BuscadorChofer conductores={cat.conductores} valor={b.conductor_id} onChange={id => cambiar({ conductor_id: id || undefined })} etiqueta={rec ? 'Chofer que deja la unidad' : 'Chofer que recibe la unidad'} />
           </Campo>
           {rec && ref?.acta && b.conductor_id && ref.acta.conductor_id !== b.conductor_id && <Aviso tipo="alerta">La última entrega fue a <b>{ref.acta.conductor}</b>, no a este chofer. Las novedades se comparan igual contra esa entrega.</Aviso>}
           <div className="grid sm:grid-cols-2 gap-4">

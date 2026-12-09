@@ -1,4 +1,4 @@
-﻿# Taller Distrilógico · Instala en esta PC la sincronización de la flota (cada 10 minutos, 06:00 a 23:00).
+﻿# Taller Distrilógico · Instala en esta PC la sincronización de la flota (cada 10 minutos o al tocar "Sincronizar ahora", 06:00 a 23:00).
 # Se puede volver a correr para cambiar los datos (por ejemplo, una clave nueva).
 $ErrorActionPreference = 'Stop'
 $origen = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -29,11 +29,12 @@ function Cifrar([string]$t) { if ($t) { return ConvertFrom-SecureString (Convert
 [ordered]@{ sitio = $sitio; api = (Cifrar $api); clave = (Cifrar $clave); token = (Cifrar $token) } | ConvertTo-Json |
   Set-Content (Join-Path $dir 'configuracion.json') -Encoding UTF8
 
-# Tarea programada: todos los días desde las 06:00, cada 10 minutos durante 17 horas (hasta las 23:00).
+# Tarea programada: todos los días desde las 06:00, cada minuto durante 17 horas (hasta las 23:00). El programa
+# solo sincroniza cada 10 minutos o cuando alguien toca "Sincronizar ahora"; los demás minutos solo pregunta.
 # Si la PC estaba apagada a la hora, corre apenas se prenda.
 $accion = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('"' + (Join-Path $dir 'oculto.vbs') + '"')
 $diaria = New-ScheduledTaskTrigger -Daily -At '06:00'
-$diaria.Repetition = (New-ScheduledTaskTrigger -Once -At '06:00' -RepetitionInterval (New-TimeSpan -Minutes 10) -RepetitionDuration (New-TimeSpan -Hours 17)).Repetition
+$diaria.Repetition = (New-ScheduledTaskTrigger -Once -At '06:00' -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Hours 17)).Repetition
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 8) -MultipleInstances IgnoreNew
 $desc = 'Lee la API del sistema de flota y la manda al sistema del taller (Taller Distrilogico).'
 try {
@@ -47,7 +48,7 @@ Write-Host 'Instalado. Probando ahora mismo...' -ForegroundColor Cyan
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'sincronizar_flota.ps1') -Ahora
 if ($LASTEXITCODE -eq 0) {
   Write-Host ''
-  Write-Host 'LISTO: la flota se sincronizó. Desde ahora lo hace sola cada 10 minutos (06:00 a 23:00) mientras esta PC esté prendida.' -ForegroundColor Green
+  Write-Host 'LISTO: la flota se sincronizó. Desde ahora lo hace sola cada 10 minutos, o al momento con el botón "Sincronizar ahora" (06:00 a 23:00), mientras esta PC esté prendida.' -ForegroundColor Green
 } else {
   Write-Host ''
   Write-Host 'La prueba falló (vea el mensaje de arriba). Corrija el dato y vuelva a abrir INSTALAR.bat.' -ForegroundColor Red

@@ -1,7 +1,9 @@
 ﻿# Taller Distrilógico · Sincronizar la flota desde esta PC
 # Lee la API del sistema de flota (desde Ecuador sí entra) y manda los datos al sistema del taller
-# (dirección /api/flota) con la clave de la PC. Lo corre solo cada 10 minutos, de 06:00 a 23:00, la tarea
-# programada "Taller Distrilogico - Sincronizar flota". Con -Ahora corre a cualquier hora y muestra el resultado.
+# (dirección /api/flota) con la clave de la PC. La tarea programada "Taller Distrilogico - Sincronizar flota"
+# lo abre cada minuto de 06:00 a 23:00: sincroniza si pasaron 10 minutos desde la última vez o si alguien tocó
+# "Sincronizar ahora" en el sistema (pregunta liviana que no toca el servidor de flota).
+# Con -Ahora sincroniza a cualquier hora y muestra el resultado.
 param([switch]$Ahora)
 $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -32,6 +34,19 @@ try {
   $cfg = Get-Content (Join-Path $dir 'configuracion.json') -Raw | ConvertFrom-Json
   $api = Abrir $cfg.api; $clave = Abrir $cfg.clave; $token = Abrir $cfg.token
   $sitio = ([string]$cfg.sitio).TrimEnd('/')
+  $marca = Join-Path $dir 'ultimo_intento.txt'
+  $motivo = ''
+  if (-not $Ahora) {
+    # ¿Ya pasaron 10 minutos desde el último intento?
+    $toca = $true
+    try { $ult = [datetime]::Parse(([string](Get-Content $marca -Raw)).Trim(), $null, [Globalization.DateTimeStyles]::RoundtripKind); if (((Get-Date) - $ult).TotalMinutes -lt 9.5) { $toca = $false } } catch { }
+    if (-not $toca) {
+      # Si no, ¿alguien tocó "Sincronizar ahora"? (si no hay internet, se intenta en el próximo minuto, sin anotar nada)
+      try { $q = Invoke-RestMethod -Uri ($sitio + '/api/flota') -Method Get -Headers @{ 'X-Clave-Flota' = $clave } -TimeoutSec 20 -UseBasicParsing; if ($q.sincronizar) { $toca = $true; $motivo = ' · pedido desde el sistema' } } catch { }
+      if (-not $toca) { exit 0 }
+    }
+  }
+  Set-Content -Path $marca -Value ((Get-Date).ToString('o')) -Encoding ASCII
   $t0 = Get-Date
 
   # 1) Leer la API de flota
@@ -47,7 +62,7 @@ try {
   $r = Invoke-RestMethod -Uri ($sitio + '/api/flota') -Method Post -Body $bytes -ContentType 'application/json; charset=utf-8' `
          -Headers @{ 'X-Clave-Flota' = $clave } -TimeoutSec 180 -UseBasicParsing
   $x = $r.resultado
-  Anotar ('OK · {0} unidades · {1} nuevas · {2} km actualizados · {3} cambios de chofer ({4:N0} s)' -f $x.total, $x.nuevas, $x.km_actualizados, $x.cambios_chofer, ((Get-Date) - $t0).TotalSeconds)
+  Anotar ('OK · {0} unidades · {1} nuevas · {2} km actualizados · {3} cambios de chofer ({4:N0} s){5}' -f $x.total, $x.nuevas, $x.km_actualizados, $x.cambios_chofer, ((Get-Date) - $t0).TotalSeconds, $motivo)
   $codigo = 0
 } catch {
   Anotar ('ERROR · ' + (MotivoError $_))
