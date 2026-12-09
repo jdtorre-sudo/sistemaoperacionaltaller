@@ -60,7 +60,7 @@ const TIPO_VEH: Record<string, string> = { Cabezal: 'Cabezal', Plataforma: 'Plat
 const ESTADO_VEH: Record<string, string> = { activo: 'Activo', parado: 'Parado', venta: 'Venta', tramite: 'Tramite' }
 
 export async function cargarFoto(): Promise<Foto> {
-  const [sal, movs, conteos, cierres, cambios, veh, recorrido, planes, tomas, lineas, sist, par, listas, compras, herr, perdidas] = await Promise.all([
+  const [sal, movs, conteos, cierres, cambios, veh, recorrido, planes, tomas, lineas, sist, par, listas, compras, herr, perdidas, odos] = await Promise.all([
     paginado('v_saldos_articulo', 'id, codigo, nombre, tipo, costo, minimo, maximo, saldo_inicial, status_codigo, ubicacion', q => q.eq('anulado', false)),
     paginado('v_movimientos_inventario', 'id, fecha, articulo_id, entrada, salida, ot_referencia, ot_numero, orden_trabajo_id, movil, km, s3, e2, factura, proveedor, ajuste, ajuste_mes, kit_embrague, frenos, aceite, motivo_llanta, inyeccion, llanta, observacion, registro, modificado_en, origen', q => q.eq('anulado', false)),
     paginado('inv_conteos_mes'),
@@ -76,7 +76,8 @@ export async function cargarFoto(): Promise<Foto> {
     paginado('listas_valores', 'lista, valor, orden, activo', q => q.eq('activo', true), 'orden'),
     paginado('compras', '*', q => q.eq('anulado', false)),
     paginado('herramientas_prestamos', '*', q => q.eq('anulado', false)),
-    paginado('perdidas_insumos', '*', q => q.eq('anulado', false))
+    paginado('perdidas_insumos', '*', q => q.eq('anulado', false)),
+    paginado('v_odometro_diario', 'id, fecha, codigo, km').catch(() => [] as R[])
   ])
   const items = new Map<string, R>(), byCod = new Map<string, R>(), byName = new Map<string, R>(), ini = new Map<string, number>(), iniStatus = new Map<string, string>()
   for (const s of sal) {
@@ -108,9 +109,33 @@ export async function cargarFoto(): Promise<Foto> {
     conteos: new Map(conteos.map(c => [c.mes + '|' + c.articulo_id, { id: c.id, mes: c.mes, itemId: c.articulo_id, sist: c.saldo_sistema === null ? null : Number(c.saldo_sistema), fis: c.fisico === null ? null : Number(c.fisico), crit: c.criterio || '', obs: c.observacion || '' }])),
     cierres: new Map(cierres.map(c => [c.mes, c])),
     cambios: cambios.map(c => ({ id: c.id, movil: c.movil, sis: c.sistema, fecha: c.fecha, km: c.km === null ? null : Number(c.km), det: c.detalle, nota: c.nota, origen: c.origen, estado: c.estado, movIds: c.movimientos || [], by: c.kardex_registro, _rec: c })),
-    flota, recorrido: recorrido.map(r => ({ fecha: r.fecha, km: r.km })), planes, tomas, tomaLineas: lineas, P, listas: L,
+    flota, recorrido: combinarRecorrido(recorrido.map(r => ({ fecha: r.fecha, km: r.km })), odos), planes, tomas, tomaLineas: lineas, P, listas: L,
     compras, herr, perdidas, version: Date.now()
   }
+}
+/**
+ * Recorrido diario por móvil: el reporte de Hunter más el km que llega solo (sincronización de flota,
+ * actas, OT) guardado como lectura del día en odometro_diario (054). Km de un día = lectura del día −
+ * lectura anterior; si hubo días sin lectura, se reparte en partes iguales. Si Hunter tiene dato para
+ * ese día y móvil, manda Hunter. Se ignoran bajas de odómetro y saltos de más de 1.500 km por día.
+ */
+export function combinarRecorrido(hunter: { fecha: string; km: Record<string, number> }[], odos: { fecha: string; codigo: string; km: number | string }[]) {
+  const dias = new Map<string, Record<string, number>>()
+  for (const h of hunter) if (h.fecha) dias.set(h.fecha, { ...(h.km || {}) })
+  const hunterTiene = (f: string, k: string) => Number(dias.get(f)?.[k]) > 0
+  const porMovil = new Map<string, { f: string; km: number }[]>()
+  for (const o of odos) { const k = vk(o.codigo); if (!k || !(Number(o.km) > 0)) continue; (porMovil.get(k) || porMovil.set(k, []).get(k)!).push({ f: String(o.fecha).slice(0, 10), km: Number(o.km) }) }
+  const extra = new Map<string, Record<string, number>>()
+  for (const [k, ls] of porMovil) {
+    ls.sort((a, b) => a.f.localeCompare(b.f))
+    for (let i = 1; i < ls.length; i++) {
+      const n = diffDays(ls[i - 1].f, ls[i].f), d = ls[i].km - ls[i - 1].km
+      if (n < 1 || d <= 0 || d / n > 1500) continue
+      for (let j = n - 1; j >= 0; j--) { const f = addDays(ls[i].f, -j); if (!hunterTiene(f, k)) (extra.get(f) || extra.set(f, {}).get(f)!)[k] = d / n }
+    }
+  }
+  for (const [f, m] of extra) dias.set(f, { ...(dias.get(f) || {}), ...m })
+  return [...dias.entries()].map(([fecha, km]) => ({ fecha, km })).sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? 0 : Number(v))
 

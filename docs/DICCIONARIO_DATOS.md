@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 053. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 054. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -86,6 +86,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`notif_suscripciones`](#notif_suscripciones) — Equipos (celular o computadora) donde cada usuario activó los avisos. Si el equipo ya no responde, queda activo = false.
 - [`notificaciones`](#notificaciones) — Avisos de cada usuario (campanita). Los crea el sistema con _notificar. No se borran: se marcan leídos (leida_en). clave evita repetir el mismo aviso mientras no se lea.
 - [`novedades_personal`](#novedades_personal) — Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, calamidad, llamado de atención, reconocimiento…).
+- [`odometro_diario`](#odometro_diario) — Última lectura de km (u horas) de cada unidad en cada día (hora de Ecuador). Se llena sola cuando sube vehiculos.lectura_actual.
 - [`ordenes_trabajo`](#ordenes_trabajo) — Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no depende de las actas.
 - [`ot_actas_entrega`](#ot_actas_entrega) — Acta de entrega del vehículo: km de salida, combustible, quién recibe, checklist y firmas (imágenes guardadas en la base).
 - [`ot_checklist`](#ot_checklist) — Checklist de recepción de la OT (segmento 1).
@@ -1939,6 +1940,17 @@ Novedades de la jornada (tipo de Maestros → Listas: permiso, capacitación, ca
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+
+## odometro_diario
+
+Última lectura de km (u horas) de cada unidad en cada día (hora de Ecuador). Se llena sola cuando sube vehiculos.lectura_actual.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `fecha` | date | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `km` | numeric(12,1) | sí | Lectura más alta del día (odómetro u horómetro). |
+| `actualizado_en` | timestamptz | sí |  |
 
 ## ordenes_trabajo
 

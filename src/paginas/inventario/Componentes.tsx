@@ -36,7 +36,7 @@ export default function Componentes() {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-extrabold text-industrial-navy">Registro de componentes — cambios y pronóstico</h3>
         <span className="flex-1" />
-        <span className="text-xs text-slate-500">Km Hunter hasta: <b>{R0.last ? fD(R0.last) : 'sin datos'}</b>{R0.last && diffDays(R0.last, today()) > 7 && <> <Pildora tipo="alerta">desactualizado</Pildora></>}</span>
+        <span className="text-xs text-slate-500">Km (Hunter + sistema de flota) hasta: <b>{R0.last ? fD(R0.last) : 'sin datos'}</b>{R0.last && diffDays(R0.last, today()) > 7 && <> <Pildora tipo="alerta">desactualizado</Pildora></>}</span>
         <button type="button" className="btn-gris" onClick={() => setReporte(true)}><i className="fa-solid fa-file-lines" />Reporte de componentes</button>
         <button type="button" className="btn-rojo" onClick={() => setHunter('archivo')}><i className="fa-solid fa-paperclip" />Adjuntar reporte de Hunter</button>
       </div>
@@ -84,7 +84,7 @@ function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; se
       { k: 'fechaUlt', h: 'Último daño', fecha: true }, { k: 'detUlt', h: 'Tipo último' }, { k: 'avgD', h: 'Días prom. entre daños', num: true, dec: 0 }, { k: 'avgK', h: 'Km prom. entre daños', num: true, dec: 0 },
       { k: 'recorrido', h: 'Km desde el último', num: true, dec: 0 }, { k: 'fechaProy', h: 'Próximo daño esperado', fecha: true }, estCol, ...(costos ? [{ k: 'costo', h: 'Costo (kardex)', dinero: true }] as Col<R>[] : [])]
   }
-  const desc = s.modo === 'km' ? <>Intervalo: <b>{fN(sp.cab)} km</b> cabezal · <b>{fN(sp.pla)} km</b> plataforma. Km actual = km último + recorrido Hunter desde la fecha del cambio. Días restantes = km faltantes ÷ promedio km/día de los últimos {D.P.ventana} días con datos. Móviles sin km de Hunter (ej. montacargas) se calculan por tiempo: {fN(sp.dias)} días.</>
+  const desc = s.modo === 'km' ? <>Intervalo: <b>{fN(sp.cab)} km</b> cabezal · <b>{fN(sp.pla)} km</b> plataforma. Km actual = km último + recorrido desde la fecha del cambio (Hunter o, si no hay, el km que llega solo del sistema de flota cada hora). Días restantes = km faltantes ÷ promedio km/día de los últimos {D.P.ventana} días con datos. Móviles sin km de Hunter (ej. montacargas) se calculan por tiempo: {fN(sp.dias)} días.</>
     : s.modo === 'dias' ? (s.id === 'llantas' ? <>Por tiempo: la fecha del despacho de la llanta es la fecha del cambio; próximo cambio = fecha + <b>{fN(sp.cab)} días</b>. El motivo dice si fue desgaste o falla ({String(sp.falla || '').toLowerCase()}).</> : <>Por tiempo: cada batería despachada a un móvil se registra sola como cambio; próximo cambio = fecha + <b>{fN(sp.cab)} días</b>. Se marca prematuro si se cambia antes del {sp.pre}% de esa vida útil.</>)
       : s.id === 'radiador' ? <>Cada radiador (nuevo o reparado) despachado a un móvil se registra solo como cambio. Mide cuántas veces se cambia el radiador por móvil, cada cuántos días/km y cuándo se esperaría el siguiente si sigue el mismo patrón.</> : <>Mide la frecuencia de daños del sistema de inyección (bomba, inyectores o ambos) por móvil: cuántas veces, cada cuántos días/km y cuándo se esperaría el siguiente si sigue el mismo patrón.</>
   return (
@@ -325,7 +325,7 @@ function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'arch
         <Tarjeta k="Días con km cargados" v={fN(R0.nDays, 0)} s={R0.first ? fD(R0.first) + ' – ' + fD(R0.last) : ''} />
         <Tarjeta k="Último día con datos" v={R0.last ? fD(R0.last) : '—'} s={R0.last ? diffDays(R0.last, today()) + ' días atrás' : ''} tono={R0.last && diffDays(R0.last, today()) > 7 ? 'alerta' : undefined} />
       </div>
-      <p className="text-xs text-slate-500">El recorrido diario sale del reporte de Hunter (Odómetro flota). Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
+      <p className="text-xs text-slate-500">El recorrido diario sale solo del km que manda el sistema de flota cada hora (y del km de actas y OT). El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
       <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} />
     </div>
   )
