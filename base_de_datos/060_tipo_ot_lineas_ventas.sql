@@ -49,6 +49,7 @@ drop policy if exists leer on ot_lineas_ventas;
 create policy leer on ot_lineas_ventas for select to authenticated
   using (tiene_permiso('ventas') or tiene_permiso('operar_ot') or tiene_permiso('ver_costos'));
 revoke insert, update, delete on ot_lineas_ventas from anon, authenticated;
+grant select on ot_lineas_ventas to authenticated;
 do $$ begin perform aplicar_reglas_comunes(); end $$;
 
 create or replace function guardar_linea_venta_ot(p jsonb) returns uuid

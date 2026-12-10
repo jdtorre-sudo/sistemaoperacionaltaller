@@ -16194,6 +16194,7 @@ alter table parametros_actas enable row level security;
 drop policy if exists leer on parametros_actas;
 create policy leer on parametros_actas for select to authenticated using (true);
 revoke insert, update, delete on parametros_actas from anon, authenticated;
+grant select on parametros_actas to authenticated;
 
 -- Cuándo cambió el chofer asignado de la unidad (lo pone solo un trigger; sirve para dar el plazo del acta)
 alter table vehiculos add column if not exists conductor_cambio_en timestamptz;
@@ -16227,6 +16228,7 @@ select v.id as vehiculo_id, v.codigo, v.placa, v.estado, v.propiedad, v.conducto
   left join conductores c on c.id = v.conductor_asignado_id
   left join conductores cu on cu.id = u.conductor_id
  where v.estado <> 'venta';
+grant select on v_actas_por_unidad to authenticated;
 
 -- Alertas vigentes (cálculo al momento). Solo flota propia (los rentados no llevan actas de chofer).
 create or replace function alertas_actas_actuales() returns table (tipo text, vehiculo_id uuid, codigo text, referencia text, detalle text, desde timestamptz, orden_trabajo_id uuid)
@@ -16289,6 +16291,7 @@ alter table actas_alertas enable row level security;
 drop policy if exists leer on actas_alertas;
 create policy leer on actas_alertas for select to authenticated using (rol_actual() is not null);
 revoke insert, update, delete on actas_alertas from anon, authenticated;
+grant select on actas_alertas to authenticated;
 drop trigger if exists t0_sin_borrar on actas_alertas;
 create trigger t0_sin_borrar before delete on actas_alertas for each row execute function tg_prohibir_borrado();
 
@@ -16389,6 +16392,7 @@ do $$ declare t text; begin
     execute format('drop policy if exists leer on %I', t);
     execute format('create policy leer on %I for select to authenticated using (rol_actual() is not null)', t);
     execute format('revoke insert, update, delete on %I from anon, authenticated', t);
+    execute format('grant select on %I to authenticated', t);
     execute format('drop trigger if exists t0_sin_borrar on %I', t);
     execute format('create trigger t0_sin_borrar before delete on %I for each row execute function tg_prohibir_borrado()', t);
   end loop;
@@ -16594,6 +16598,7 @@ drop policy if exists leer on ot_lineas_ventas;
 create policy leer on ot_lineas_ventas for select to authenticated
   using (tiene_permiso('ventas') or tiene_permiso('operar_ot') or tiene_permiso('ver_costos'));
 revoke insert, update, delete on ot_lineas_ventas from anon, authenticated;
+grant select on ot_lineas_ventas to authenticated;
 do $$ begin perform aplicar_reglas_comunes(); end $$;
 
 create or replace function guardar_linea_venta_ot(p jsonb) returns uuid

@@ -23,6 +23,7 @@ select registrar_gasto_caja(jsonb_build_object('categoria','Movilización','desc
 -- Insumo: entra al kardex
 select registrar_gasto_caja(jsonb_build_object('categoria','Insumos','descripcion','Grasa','total',23,'subtotal',20,'iva',3,'proveedor','Ferretería X',
   'comprobante_numero','001-001-000123','articulo_id','aaaaaaaa-1010-0000-0000-000000000001','cantidad',2,'actualizar_costo',true))->>'entrada_kardex';
+reset role;  -- v_costo_caja la leen solo las funciones del sistema, no los usuarios
 do $$ begin
   assert (select entrada from movimientos_inventario where origen = 'caja') = 2, 'la grasa entra a bodega';
   assert (select costo from v_costo_caja where vehiculo_id = (select id from vehiculos where codigo='DP176')) = 8, 'el taxi es costo de la unidad (la grasa no: cuenta al despacharla)';

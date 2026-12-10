@@ -29,7 +29,7 @@ let respuesta = ''
   // ------------------------------------------------ Ventas: cotización con descuento
   await ingresar(pc, 'ventas'); await pc.click('[data-capsula="ventas"]'); await pc.waitForSelector('text=Ventas de servicios de mantenimiento')
   const menu = await pc.locator('nav').first().innerText()
-  ok(menu.includes('Ventas') && !menu.includes('Órdenes de trabajo') && !menu.includes('Cartera'), 'Ventas solo ve su módulo')
+  ok(menu.includes('Ventas') && menu.includes('Órdenes de trabajo') && !menu.includes('Cartera'), 'Ventas ve su módulo y las OT (060), no Cartera')
   await pc.click('button:has-text("Nueva cotización")')
   await dlg(pc).locator('button[title="Cliente nuevo"]').click()
   await dlg(pc).locator('input[aria-label="Nombre del cliente"]').fill('Juan Particular'); await dlg(pc).locator('button:has-text("Guardar")').click()
