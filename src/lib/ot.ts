@@ -72,3 +72,9 @@ export function tiempoTxt(h: number | string): string {
   if (n < 1) return `${Math.round(n * 60)} min`
   return `${hm(n)}h`
 }
+
+/** Códigos de las unidades rentadas a clientes, con su cliente (059: colorear sus OT). */
+export async function rentados(): Promise<Map<string, string>> {
+  const r = await supabase.from('vehiculos').select('codigo, clientes(nombre)').eq('propiedad', 'rentado')
+  return new Map(((r.data || []) as unknown as { codigo: string; clientes: { nombre: string } | null }[]).map(v => [v.codigo, v.clientes?.nombre || '']))
+}

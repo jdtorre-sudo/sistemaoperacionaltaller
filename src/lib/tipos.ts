@@ -1,4 +1,4 @@
-export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor' | 'lider_taller' | 'gerente' | 'ventas'
+export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor' | 'lider_taller' | 'gerente' | 'ventas' | 'coordinador_flota'
 /** Permisos que se pueden sumar a una persona además de su rol. */
 export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | 'ver_costos' | 'editar_catalogos' | 'compras' | 'actas' | 'aprobar_cambios_bodega' | 'ventas' | 'cartera'
 /** Todo lo que se puede consultar con tiene(): los permisos extra + operar_ot y maestro. */

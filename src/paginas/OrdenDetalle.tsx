@@ -16,6 +16,7 @@ import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { FriccionEnOT } from './Friccion'
+import ModalReceta from '../components/ot/Receta'
 import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
 
@@ -50,7 +51,7 @@ export default function OrdenDetalle() {
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(false)
-  const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud'>(null)
+  const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud' | 'receta'>(null)
 
   async function cargar() {
     try {
@@ -130,7 +131,7 @@ export default function OrdenDetalle() {
       </div>
 
       {/* SEGMENTO 1 */}
-      <Segmento n={1} titulo="Recepción: unidad, chofer y hallazgos" icono="fa-truck-front" estado={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? `${sols.filter(x => x.estado === 'pendiente').length + hall.filter(h => h.estado === 'pendiente').length} por atender` : 'Recibido'} tono={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'ok'} abierto={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente')}>
+      <Segmento n={1} titulo="Recepción: unidad, chofer y hallazgos" icono="fa-truck-front" estado={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? `${sols.filter(x => x.estado === 'pendiente').length + hall.filter(h => h.estado === 'pendiente').length} por atender` : 'Recibido'} tono={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'ok'} abierto={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') || (puede && ot.motivo_ingreso === 'preventivo')}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           {[['Vehículo', tituloOT(ot)], ['Tipo', ot.tipo_vehiculo || '—'], ['Marca / modelo', veh ? [veh.marca, veh.modelo].filter(Boolean).join(' ') : '—'], ['Centro de costo', ot.centro_costo || '—'],
             ['Chofer', nombreConductor(cat.conductores.find(c => c.id === ot.conductor_id)) || '—'], ['Ingreso', fechaHora(ot.fecha_apertura)],
@@ -195,6 +196,7 @@ export default function OrdenDetalle() {
           ))}
         </div>
         {!cerrada && (puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Anotar hallazgo</button>}
+        {puede && <button className="btn-azul" data-boton-receta onClick={() => setModal('receta')}><i className="fa-solid fa-list-check" />Cargar receta preventiva</button>}
         </div>
       </Segmento>
       {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
@@ -308,6 +310,7 @@ export default function OrdenDetalle() {
         onGuardar={async (motivo, comentario) => { if (await accion(() => supabase.from('ot_solicitudes').update({ estado: modal.cerrarSol.estado, motivo, comentario: comentario || null }).eq('id', modal.cerrarSol.id), 'Solicitud actualizada')) setModal(null) }} />}
       {modal && typeof modal === 'object' && 'descartarH' in modal && <ModalMotivo titulo="Descartar hallazgo" motivos={ctx.motivosDescarte} onCerrar={() => setModal(null)}
         onGuardar={async (motivo, comentario) => { if (await accion(() => supabase.from('ot_hallazgos').update({ estado: 'descartado', motivo, comentario: comentario || null }).eq('id', modal.descartarH), 'Hallazgo descartado')) setModal(null) }} />}
+      {modal === 'receta' && <ModalReceta ot={ot} lectura={ot.lectura ?? null} tecnicos={cat.tecnicos} onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}
       {(modal === 'hallazgo' || modal === 'solicitud') && <ModalLinea titulo={modal === 'hallazgo' ? 'Registrar hallazgo' : 'Agregar línea de la solicitud del chofer'} onCerrar={() => setModal(null)}
         onGuardar={async (descripcion, taller) => {
           const r = modal === 'hallazgo'

@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 058. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 059. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -8,6 +8,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 
 ## Tablas
 
+- [`actas_alertas`](#actas_alertas) — Alertas de actas faltantes. Se crean y se resuelven solas (revisar_alertas_actas); nunca se borran.
 - [`actas_entrega`](#actas_entrega) — Acta de entrega: la empresa entrega (asigna) el vehículo a un conductor. Documento independiente.
 - [`actas_novedades`](#actas_novedades) — Diferencias de la recepción frente a la última entrega: accesorios perdidos o dañados (descuento al chofer), daños nuevos y llantas que empeoraron (pasan como hallazgos a la OT).
 - [`actas_recepcion`](#actas_recepcion) — Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de conductor, vacaciones, fin de relación, ingreso a taller…). Documento independiente.
@@ -97,6 +98,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`ot_hallazgos`](#ot_hallazgos) — Segmento 3: trabajos que se encontraron en la revisión y que el chofer no reportó. Los registra el supervisor.
 - [`ot_imprevistos`](#ot_imprevistos) — Imprevistos durante el trabajo. Los aprobados no le restan producción al técnico.
 - [`ot_inspecciones`](#ot_inspecciones) — “Inspeccionado OK” de cada cápsula en la OT: se revisó sin novedades.
+- [`ot_recetas_cargadas`](#ot_recetas_cargadas) — Qué receta preventiva (plan e intervalo) se cargó en cada OT.
 - [`ot_repuestos`](#ot_repuestos) — Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
 - [`ot_repuestos_cambios`](#ot_repuestos_cambios) — Cambios que bodega pide sobre un repuesto ya despachado a una OT (corregir o anular). Los aprueba el maestro o quien tenga aprobar_cambios_bodega.
 - [`ot_repuestos_devoluciones`](#ot_repuestos_devoluciones) — Devoluciones a bodega de una línea de repuesto: cada una genera una entrada en el kardex enlazada a la OT.
@@ -107,9 +109,12 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`parados`](#parados) — Tabla de parados: una fila por cada vez que una unidad queda parada, hasta que se libera. Días, atraso y lucro cesante se calculan solos.
 - [`parados_seguimiento`](#parados_seguimiento) — Bitácora del parado: novedades, cambios de pronóstico y revisiones del jefe.
 - [`parados_tipos`](#parados_tipos) — Tipo de daño de una unidad parada y sus días estándar de reparación (para calcular el atraso).
+- [`parametros_actas`](#parametros_actas) — Alertas de actas: horas de plazo para hacer el acta, días sin acta y cuántos días de OT se revisan.
 - [`parametros_preventivos`](#parametros_preventivos) — Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
 - [`perdidas_insumos`](#perdidas_insumos) — Registro de pérdida de insumos por unidad y chofer.
 - [`piezas_entre_unidades`](#piezas_entre_unidades) — Piezas que se sacan de una unidad (normalmente parada) para reparar otra. Queda pendiente reponerla en la unidad de origen.
+- [`planes_mantenimiento`](#planes_mantenimiento) — Planes (recetas) de mantenimiento preventivo: cada intervalo de km tiene sus tareas.
+- [`planes_mantenimiento_tareas`](#planes_mantenimiento_tareas) — Tareas de cada plan preventivo, con lo que toca en cada intervalo y el trabajo del tempario que les corresponde.
 - [`planes_preventivos`](#planes_preventivos) — Plan semanal de cambios (vencidos y próximos de la semana) guardado el lunes.
 - [`proveedor_invitaciones`](#proveedor_invitaciones) — Pedido de cotización a un proveedor (de una solicitud de compra o de un trabajo de tercero de la OT), con su cotización, avance y factura subida por el proveedor.
 - [`proveedor_proformas`](#proveedor_proformas) — Proformas que el proveedor envía por su cuenta desde el portal; compras las vincula a una solicitud o a un trabajo de tercero.
@@ -140,6 +145,22 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`ventas_cotizaciones`](#ventas_cotizaciones) — Cotizaciones de servicios de mantenimiento a clientes externos. borrador → (si hay descuento) por_aprobar → enviada → aceptada / rechazada → facturada (en Alpwin).
 - [`ventas_tarifa_margenes`](#ventas_tarifa_margenes) — Margen propio de una línea en una tarifa. Vacío = el margen general de la línea.
 - [`ventas_tarifas`](#ventas_tarifas) — Tarifas de venta por tipo de cliente: precio de la hora de mano de obra (ya con ganancia) y márgenes propios por línea.
+
+## actas_alertas
+
+Alertas de actas faltantes. Se crean y se resuelven solas (revisar_alertas_actas); nunca se borran.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `referencia` | text | sí |  |
+| `detalle` | text | no |  |
+| `desde` | timestamptz | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `creada_en` | timestamptz | sí |  |
+| `resuelta_en` | timestamptz | no |  |
 
 ## actas_entrega
 
@@ -2188,6 +2209,21 @@ Imprevistos durante el trabajo. Los aprobados no le restan producción al técni
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
 
+## ot_recetas_cargadas
+
+Qué receta preventiva (plan e intervalo) se cargó en cada OT.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `plan_id` | uuid | sí |  |
+| `km_intervalo` | numeric(12,1) | sí |  |
+| `trabajos` | integer | sí |  |
+| `hallazgos` | integer | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+
 ## ot_repuestos
 
 Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
@@ -2463,6 +2499,19 @@ Tipo de daño de una unidad parada y sus días estándar de reparación (para ca
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 
+## parametros_actas
+
+Alertas de actas: horas de plazo para hacer el acta, días sin acta y cuántos días de OT se revisan.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | boolean | sí |  |
+| `horas_gracia` | integer | sí |  |
+| `dias_sin_acta` | integer | sí |  |
+| `dias_historia_ot` | integer | sí |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## parametros_preventivos
 
 Parámetros del pronóstico: ventana para el promedio de km/día, tope (bajo uso) y aviso de próximo.
@@ -2528,6 +2577,42 @@ Piezas que se sacan de una unidad (normalmente parada) para reparar otra. Queda 
 | `anulado_motivo` | text | no |  |
 | `anulado_por` | uuid | no |  |
 | `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## planes_mantenimiento
+
+Planes (recetas) de mantenimiento preventivo: cada intervalo de km tiene sus tareas.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `nombre` | text | sí |  |
+| `descripcion` | text | no |  |
+| `intervalo_km` | numeric(12,1) | sí |  |
+| `ciclo_km` | numeric(12,1) | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## planes_mantenimiento_tareas
+
+Tareas de cada plan preventivo, con lo que toca en cada intervalo y el trabajo del tempario que les corresponde.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `plan_id` | uuid | sí |  |
+| `orden` | integer | sí |  |
+| `categoria` | text | sí |  |
+| `descripcion` | text | sí |  |
+| `intervencion_id` | uuid | no |  |
+| `acciones` | jsonb | sí |  |
+| `activo` | boolean | sí |  |
 | `creado_en` | timestamptz | sí |  |
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
@@ -3118,6 +3203,7 @@ La flota.
 | `proximo_aceite_caja` | numeric(12,1) | no | Último próximo cambio de aceite de caja y corona anotado en un acta (km u horas). |
 | `proximo_aceite_caja_acta` | text | no | Número del acta donde se anotó el próximo cambio de aceite de caja y corona. |
 | `proximo_aceite_caja_en` | timestamptz | no | Fecha del acta donde se anotó el próximo cambio de aceite de caja y corona. |
+| `conductor_cambio_en` | timestamptz | no |  |
 
 ## ventas_cotizacion_ediciones
 

@@ -7,7 +7,7 @@ import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fecha, hoyISO, nombreEstado } from '../lib/formato'
 import { rpc } from '../lib/personal'
-import { leerLista } from '../lib/ot'
+import { leerLista, rentados } from '../lib/ot'
 import { exportarExcel } from '../lib/tableros'
 import { esc, imprimirDocumento, seccionHtml, tablaHtml } from '../lib/imprimir'
 import { Aviso, Cargando, Modal, Pildora, useToast } from '../components/ui'
@@ -31,7 +31,8 @@ export default function TableroDia() {
   const [act, setAct] = useState(new Date())
   const cargar = () => rpc('tablero_dia', { p_fecha: dia }).then(x => { setD(x); setAct(new Date()) }).catch(e => setError((e as Error).message))
   useEffect(() => { void cargar(); const t = setInterval(() => void cargar(), 60000); return () => clearInterval(t) }, [dia])
-  useEffect(() => { leerLista('locacion_taller').then(setLocs); leerLista('prioridad_flota').then(setPrios) }, [])
+  const [rent, setRent] = useState<Map<string, string>>(new Map())
+  useEffect(() => { leerLista('locacion_taller').then(setLocs); leerLista('prioridad_flota').then(setPrios); rentados().then(setRent).catch(() => undefined) }, [])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d) return <Cargando />
   const filas = (d.filas as R[]).filter(f => turno === 'todos' || f.turno === turno)
@@ -66,12 +67,12 @@ export default function TableroDia() {
       <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
         <table className="w-full text-xs md:text-sm" data-tablero-dia>
           <thead className="bg-industrial-navy text-white text-[10px] md:text-xs uppercase"><tr><th className="p-2 text-left">Programa</th><th className="p-2">Ingreso</th><th className="p-2">N°</th><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Descripción de trabajos</th><th className="p-2 text-left">Locación</th><th className="p-2 text-left">Técnico</th><th className="p-2">Estado taller</th><th className="p-2">Salida</th><th className="p-2 text-left">Observaciones</th><th className="p-2 text-left">Prioridad flota</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">{filas.map((f, i) => <tr key={f.id} data-fila-ot={f.codigo} className={f.inmovilizado ? 'bg-red-50/60' : ''}>
+          <tbody className="divide-y divide-slate-100">{filas.map((f, i) => <tr key={f.id} data-fila-ot={f.codigo} className={rent.has(f.codigo) ? 'bg-violet-100/70' : f.inmovilizado ? 'bg-red-50/60' : ''}>
             <td className="p-2">{jefe ? <select aria-label={`Programa ${f.codigo}`} className={'text-white text-[10px] font-bold rounded px-1 py-0.5 ' + PROG[f.programa][1]} value={f.programa} onChange={e => void poner(f, { programa: e.target.value })}>{Object.entries(PROG).map(([k, [n]]) => <option key={k} value={k} className="bg-white text-black">{n}</option>)}</select>
               : <span className={'text-white text-[10px] font-bold rounded px-1.5 py-0.5 ' + PROG[f.programa][1]}>{PROG[f.programa][0]}</span>}</td>
             <td className="p-2 text-center font-mono">{hora(f.ingreso)}{f.de_dias_anteriores && <div className="text-[10px] text-slate-400">{fecha(f.ingreso)}</div>}<div className="text-[10px]">{f.turno === 'noche' ? '🌙' : '☀'}</div></td>
             <td className="p-2 text-center font-bold">{i + 1}</td>
-            <td className="p-2"><Link to={`/ot/${f.id}`} className="font-black text-base text-industrial-navy hover:underline">{f.codigo || 'FABRIC.'}</Link><div className="text-[10px] text-slate-400">{f.numero}</div></td>
+            <td className="p-2"><Link to={`/ot/${f.id}`} className="font-black text-base text-industrial-navy hover:underline">{f.codigo || 'FABRIC.'}</Link><div className="text-[10px] text-slate-400">{f.numero}</div>{rent.has(f.codigo) && <div className="text-[10px] font-extrabold text-violet-700" data-rentado>RENTADO{rent.get(f.codigo) ? ' · ' + rent.get(f.codigo) : ''}</div>}</td>
             <td className="p-2 max-w-xs">{f.descripcion}<div className="text-[10px] text-slate-400">{f.terminados}/{f.trabajos} trabajos · {nombreEstado(f.estado)}</div></td>
             <td className="p-2">{jefe ? <select aria-label={`Locación ${f.codigo}`} className="border border-slate-200 rounded px-1 py-0.5 text-xs" value={f.locacion} onChange={e => void poner(f, { locacion: e.target.value })}>{[...new Set([f.locacion, ...locs])].map(l => <option key={l}>{l}</option>)}</select> : f.locacion}</td>
             <td className="p-2">{f.tecnicos || <span className="text-slate-400">sin asignar</span>}</td>

@@ -10,7 +10,7 @@ import { useSesion } from '../lib/sesion'
 import { fecha, nombreTaller } from '../lib/formato'
 import { horasTxt, leerLista, leerOTsAbiertas, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Elemento, Intervencion, Sistema, Taller } from '../lib/tipos'
-import { Aviso, BotonAnular, Cargando, Kpi, Modal, Pildora, useToast } from '../components/ui'
+import { Aviso, BotonAnular, CLASE_RENTADO, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
 import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar, useBloqueTrabajo,
   type ContextoOT, type DatosTrabajo } from '../components/ot/Trabajos'
@@ -69,20 +69,22 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
           <i className="fa-solid fa-clipboard-list text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay OT abiertas</h3>
           {!esLider && <Link to="/ot/nueva" className="btn-rojo mt-3"><i className="fa-solid fa-plus" />Abrir una OT</Link>}
         </div>
-      ) : (
+      ) : (<>
+        <LeyendaPropiedad />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {ots.map(o => (
-            <button key={o.id} onClick={() => onElegir(o.id)} className="text-left bg-slate-50 p-4 rounded-3xl border border-slate-200 hover:border-industrial-blue transition-all space-y-2 text-xs">
+            <button key={o.id} onClick={() => onElegir(o.id)} className={'text-left p-4 rounded-3xl border transition-all space-y-2 text-xs ' + (o.propiedad === 'rentado' ? CLASE_RENTADO : 'bg-slate-50 border-slate-200 hover:border-industrial-blue')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <span className="font-black text-industrial-blue text-sm"><i className="fa-solid fa-truck-front mr-1" />{tituloOT(o)}</span>
                 <span className="bg-slate-200 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full font-mono">{o.numero}</span>
               </div>
               <p><b className="text-slate-600">Tipo:</b> {nombreTipoOT(o.motivo_ingreso)} · <b className="text-slate-600">Ingreso:</b> {fecha(o.fecha_apertura)}</p>
+              {o.propiedad === 'rentado' && <PildoraRentado cliente={o.cliente} />}
               <p className="text-slate-500">{taller === 'soldadura' ? o.trabajos_soldadura : o.trabajos_mecanica} trabajos de {nombreTaller(taller).toLowerCase()} · {o.solicitudes_pendientes} solicitudes pendientes</p>
             </button>
           ))}
         </div>
-      )}
+      </>)}
     </section>
   )
 }
@@ -163,6 +165,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
             {ots.map(o => <option key={o.id} value={o.id} className="bg-slate-800">{o.numero} · {tituloOT(o)}</option>)}
           </select>
         </div>
+        {ot.propiedad === 'rentado' && <PildoraRentado cliente={ot.cliente} />}
         <div className="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs"><span className="text-slate-400">Tipo:</span><span className="font-semibold">{nombreTipoOT(ot.motivo_ingreso)}</span></div>
         <div className="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs"><span className="text-slate-400">Ingreso:</span><span className="font-semibold">{fecha(ot.fecha_apertura)}</span></div>
         <div className="px-3 py-1.5 rounded-xl font-bold text-xs bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />EN INSPECCIÓN</div>

@@ -4,7 +4,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { duracion, fecha, nombreEstado } from '../lib/formato'
 import { horasTxt, nombreTipoOT, tituloOT, type FilaOT } from '../lib/ot'
-import { Aviso, Cargando, Kpi, Pildora, Segmentado, TituloSeccion } from '../components/ui'
+import { Aviso, CLASE_RENTADO, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
 
 /** Lista de órdenes de trabajo: tarjetas de OT abiertas y búsqueda (técnicos, bodega y supervisores). */
 export default function Ordenes() {
@@ -44,6 +44,7 @@ export default function Ordenes() {
         <div className="relative flex-1 max-w-sm"><i className="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs" />
           <input className="campo-texto pl-8" placeholder="OT, código o placa…" value={texto} onChange={e => setTexto(e.target.value)} /></div>
       </div>
+      <LeyendaPropiedad />
       {error && <Aviso tipo="mal">{error}</Aviso>}
       {!ots ? <Cargando /> : !visibles.length ? (
         <div className="py-16 text-center bg-slate-50 rounded-3xl border border-dashed border-slate-300">
@@ -52,17 +53,18 @@ export default function Ordenes() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibles.map(o => (
-            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} className={'text-left bg-slate-50 p-4 rounded-3xl border hover:border-industrial-blue transition-all space-y-3 text-xs ' + (o.inmovilizado && vista === 'abiertas' ? 'border-l-4 border-l-industrial-red border-slate-200' : 'border-slate-200')}>
+            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} data-ot-tarjeta={o.numero} className={'text-left p-4 rounded-3xl border transition-all space-y-3 text-xs ' + (o.propiedad === 'rentado' ? CLASE_RENTADO : 'bg-slate-50 border-slate-200 hover:border-industrial-blue') + (o.inmovilizado && vista === 'abiertas' ? ' border-l-4 border-l-industrial-red' : '')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2 gap-2">
                 <span className="font-black text-industrial-blue text-sm truncate"><i className="fa-solid fa-truck-front mr-1" />{tituloOT(o)}</span>
                 <span className="bg-slate-200 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full font-mono shrink-0">{o.numero}</span>
               </div>
               <div className="space-y-1">
-                <p><strong className="text-slate-600">Tipo:</strong> {nombreTipoOT(o.motivo_ingreso)}{o.propiedad === 'rentado' ? ` · cliente ${o.cliente}` : ''}</p>
+                <p><strong className="text-slate-600">Tipo:</strong> {nombreTipoOT(o.motivo_ingreso)}</p>
                 <p><strong className="text-slate-600">Ingreso:</strong> {fecha(o.fecha_apertura)} · {o.anulado ? 'anulada' : o.estado === 'entregado' ? `cerrada ${fecha(o.fecha_cierre)}` : `parada ${duracion(o.horas_parado_actual)}`}</p>
                 <p><strong className="text-industrial-navy">Trabajos:</strong> {o.trabajos_mecanica} mecánica · {o.trabajos_soldadura} soldadura · {horasTxt(o.horas_estandar)}</p>
               </div>
               <div className="flex flex-wrap gap-1 pt-2 border-t border-slate-200">
+                {o.propiedad === 'rentado' && <PildoraRentado cliente={o.cliente} />}
                 <Pildora tipo={o.anulado ? 'neutro' : o.estado === 'entregado' ? 'ok' : 'info'}>{o.anulado ? 'Anulada' : nombreEstado(o.estado)}</Pildora>
                 {o.prioridad === 'alta' && <Pildora tipo="mal">Prioridad alta</Pildora>}
                 {o.solicitudes_pendientes > 0 && <Pildora tipo="alerta">{o.solicitudes_pendientes} solicitudes pendientes</Pildora>}

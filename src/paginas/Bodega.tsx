@@ -5,9 +5,9 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fechaHora, nombreEstado, nombreTaller } from '../lib/formato'
-import { leerTrabajos, nombreTipoOT, type Trabajo } from '../lib/ot'
+import { leerTrabajos, nombreTipoOT, rentados, type Trabajo } from '../lib/ot'
 import { norm } from '../lib/inventario'
-import { Aviso, Cargando, Pildora, TituloSeccion } from '../components/ui'
+import { Aviso, Cargando, LeyendaPropiedad, Pildora, PildoraRentado, TituloSeccion } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 import { CambiosPendientes, SegmentoRepuestos } from '../components/ot/Repuestos'
 
@@ -33,6 +33,8 @@ function Tablero() {
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState(''); const [filtro, setFiltro] = useState('')
   const [cambios, setCambios] = useState<any[]>([])
+  const [rent, setRent] = useState<Map<string, string>>(new Map())
+  useEffect(() => { rentados().then(setRent).catch(() => undefined) }, [])
   const cargarCambios = async () => { const r = await supabase.from('v_repuestos_cambios').select('*').eq('estado', 'pendiente').order('creado_en'); setCambios(r.data || []) }
   useEffect(() => { void cargarCambios() }, [])
   useEffect(() => {
@@ -46,6 +48,7 @@ function Tablero() {
       <TituloSeccion icono="fa-boxes-stacked" titulo="Bodega · OT abiertas" subtitulo="El técnico pide en ventanilla; bodega registra y despacha. Cada línea genera la salida en el kardex con la OT, el móvil y el km." />
       {error && <Aviso tipo="mal">{error}</Aviso>}
       <CambiosPendientes cambios={cambios} onCambio={cargarCambios} />
+      <LeyendaPropiedad />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar OT, móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
         <ChipsFiltro opciones={[['', 'Todas'], ['esp', 'Esperando repuestos'], ['sin', 'Sin repuestos todavía']]} valor={filtro} onChange={setFiltro} />
@@ -55,7 +58,7 @@ function Tablero() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
           {vis.map(o => (
             <button key={o.id} type="button" onClick={() => nav(`/bodega/${o.id}`)} data-ot={o.numero}
-              className={'dock-capsule text-left border shadow-sm p-4 space-y-2 hover:shadow-lg ' + (o.esperando_repuestos ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200')}>
+              className={'dock-capsule text-left border shadow-sm p-4 space-y-2 hover:shadow-lg ' + (rent.has(o.codigo || '') ? '!bg-violet-50 ' : '') + (o.esperando_repuestos ? 'border-amber-400 ring-2 ring-amber-200' : rent.has(o.codigo || '') ? 'border-violet-300' : 'border-slate-200')}>
               <div className="flex items-start gap-2">
                 <div className="bg-industrial-navy text-white rounded-2xl w-11 h-11 flex items-center justify-center shrink-0"><i className="fa-solid fa-truck-front" /></div>
                 <div className="min-w-0 flex-1">
@@ -66,6 +69,7 @@ function Tablero() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Pildora tipo={o.dias_abierta >= 7 ? 'mal' : o.dias_abierta >= 3 ? 'alerta' : 'neutro'}><i className="fa-regular fa-clock mr-1" />{o.dias_abierta === 0 ? 'Hoy' : `${o.dias_abierta} d`}</Pildora>
+                {rent.has(o.codigo || '') && <PildoraRentado cliente={rent.get(o.codigo || '')} />}
                 <Pildora tipo="info">{nombreEstado(o.estado)}</Pildora>
                 {o.esperando_repuestos && <Pildora tipo="alerta"><i className="fa-solid fa-hourglass-half mr-1" />Esperando repuestos</Pildora>}
               </div>

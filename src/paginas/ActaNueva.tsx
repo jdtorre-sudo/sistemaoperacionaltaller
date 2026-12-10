@@ -2,9 +2,10 @@
 // Acta de entrega o de recepción de una unidad (controlista): unidad y chofer → accesorios → llantas → daños → novedades y firmas.
 import { useEffect, useMemo, useState } from 'react'
 import BuscadorChofer from '../components/BuscadorChofer'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { cargarCatalogos, etiquetaVehiculo, invalidarCatalogos, nombreConductor, tipoDe, type Catalogos } from '../lib/catalogos'
-import { agregarACola, borrarBorrador, enviarAhora, guardarBorrador, leerBorrador, type ItemCola } from '../lib/cola'
+import { agregarACola, borrarBorrador, enviarAhora, guardarBorrador, leerBorrador, type FotoPendiente, type ItemCola } from '../lib/cola'
+import FotosActa from '../components/FotosActa'
 import { useSesion } from '../lib/sesion'
 import { COMBUSTIBLE, MOTIVOS_ENTREGA, MOTIVOS_RECEPCION, lectura as fmtLectura, nombreMotivoActa, numero, uuid } from '../lib/formato'
 import { fM } from '../lib/inventario'
@@ -23,12 +24,14 @@ interface Borrador {
   id_local: string; fecha_hora: string; paso: number; ejes_id?: string
   vehiculo_id?: string; conductor_id?: string; lectura?: string; prox_motor?: string; prox_caja?: string; combustible?: string; motivo?: string; observaciones?: string
   checklist: FilaChecklist[]; danos: Dano[]; llantas: Record<string, FilaLlanta>; firmaConductor: string; firmaResponsable: string
+  fotos?: FotoPendiente[]
 }
 const nuevo = (): Borrador => ({ id_local: uuid(), fecha_hora: new Date().toISOString(), paso: 1, checklist: [], danos: [], llantas: {}, firmaConductor: '', firmaResponsable: '' })
 const PASOS = ['Unidad y chofer', 'Accesorios', 'Llantas', 'Daños', 'Firmas']
 
 export default function ActaNueva() {
   const { tipo: t } = useParams()
+  const [qs] = useSearchParams()  // desde las alertas: ?unidad=…&chofer=…
   const tipo: Tipo = t === 'recepcion' ? 'recepcion' : 'entrega'
   const rec = tipo === 'recepcion'
   const clave = 'acta2-' + tipo
@@ -46,7 +49,7 @@ export default function ActaNueva() {
   useEffect(() => {
     setFinal(null); setB(null)
     cargarCatalogos().then(setCat).catch(e => setError(e.message))
-    leerBorrador<Borrador>(clave).then(d => { if (d?.vehiculo_id) { setB({ ...nuevo(), ...d }); setRecuperado(true) } else setB(nuevo()) })
+    leerBorrador<Borrador>(clave).then(d => { if (d?.vehiculo_id && !qs.get('unidad')) { setB({ ...nuevo(), ...d }); setRecuperado(true) } else setB({ ...nuevo(), vehiculo_id: qs.get('unidad') || undefined, conductor_id: qs.get('chofer') || undefined }) })
   }, [tipo])
   const cambiar = (c: Partial<Borrador>) => setB(prev => { const n = { ...prev!, ...c }; void guardarBorrador(clave, n); return n })
   // Al elegir la unidad: última entrega (para comparar), llantas y daños vigentes
@@ -116,7 +119,8 @@ export default function ActaNueva() {
         combustible: b!.combustible, motivo: b!.motivo, observaciones: b!.observaciones || null,
         proximo_aceite_motor: b!.prox_motor ? Number(b!.prox_motor) : null, proximo_aceite_caja: b!.prox_caja ? Number(b!.prox_caja) : null, checklist: b!.checklist, danos: b!.danos,
         llantas: posiciones.map(p => b!.llantas[p]).filter(Boolean), firma_conductor: b!.firmaConductor, firma_responsable: b!.firmaResponsable
-      }
+      },
+      fotos: b!.fotos?.length ? b!.fotos : undefined
     }
     await agregarACola(item)
     await borrarBorrador(clave)
@@ -183,18 +187,20 @@ export default function ActaNueva() {
             <select className="campo-texto" value={b.ejes_id || ''} onChange={e => cambiar({ ejes_id: e.target.value, llantas: {} })}><option value="">2 ejes · 6 llantas</option>{cat.ejes.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></Campo>}
           <DiagramaLlantas ejes={ejes} valores={b.llantas} previos={Object.keys(previosLlantas).length ? previosLlantas : undefined} onChange={v => cambiar({ llantas: v })}
             titulo={rec ? (ref?.acta ? `Comparado con la entrega ${ref.acta.numero}` : 'Estado de las llantas') : 'Estado de las llantas que se entregan'} />
+          <FotosActa categoria="llantas" titulo="Fotos de las llantas" fotos={b.fotos || []} onChange={f => cambiar({ fotos: f })} />
         </>}
 
         {b.paso === 4 && tv && <>
           <p className="text-xs text-slate-500">{vigentes.length ? `En gris, los ${vigentes.length} daños que ya tenía la unidad. ` : ''}Toque el dibujo para marcar {rec ? 'solo los daños NUEVOS' : 'los daños que tiene la unidad'}.</p>
           <DiagramaDanos diagrama={tv.diagrama} danos={b.danos} previos={vigentes} onChange={d => cambiar({ danos: d })} numeroInicial={vigentes.length + 1} />
+          <FotosActa categoria="unidad" titulo="Fotos de daños y de la unidad" fotos={b.fotos || []} onChange={f => cambiar({ fotos: f })} />
         </>}
 
         {b.paso === 5 && <>
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs space-y-1">
             <p><b>{etiquetaVehiculo(veh)}</b> · {fmtLectura(lect, tv?.unidad_medida)} · combustible {b.combustible} · {nombreMotivoActa(b.motivo || '')}</p>
             {(b.prox_motor || b.prox_caja) && <p>Próximo cambio de aceite: {b.prox_motor ? <>motor <b>{fmtLectura(Number(b.prox_motor), tv?.unidad_medida)}</b></> : null}{b.prox_motor && b.prox_caja ? ' · ' : ''}{b.prox_caja ? <>caja y corona <b>{fmtLectura(Number(b.prox_caja), tv?.unidad_medida)}</b></> : null}</p>}
-            <p className="text-slate-500">{rec ? 'Deja la unidad' : 'Recibe la unidad'}: <b>{nombreConductor(conductor)}</b> · {b.checklist.filter(c => c.resultado !== 'ok').length} accesorios con novedad · {b.danos.length} daños marcados</p>
+            <p className="text-slate-500">{rec ? 'Deja la unidad' : 'Recibe la unidad'}: <b>{nombreConductor(conductor)}</b> · {b.checklist.filter(c => c.resultado !== 'ok').length} accesorios con novedad · {b.danos.length} daños marcados{b.fotos?.length ? ` · ${b.fotos.length} fotos` : ''}</p>
           </div>
           {rec && (nov ? (
             nov.acc.length + nov.llantas.length + nov.danos === 0 ? <Aviso tipo="ok">Sin novedades frente a la entrega <b>{ref!.acta.numero}</b>.</Aviso> : (
@@ -232,6 +238,7 @@ function Resultado({ item, tipo, reiniciar }: { item: ItemCola; tipo: Tipo; rein
     <section className="space-y-4 max-w-3xl">
       {r ? <>
         <Aviso tipo="ok"><b>{r.numero}</b> firmada · {item.descripcion}.</Aviso>
+        {!!item.fotos?.length && <Aviso tipo="alerta">Faltan <b>{item.fotos.length}</b> foto(s) por subir{item.error ? ` (${item.error})` : ''}. Quedaron en este equipo y se suben solas cuando haya señal.</Aviso>}
         {tipo === 'recepcion' && (Number(r.accesorios) + Number(r.danos) + Number(r.llantas) > 0 ? (
           <Aviso tipo="alerta">Novedades del chofer: <b>{r.accesorios}</b> accesorio(s){Number(r.descuento) > 0 ? ` (descuento ${fM(r.descuento)})` : ''}, <b>{r.danos}</b> daño(s) nuevo(s) y <b>{r.llantas}</b> llanta(s).
             {r.ot_numero && <> Los daños y llantas quedaron como hallazgos en la <b>{r.ot_numero}</b>.</>}</Aviso>

@@ -63,7 +63,7 @@ export const etiquetaVehiculo = (v?: Vehiculo | null) => (v ? `${v.codigo}${v.pl
 export const etiquetaTecnico = (t?: Tecnico | null) => (t ? `${t.codigo} · ${t.nombres}` : '')
 /** Todo el personal (si el catálogo guardado es anterior, solo los técnicos). */
 export const todoElPersonal = (c: Catalogos) => c.personal || c.tecnicos
-const GRUPO_ROL: Record<string, string> = { compras: 'Compras', bodega: 'Bodega', controlista: 'Controlistas', ventas: 'Ventas', supervisor: 'Supervisión', gerente: 'Gerencia', maestro: 'Gerencia', lider_taller: 'Líderes de taller' }
+const GRUPO_ROL: Record<string, string> = { compras: 'Compras', bodega: 'Bodega', controlista: 'Controlistas', ventas: 'Ventas', supervisor: 'Supervisión', gerente: 'Gerencia', maestro: 'Gerencia', lider_taller: 'Líderes de taller', coordinador_flota: 'Coordinación de flota' }
 /** Grupo de una persona para filtrar listas: técnicos por especialidad; el personal de apoyo por su tipo de usuario. */
 export function grupoPersona(c: Catalogos, t: Tecnico): string {
   if (t.tipo_personal === 'administrativo') { const u = c.usuarios.find(x => x.id === t.usuario_id); return (u && GRUPO_ROL[u.rol]) || t.cargo || 'Personal de apoyo' }

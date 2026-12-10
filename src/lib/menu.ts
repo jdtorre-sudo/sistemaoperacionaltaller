@@ -16,7 +16,7 @@ export const MENU: ItemMenu[] = [
   { k: 'inicio', n: 'Inicio', icono: 'fa-house', ruta: '/', ver: r => r !== 'proveedor' },
   { k: 'portal', n: 'Portal de proveedores', icono: 'fa-handshake', ruta: '/proveedor', ver: r => r === 'proveedor' },
   { k: 'perfil', n: 'Perfil profesional', icono: 'fa-id-card', ruta: '/perfil', ver: r => r === 'tecnico' },
-  { k: 'actas', n: 'Actas de unidades', icono: 'fa-file-signature', ruta: '/actas', ver: (r, t) => t('actas') || t('gestion_personal'),
+  { k: 'actas', n: 'Actas de unidades', icono: 'fa-file-signature', ruta: '/actas', ver: (r, t) => t('actas') || t('gestion_personal') || r === 'coordinador_flota',
     descripcion: 'Actas de entrega y recepción de unidades: accesorios, llantas, daños, firmas y descuentos a choferes.' },
   { k: 'flota', n: 'Flota y parados', icono: 'fa-truck-fast', ruta: '/flota', ver: r => !['tecnico', 'proveedor', 'ventas'].includes(r),
     descripcion: 'Ficha de cada unidad, tabla de parados, cuadrilla de revisión y unidades listas para asignación.' },

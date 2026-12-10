@@ -9,6 +9,7 @@ import Usuarios from './Usuarios'
 import Listas from './Listas'
 import Parametros from './Parametros'
 import Exportacion from './Exportacion'
+import PlanesPreventivos from './PlanesPreventivos'
 
 interface Pestana { k: string; n: string; icono: string; grupo: string; c: () => JSX.Element; ver?: (tiene: (p: Permiso) => boolean, maestro: boolean) => boolean }
 
@@ -30,6 +31,7 @@ const PESTANAS: Pestana[] = [
   { k: 'mecanica', n: 'Catálogo mecánica', icono: 'fa-screwdriver-wrench', grupo: 'Trabajos', c: () => <CatalogoTrabajos taller="mecanica" /> },
   { k: 'complejidad', n: 'Complejidad', icono: 'fa-gauge-high', grupo: 'Trabajos', c: Complejidades },
   { k: 'preventivos', n: 'Intervalos preventivos', icono: 'fa-calendar-check', grupo: 'Trabajos', c: SistemasPreventivos },
+  { k: 'planes', n: 'Planes preventivos (recetas)', icono: 'fa-list-check', grupo: 'Trabajos', c: PlanesPreventivos },
   { k: 'proveedores', n: 'Proveedores', icono: 'fa-store', grupo: 'Otros', c: Proveedores },
   { k: 'listas', n: 'Listas', icono: 'fa-list-ul', grupo: 'Otros', c: Listas },
   { k: 'checklist', n: 'Checklist de accesorios', icono: 'fa-clipboard-check', grupo: 'Otros', c: ItemsChecklist },

@@ -62,6 +62,7 @@ Principios que se respetan en todo el sistema:
 | **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura, llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
+| **Coordinador de flota** (059) | Coordinación de la flota | **Solo consulta:** actas realizadas (historial, por unidad, por chofer, fichas, fotos y PDF), alertas de actas, órdenes de trabajo, atención del día y flota | Crear o cambiar actas, OT, catálogos; enviar actas al chofer; cargar recetas |
 | **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación | Ver costos; aprobar sus descuentos |
 | **Proveedor** | Talleres y proveedores externos | Su portal: cotiza lo que se le pide, proformas, avance, factura XML, estado de pagos | Ver cualquier otra cosa del sistema |
 
@@ -129,6 +130,7 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 | 5 | Trabajos de soldadura | Supervisor / líder soldadura | Desde las cápsulas del ambiente Soldadura |
 | 6 | Repuestos | Bodega | Cada línea es la salida del kardex con OT, móvil y km |
 | 7 | Terceros | Supervisor | Cotizaciones, aprobación, seguimiento, factura |
+| 1 (cont.) | Receta preventiva (059) | Supervisor (operar OT) | Botón *Cargar receta preventiva* en la recepción (el bloque se abre solo si la OT es preventiva). Ver 5.6 |
 | 8 | Observaciones de técnicos | Técnicos asignados | No se editan ni borran; quedan con código, fecha y hora |
 | ✓ | Calidad, acta de entrega y cierre | Supervisor | Calidad por un usuario distinto de los técnicos de la OT |
 
@@ -170,6 +172,16 @@ Total = repuestos + terceros + mano de obra, separado por mecánica y soldadura
 La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuario los ve) y espacio para firmas. Las horas se muestran en formato reloj **1:20** (en Excel se exportan como número para poder sumarlas).
 
 ---
+
+### 5.6 Recetas de mantenimiento preventivo (059)
+
+- **Plan (receta):** `planes_mantenimiento` (nombre, cada cuántos km = `intervalo_km`, `ciclo_km`) y `planes_mantenimiento_tareas` (categoría, descripción, `acciones` por km: `{"6000":"C","12000":"I",…}` y el trabajo del tempario enlazado `intervencion_id`). Se cargó el Excel *Plan Preventivo de plataformas Distrilógico*: **48 tareas, cada 6.000 km, ciclo 120.000 km**. Códigos: **C** cambio, **RCS** cambiar solo si la inspección lo indica, **A** ajuste, **I** inspección.
+- **Maestros → Planes preventivos:** matriz de tareas × intervalos; en cada tarea se elige su **trabajo del tempario** (`enlazar_tarea_plan`, permiso Editar catálogos). *Importar Excel* (mismo formato: fila con Categoría y Descripción y columnas 6K, 12K…) → `guardar_plan_mantenimiento`: crea o actualiza por nombre; las tareas que ya no vienen se desactivan (no se borran) y los enlaces se mantienen.
+- **En la OT:** *Cargar receta preventiva* → plan e intervalo (sugerido por el km de la OT: `round((km mod ciclo) / intervalo)`, 0 = fin de ciclo) → tareas del intervalo (C, A, I marcadas; RCS sin marcar) → técnicos → `cargar_receta_preventiva`: las tareas **enlazadas** entran como trabajos `origen = 'preventivo'` en modo bloques con cantidad 0 (sin tiempo todavía, el técnico registra sus bloques) y observación “Preventivo 48K · Cambio: …”; las **no enlazadas** entran como **hallazgos por atender** (taller mecánica) con el mismo texto. No se repite un trabajo preventivo ni un hallazgo igual en la misma OT. Queda registro en `ot_recetas_cargadas`.
+
+### 5.7 OT de carros rentados (059)
+
+Las OT de unidades con `propiedad = 'rentado'` se ven en **violeta** con la etiqueta **RENTADO · cliente** (lista de OT con leyenda, elegir OT del ambiente, barra del ambiente, bodega y tablero de atención del día); las de carros propios quedan como siempre. La ficha de la OT ya tenía la etiqueta.
 
 ## 6. Bodega e inventario (kardex)
 
@@ -331,6 +343,8 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 - **Enviar el acta al chofer:** en la ficha del acta, botón **Enviar al chofer** (y *Descargar PDF*). Genera un PDF (datos, accesorios, daños con dibujo, llantas, novedades frente a la entrega en la recepción, firmas), lo guarda en el almacenamiento privado (`archivos/actas_pdf/<acta>/<fecha>-<azar>.pdf`, script 052) y abre WhatsApp **directo en el chat del chofer** (`wa.me/<número>`) con el mensaje y un **enlace firmado que vence a los 30 días** (el PDF lleva cédula y firmas: sin el enlace nadie lo ve). Solo falta tocar *Enviar*: WhatsApp no deja que una página envíe sola (eso solo con WhatsApp Business API de Meta, pagada, opción descartada por ahora). Número: `conductores.telefono_wa` (sincronización de flota) o `telefono`; sin número, WhatsApp pide elegir el contacto. Cada envío guarda su propio archivo (nada se borra). Si no se pudo guardar (sin internet), cae al método anterior: compartir el archivo en el celular o descargarlo y abrir WhatsApp. *Imprimir* sigue igual.
 - **Próximo cambio de aceite (053):** en el paso 1 del acta (entrega o recepción) hay dos casillas opcionales: *Próximo cambio de aceite de motor* y *Próximo cambio de aceite de caja y corona* (km u horas según la unidad). Deben ser mayores al km del acta (si no, el acta no se guarda). Quedan en el acta (`proximo_aceite_motor`, `proximo_aceite_caja`), salen en la ficha, en Imprimir y en el PDF que se manda al chofer, y la unidad guarda el último anotado de cada uno con el número del acta (`vehiculos.proximo_aceite_motor/_caja` + `_acta` + `_en`; solo si el acta es la más reciente). Se ve en Flota → ficha del vehículo y como ayuda (“Último anotado”) en la siguiente acta. Es un dato informativo: no cambia los planes de mantenimiento del kardex.
 - **Descuentos a choferes:** los resuelve el supervisor o el maestro (descontado o justificado); Excel y PDF para nómina.
+- **Fotos dentro del acta (059):** en el paso 3 (llantas) y el paso 4 (daños y unidad) el controlista toma fotos (hasta 15 por acta, comprimidas). Se guardan con el borrador en el equipo (sirve sin señal) y viajan en la cola sin conexión con el acta; apenas `registrar_acta_completa` devuelve el número, se suben una por una (`archivos`, tabla `actas_entrega` / `actas_recepcion`, categoría `llantas` o `unidad`, carpeta = número del acta). Las que no suben quedan en la cola y se reintentan; la pantalla avisa “Faltan N foto(s) por subir”. Después de guardar se pueden agregar más desde la ficha del acta, como antes.
+- **Alertas de actas faltantes (059):** `alertas_actas_actuales()` calcula, **solo para flota propia** (los rentados no llevan actas de chofer), cinco casos: (1) **cambio de chofer sin acta de entrega**: el chofer asignado cambió (`vehiculos.conductor_cambio_en`, lo pone el trigger `t2_vehiculo_cambio_chofer`; las unidades que ya existían quedan sin fecha y solo avisan de cambios desde 059) y la última acta no es una entrega a ese chofer; (2) **sin chofer y sin recepción**: se quitó el chofer y la última acta sigue siendo una entrega; (3) **ingreso al taller sin recepción**: OT de los últimos `dias_historia_ot` días sin acta de recepción entre 2 días antes de la apertura y el cierre; (4) **salida sin entrega**: OT cerrada sin acta de entrega después; (5) **muchos días sin acta**: unidad con chofer cuya última acta tiene más de `dias_sin_acta` días (o ninguna). En los casos 1–4 se espera `horas_gracia` (24 h) antes de avisar. Plazos en `parametros_actas` (solo el maestro, `guardar_parametros_actas`, botón *Plazos*). `revisar_alertas_actas()` corre al final de cada sincronización de flota (cada 10 min, enganchada dentro de `sincronizar_flota`) y con el botón *Revisar ahora*: abre las nuevas en `actas_alertas` (una abierta por tipo + unidad + referencia), cierra solas las que ya no aplican (`resuelta_en`; no se borran) y manda **un aviso por tipo** a controlistas, supervisores y maestro (campanita, enlace `/actas/alertas`; a quien tocó *Revisar ahora* no se le avisa). Pantalla **Actas → Alertas**: contadores por tipo, lista con botón *Hacer acta* (abre el acta con la unidad y el chofer elegidos: `?unidad=…&chofer=…`) y la tabla de la **última acta de cada unidad** (`v_actas_por_unidad`) con días.
 
 ---
 
@@ -698,6 +712,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Inventario en el tablero = contables del kardex (049) | Compra para stock sin código de inventario (ej. GERONETO) es gasto; solo los artículos contables del kardex son inventario recibido |
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
+| — | Fotos dentro del acta, alertas de actas faltantes, coordinador de flota, color de OT rentadas y recetas preventivas (059) | Fotos guardadas con el borrador para que sirvan sin señal; alertas solo de flota propia, con 24 h de gracia y revisadas en cada sincronización de flota; tareas del Excel sin trabajo del tempario entran como hallazgo (no se inventan horas); trabajos preventivos sin tiempo hasta que el técnico registre sus bloques |
 
 ---
 
@@ -708,6 +723,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Llenar las **fichas técnicas** de todos los modelos (plantilla en Flota → Fichas técnicas) y revisar que la marca y el modelo estén escritos igual en todos los vehículos.
 - Pedir a sistemas un **token** para la API de flota (hoy es abierta) y guardarlo como `FLOTA_API_TOKEN` en GitHub.
 - **Validar con contabilidad** los porcentajes de retención.
+- Enlazar las 48 tareas del plan preventivo con su trabajo del tempario (Maestros → Planes preventivos); mientras no estén enlazadas entran a la OT como hallazgos.
 - Corte definitivo del kardex anterior (importación final).
 - Rotar las claves después de entregar el sistema a un desarrollador.
 - **Avisos al celular:** poner `VAPID_PUBLICA`, `VAPID_PRIVADA` y `AVISOS_CLAVE` en Cloudflare y crear el webhook en Supabase (`docs/AVISOS_CELULAR.md`), primero en pruebas.

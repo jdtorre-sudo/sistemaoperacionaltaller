@@ -124,12 +124,12 @@ export default function ActaFicha() {
         <div className="flex gap-2"><Link to="/actas" className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</Link>
           <button type="button" className="btn-gris" onClick={pdf}><i className="fa-solid fa-print" />Imprimir</button>
           <button type="button" className="btn-gris" disabled={enviando} onClick={() => void bajarPdf()} data-bajar-pdf><i className="fa-solid fa-file-pdf" />Descargar PDF</button>
-          <button type="button" className="btn-rojo" disabled={enviando} onClick={() => void enviarChofer()} data-enviar-chofer
+          {(tiene('actas') || tiene('operar_ot')) && <button type="button" className="btn-rojo" disabled={enviando} onClick={() => void enviarChofer()} data-enviar-chofer
             title={telChofer ? `WhatsApp del chofer: +${telChofer}` : 'El chofer no tiene WhatsApp registrado'}>
-            <i className={`fa-brands fa-whatsapp ${enviando ? 'fa-beat' : ''}`} />Enviar al chofer</button></div>
+            <i className={`fa-brands fa-whatsapp ${enviando ? 'fa-beat' : ''}`} />Enviar al chofer</button>}</div>
       </TituloSeccion>
       {a.anulado && <Aviso tipo="mal"><b>ANULADA:</b> {a.anulado_motivo}</Aviso>}
-      {!telChofer && <Aviso tipo="alerta">{a.conductor} no tiene celular/WhatsApp registrado: al enviar, elija el contacto a mano en WhatsApp. (Se llena solo con la sincronización de flota o en Maestros → Conductores.)</Aviso>}
+      {!telChofer && (tiene('actas') || tiene('operar_ot')) && <Aviso tipo="alerta">{a.conductor} no tiene celular/WhatsApp registrado: al enviar, elija el contacto a mano en WhatsApp. (Se llena solo con la sincronización de flota o en Maestros → Conductores.)</Aviso>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
         {[['Motivo', nombreMotivoActa(a.motivo)], [tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', lectura(a.lectura, tv?.unidad_medida || 'km')], ['Combustible', a.combustible], [rec ? 'Recibió' : 'Entregó', a.responsable || '—'],
           ...(a.proximo_aceite_motor != null ? [['Próx. cambio aceite motor', lectura(a.proximo_aceite_motor, tv?.unidad_medida || 'km')]] : []),
@@ -144,7 +144,7 @@ export default function ActaFicha() {
           <div key={n.id} className={'flex flex-wrap items-center gap-2 text-xs border-b border-slate-100 pb-1 ' + (n.anulado ? 'opacity-50 line-through' : '')}>
             <Pildora tipo={n.tipo === 'accesorio' ? 'mal' : 'alerta'}>{NOMBRE_NOVEDAD[n.tipo]}</Pildora><span className="flex-1">{n.descripcion}</span>
             {n.valor != null && <b>{fM(n.valor)}</b>}{n.tipo === 'accesorio' && <Pildora tipo={NOMBRE_DESCUENTO[n.descuento][1]}>{NOMBRE_DESCUENTO[n.descuento][0]}</Pildora>}
-            {n.ot_numero && (tiene('operar_ot') ? <Link className="text-industrial-blue font-bold" to={`/ot/${n.orden_trabajo_id}`}>{n.ot_numero}</Link> : <span className="text-slate-500">{n.ot_numero}</span>)}
+            {n.ot_numero && (tiene('operar_ot') || perfil?.rol === 'coordinador_flota' ? <Link className="text-industrial-blue font-bold" to={`/ot/${n.orden_trabajo_id}`}>{n.ot_numero}</Link> : <span className="text-slate-500">{n.ot_numero}</span>)}
           </div>))}
       </div>}
 

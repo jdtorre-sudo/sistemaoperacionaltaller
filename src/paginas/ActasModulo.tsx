@@ -12,23 +12,23 @@ import { llantasActuales, danosVigentes, NOMBRE_DESCUENTO, NOMBRE_NOVEDAD } from
 import { ejesDe, type FilaLlanta } from '../lib/llantas'
 import { exportarExcel, exportarPDF, type Seccion } from '../lib/tableros'
 import type { Dano } from '../lib/tipos'
-import { Aviso, Cargando, Pildora, TituloSeccion, useToast } from '../components/ui'
+import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BotonesExportar, usePeriodo } from '../components/Tableros'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
 import DiagramaLlantas from '../components/Llantas'
 
 type R = any
-const PESTANAS = [{ k: 'historial', n: 'Actas', icono: 'fa-list' }, { k: 'unidad', n: 'Por unidad', icono: 'fa-truck' },
+const PESTANAS = [{ k: 'historial', n: 'Actas', icono: 'fa-list' }, { k: 'alertas', n: 'Alertas', icono: 'fa-bell' }, { k: 'unidad', n: 'Por unidad', icono: 'fa-truck' },
   { k: 'chofer', n: 'Por chofer', icono: 'fa-id-card' }, { k: 'descuentos', n: 'Descuentos a choferes', icono: 'fa-hand-holding-dollar' }]
 
 export default function ActasModulo() {
   const { pestana } = useParams()
   const nav = useNavigate()
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
   const [cat, setCat] = useState<Catalogos | null>(null)
   useEffect(() => { cargarCatalogos().then(setCat).catch(() => undefined) }, [])
-  if (!tiene('actas') && !tiene('operar_ot') && !tiene('gestion_personal')) return <Aviso tipo="alerta">Las actas son para el controlista, el supervisor y el maestro.</Aviso>
+  if (!tiene('actas') && !tiene('operar_ot') && !tiene('gestion_personal') && perfil?.rol !== 'coordinador_flota') return <Aviso tipo="alerta">Las actas son para el controlista, el supervisor y el maestro.</Aviso>
   const actual = PESTANAS.find(p => p.k === (pestana || 'historial'))
   if (!actual) return <Navigate to="/actas" replace />
   return (
@@ -43,6 +43,7 @@ export default function ActasModulo() {
       </div>
       {!cat ? <Cargando /> : <div key={actual.k}>
         {actual.k === 'historial' && <Historial />}
+        {actual.k === 'alertas' && <Alertas />}
         {actual.k === 'unidad' && <PorUnidad cat={cat} />}
         {actual.k === 'chofer' && <PorChofer cat={cat} />}
         {actual.k === 'descuentos' && <Descuentos cat={cat} />}
@@ -90,6 +91,101 @@ function Historial() {
         <BotonesExportar deshabilitado={!lista} excel={() => exportarExcel(`actas_${per.desde}`, 'ACTAS DE ENTREGA Y RECEPCIÓN', per.label, [['Actas', vis.length]], sec())} pdf={() => exportarPDF('Actas de entrega y recepción', per.label, [['Actas', vis.length]], sec(), perfil?.nombre_completo)} />
       </div>
       {!lista ? <Cargando /> : <div className="space-y-2">{vis.map(a => <FilaActa key={a.tipo + a.id} a={a} />)}{!vis.length && <p className="text-xs text-slate-400">No hay actas en el período.</p>}</div>}
+    </div>
+  )
+}
+
+// ======================================================================= Alertas
+const TIPOS_ALERTA: Record<string, { n: string; ayuda: string; acta: 'entrega' | 'recepcion' }> = {
+  cambio_chofer: { n: 'Cambio de chofer sin acta de entrega', ayuda: 'La unidad tiene un chofer nuevo y no se le hizo el acta de entrega.', acta: 'entrega' },
+  sin_recepcion_chofer: { n: 'Unidad sin chofer y sin acta de recepción', ayuda: 'Se quitó el chofer de la unidad y no se recibió con acta.', acta: 'recepcion' },
+  ot_sin_recepcion: { n: 'Ingreso al taller sin acta de recepción', ayuda: 'Tiene OT y no se hizo el acta de recepción al llegar.', acta: 'recepcion' },
+  salida_sin_entrega: { n: 'Salida del taller sin acta de entrega', ayuda: 'La OT se cerró y la unidad salió sin acta de entrega.', acta: 'entrega' },
+  sin_acta_dias: { n: 'Muchos días sin acta', ayuda: 'La unidad tiene chofer y su última acta es muy antigua (o no tiene ninguna).', acta: 'entrega' }
+}
+
+function Alertas() {
+  const { tiene, esMaestro } = useSesion()
+  const toast = useToast()
+  const [d, setD] = useState<{ alertas: R[]; unidades: R[]; par: R } | null>(null)
+  const [q, setQ] = useState('')
+  const [orden, setOrden] = useState('dias')
+  const [par, setPar] = useState<{ horas: string; dias: string } | null>(null)
+  const [revisando, setRevisando] = useState(false)
+  async function cargar() {
+    const [alertas, unidades, p] = await Promise.all([
+      supabase.from('actas_alertas').select('*, vehiculos(codigo, placa, conductor_asignado_id), ordenes_trabajo(numero)').is('resuelta_en', null).order('desde', { ascending: true }).then(r => ok(r) as R[]),
+      supabase.from('v_actas_por_unidad').select('*').eq('propiedad', 'propio').then(r => ok(r) as R[]),
+      supabase.from('parametros_actas').select('*').maybeSingle().then(r => ok(r) as R)
+    ])
+    setD({ alertas, unidades, par: p || {} })
+  }
+  useEffect(() => { cargar().catch(e => toast('No se pudo cargar', (e as Error).message, 'alerta')) }, [])
+  async function revisar() {
+    setRevisando(true)
+    try { const r = ok(await supabase.rpc('revisar_alertas_actas')) as R; toast('Revisado', `${r.nuevas} nueva(s), ${r.resueltas} resuelta(s). Abiertas: ${r.abiertas}.`); await cargar() }
+    catch (e) { toast('No se pudo revisar', (e as Error).message, 'alerta') } finally { setRevisando(false) }
+  }
+  async function guardarPar() {
+    if (!par) return
+    try { ok(await supabase.rpc('guardar_parametros_actas', { p_horas: Number(par.horas), p_dias: Number(par.dias) })); setPar(null); toast('Plazos guardados', 'Las alertas se recalcularon.'); await cargar() }
+    catch (e) { toast('No se pudo guardar', (e as Error).message, 'alerta') }
+  }
+  if (!d) return <Cargando />
+  const t = q.toLowerCase()
+  const vis = d.unidades.filter(u => !t || `${u.codigo} ${u.placa} ${u.chofer_asignado} ${u.ultima_numero}`.toLowerCase().includes(t))
+    .sort((a, b) => orden === 'codigo' ? String(a.codigo).localeCompare(String(b.codigo)) : (b.dias_sin_acta ?? 99999) - (a.dias_sin_acta ?? 99999))
+  const grupos = Object.keys(TIPOS_ALERTA).map(k => ({ k, l: d.alertas.filter(a => a.tipo === k && (!t || `${a.vehiculos?.codigo} ${a.vehiculos?.placa} ${a.detalle}`.toLowerCase().includes(t))) })).filter(g => g.l.length)
+  const puedeHacer = tiene('actas')
+  return (
+    <div className="space-y-5" data-alertas-actas>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="campo-texto w-auto !py-1.5" placeholder="Buscar unidad, placa, chofer…" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="flex-1" />
+        <span className="text-[11px] text-slate-500">Plazo para hacer el acta: <b>{d.par.horas_gracia} h</b> · aviso si pasan <b>{d.par.dias_sin_acta} días</b> sin acta · se revisa sola cada 10 min</span>
+        {esMaestro && <button className="btn-gris py-1.5" onClick={() => setPar({ horas: String(d.par.horas_gracia), dias: String(d.par.dias_sin_acta) })}><i className="fa-solid fa-sliders" />Plazos</button>}
+        <button className="btn-gris py-1.5" data-revisar-alertas disabled={revisando} onClick={revisar}><i className={'fa-solid fa-rotate ' + (revisando ? 'fa-spin' : '')} />Revisar ahora</button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        {Object.entries(TIPOS_ALERTA).map(([k, x]) => { const n = d.alertas.filter(a => a.tipo === k).length
+          return <Tarjeta key={k} k={x.n} v={n} s={n ? 'por resolver' : 'al día'} tono={n ? 'alerta' : 'ok'} /> })}
+      </div>
+      {!grupos.length ? <Aviso tipo="ok">No hay actas pendientes. Todo al día.</Aviso> : grupos.map(g => (
+        <div key={g.k} className="space-y-2" data-grupo-alerta={g.k}>
+          <h3 className="font-extrabold text-industrial-navy text-sm">{TIPOS_ALERTA[g.k].n} <span className="text-slate-400">({g.l.length})</span></h3>
+          <p className="text-[11px] text-slate-500 -mt-1">{TIPOS_ALERTA[g.k].ayuda}</p>
+          {g.l.map(a => (
+            <div key={a.id} className="tarjeta p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs border-l-4 border-l-amber-400" data-alerta={a.vehiculos?.codigo}>
+              <b className="text-industrial-navy">{a.vehiculos?.codigo}{a.vehiculos?.placa ? ` · ${a.vehiculos.placa}` : ''}</b>
+              <span className="flex-1 text-slate-600">{a.detalle}</span>
+              {a.desde && <span className="text-slate-400">desde {fechaHora(a.desde)}</span>}
+              {a.ordenes_trabajo?.numero && <Link to={`/ot/${a.orden_trabajo_id}`} className="text-industrial-blue font-bold">{a.ordenes_trabajo.numero}</Link>}
+              {puedeHacer && <Link to={`/actas/nueva/${TIPOS_ALERTA[g.k].acta}?unidad=${a.vehiculo_id}${a.vehiculos?.conductor_asignado_id ? `&chofer=${a.vehiculos.conductor_asignado_id}` : ''}`} className={TIPOS_ALERTA[g.k].acta === 'entrega' ? 'btn-marino py-1 px-2' : 'btn-rojo py-1 px-2'}>
+                <i className={`fa-solid ${TIPOS_ALERTA[g.k].acta === 'entrega' ? 'fa-key' : 'fa-truck-ramp-box'}`} />Hacer acta de {TIPOS_ALERTA[g.k].acta === 'entrega' ? 'entrega' : 'recepción'}</Link>}
+            </div>))}
+        </div>))}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-extrabold text-industrial-navy text-sm flex-1">Última acta de cada unidad (flota propia)</h3>
+          <ChipsFiltro opciones={[['dias', 'Más días primero'], ['codigo', 'Por código']]} valor={orden} onChange={setOrden} /></div>
+        <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-ultima-acta>
+          <thead><tr className="bg-slate-50 text-slate-500 text-left"><th className="p-2">Unidad</th><th className="p-2">Chofer asignado</th><th className="p-2">Última acta</th><th className="p-2">Chofer del acta</th><th className="p-2 text-right">Días</th></tr></thead>
+          <tbody>{vis.map(u => { const viejo = u.dias_sin_acta == null || u.dias_sin_acta > Number(d.par.dias_sin_acta)
+            return <tr key={u.vehiculo_id} className="border-t border-slate-100" data-unidad-acta={u.codigo}>
+              <td className="p-2 font-bold">{u.codigo}{u.placa ? <span className="text-slate-400 font-normal"> · {u.placa}</span> : ''}</td>
+              <td className="p-2">{u.chofer_asignado || <span className="text-slate-400">libre</span>}</td>
+              <td className="p-2">{u.ultima_id ? <Link to={`/actas/ver/${u.ultima_tipo}/${u.ultima_id}`} className="text-industrial-blue font-bold">{u.ultima_numero}</Link> : <span className="text-slate-400">ninguna</span>}
+                {u.ultima_tipo && <span className="text-slate-500"> · {u.ultima_tipo === 'entrega' ? 'entrega' : 'recepción'} · {fecha(u.ultima_fecha)}</span>}</td>
+              <td className="p-2">{u.ultima_chofer || '—'}</td>
+              <td className={'p-2 text-right font-black ' + (viejo && u.chofer_asignado ? 'text-industrial-red' : 'text-slate-700')}>{u.dias_sin_acta ?? '—'}</td>
+            </tr> })}</tbody></table></div>
+      </div>
+      {par && <Modal titulo="Plazos de las alertas de actas" icono="fa-sliders" onCerrar={() => setPar(null)}
+        pie={<><button className="btn-gris" onClick={() => setPar(null)}>Cancelar</button><button className="btn-azul" onClick={guardarPar}>Guardar</button></>}>
+        <div className="space-y-3">
+          <Campo etiqueta="Horas de plazo para hacer el acta" ayuda="Después de este tiempo sin acta, se avisa (cambio de chofer, ingreso o salida del taller)."><input type="number" className="campo-texto" value={par.horas} onChange={e => setPar({ ...par, horas: e.target.value })} /></Campo>
+          <Campo etiqueta="Días sin acta" ayuda="Unidades con chofer cuya última acta tenga más días que esto."><input type="number" className="campo-texto" value={par.dias} onChange={e => setPar({ ...par, dias: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
     </div>
   )
 }

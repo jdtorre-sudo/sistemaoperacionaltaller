@@ -73,6 +73,19 @@ export function Pildora({ tipo = 'info', children }: { tipo?: TonoInsignia; chil
   return <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${TONO_INSIGNIA[tipo]}`}>{children}</span>
 }
 
+/** OT de un carro rentado a un cliente (059): tarjeta morada y etiqueta, para no confundirla con la flota propia. */
+export const CLASE_RENTADO = 'bg-violet-50 border-violet-300 hover:border-violet-500'
+export function PildoraRentado({ cliente }: { cliente?: string | null }) {
+  return <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap bg-violet-600 text-white border-violet-700" data-rentado>
+    <i className="fa-solid fa-handshake mr-1" />RENTADO{cliente ? ` · ${cliente}` : ''}</span>
+}
+/** Leyenda de colores de las tarjetas de OT. */
+export function LeyendaPropiedad() {
+  return <p className="text-[11px] text-slate-500 flex flex-wrap gap-3 items-center">
+    <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-slate-50 border border-slate-300" />Flota propia</span>
+    <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-violet-100 border border-violet-400" />Carro rentado a un cliente</span></p>
+}
+
 /** Título de sección como en el portal: ícono rojo, título marino y subtítulo. */
 export function TituloSeccion({ icono, titulo, subtitulo, children }: { icono: string; titulo: ReactNode; subtitulo?: ReactNode; children?: ReactNode }) {
   return (

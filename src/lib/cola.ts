@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from './supabase'
 import { anioMes } from './formato'
 import { invalidarCatalogos } from './catalogos'
+import { subirFoto } from './fotos'
 
 export interface ItemCola {
   id_local: string
@@ -14,12 +15,16 @@ export interface ItemCola {
   carpeta: string                 // placa o código, para la ruta de archivos
   payload: Record<string, unknown>
   firmas?: { a: string; b: string } // PNG en base64 (dataURL): a = conductor, b = responsable
+  fotos?: FotoPendiente[]          // fotos tomadas en el acta (059): se suben después de guardarla
   // progreso
   acta_id?: string
   numero?: string
   error?: string
   resultado?: Record<string, string>
 }
+
+/** Foto tomada durante el acta, guardada en el equipo (JPEG en base64) hasta que el acta se guarde. */
+export interface FotoPendiente { id: string; categoria: 'unidad' | 'llantas'; dato: string }
 
 const CLAVE = 'cola-envios'
 const CLAVE_ENVIADOS = 'cola-enviados'
@@ -57,7 +62,15 @@ async function procesarItem(item: ItemCola): Promise<ItemCola> {
   if (item.tipo === 'acta_completa') {
     // Acta de unidades (Fase 8): todo, firmas incluidas, en una sola llamada que no duplica si se reintenta
     const r = ok(await supabase.rpc('registrar_acta_completa', { p_tipo: item.payload.tipo, p: item.payload })) as Record<string, string>
-    return { ...item, acta_id: r.acta_id, numero: r.numero, resultado: r, error: undefined }
+    item = { ...item, acta_id: r.acta_id, numero: r.numero, resultado: r }
+    if (item.fotos?.length) await reemplazar(item)   // el acta ya quedó: si falla una foto, se sabe el número
+    // Fotos del acta (059): una por una; las ya subidas salen de la cola, así un reintento no las duplica
+    for (const f of [...(item.fotos || [])]) {
+      await subirFoto(dataUrlABlob(f.dato), { carpeta: r.numero, categoria: f.categoria, tabla: item.payload.tipo === 'recepcion' ? 'actas_recepcion' : 'actas_entrega', registro: r.acta_id, modulo: 'actas' })
+      item = { ...item, fotos: (item.fotos || []).filter(x => x.id !== f.id) }
+      await reemplazar(item)
+    }
+    return { ...item, fotos: undefined, error: undefined }
   }
   if (item.tipo === 'ot') {
     const r = ok(await supabase.rpc('abrir_ot', { p: item.payload })) as Record<string, string>

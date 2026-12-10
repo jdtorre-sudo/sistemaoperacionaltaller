@@ -11,7 +11,7 @@ async function token() {
 }
 
 /** Achica la foto (máx. 1280 px, JPEG ~150 KB) para que suba rápido desde el patio y ocupe poco. */
-async function comprimir(archivo: File): Promise<Blob> {
+export async function comprimir(archivo: File | Blob): Promise<Blob> {
   if (!archivo.type.startsWith('image/')) throw new Error('Solo se aceptan fotos.')
   const img = await createImageBitmap(archivo).catch(() => null)
   if (!img) return archivo
@@ -22,7 +22,7 @@ async function comprimir(archivo: File): Promise<Blob> {
 }
 
 /** Sube una foto y la registra en "archivos". modulo: ot, compras, actas, flota, rescates… carpeta: ej. "OT-2026-00001". Devuelve la ruta. */
-export async function subirFoto(archivo: File, o: { carpeta: string; categoria: string; tabla: string; registro: string; modulo?: string }): Promise<string> {
+export async function subirFoto(archivo: File | Blob, o: { carpeta: string; categoria: string; tabla: string; registro: string; modulo?: string }): Promise<string> {
   const blob = await comprimir(archivo)
   const [a, m] = anioMes()
   const limpio = (x: string) => x.replace(/[^\w.\- ]+/g, '-').slice(0, 60) || 'general'
