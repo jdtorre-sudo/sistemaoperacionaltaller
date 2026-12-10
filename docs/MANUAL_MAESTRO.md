@@ -63,7 +63,7 @@ Principios que se respetan en todo el sistema:
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
 | **Coordinador de flota** (059) | Coordinación de la flota | **Solo consulta:** actas realizadas (historial, por unidad, por chofer, fichas, fotos y PDF), alertas de actas, órdenes de trabajo, atención del día y flota | Crear o cambiar actas, OT, catálogos; enviar actas al chofer; cargar recetas |
-| **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación | Ver costos; aprobar sus descuentos |
+| **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación; **ve las OT** y es el único que agrega **líneas libres de ventas** en la OT (060) | Ver costos; aprobar sus descuentos |
 | **Proveedor** | Talleres y proveedores externos | Su portal: cotiza lo que se le pide, proformas, avance, factura XML, estado de pagos | Ver cualquier otra cosa del sistema |
 
 **Permisos extra** (se suman a cualquier rol en Maestros → Usuarios): Bodega, Aprobar ajustes, Gestión de personal, Ver costos, Editar catálogos, Compras, Actas de unidades, Aprobar cambios de bodega, Ventas, Cartera.
@@ -179,6 +179,14 @@ La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuari
 - **Maestros → Planes preventivos:** matriz de tareas × intervalos; en cada tarea se elige su **trabajo del tempario** (`enlazar_tarea_plan`, permiso Editar catálogos). *Importar Excel* (mismo formato: fila con Categoría y Descripción y columnas 6K, 12K…) → `guardar_plan_mantenimiento`: crea o actualiza por nombre; las tareas que ya no vienen se desactivan (no se borran) y los enlaces se mantienen.
 - **En la cápsula Lubricación / preventivo (ambiente Mecánica):** al abrirla salen los botones de intervalo de cada plan (6K … 120K; en azul el sugerido por el km de la OT). Tocar uno abre la misma ventana de la receta con ese plan e intervalo. La cápsula se reconoce por el nombre del sistema (contiene “lubric” o “preventiv”, taller mecánica). Los botones solo funcionan con permiso operar OT (supervisor, líder de taller, maestro).
 - **En la OT:** *Cargar receta preventiva* → plan e intervalo (sugerido por el km de la OT: `round((km mod ciclo) / intervalo)`, 0 = fin de ciclo) → tareas del intervalo (C, A, I marcadas; RCS sin marcar) → técnicos → `cargar_receta_preventiva`: las tareas **enlazadas** entran como trabajos `origen = 'preventivo'` en modo bloques con cantidad 0 (sin tiempo todavía, el técnico registra sus bloques) y observación “Preventivo 48K · Cambio: …”; las **no enlazadas** entran como **hallazgos por atender** (taller mecánica) con el mismo texto. No se repite un trabajo preventivo ni un hallazgo igual en la misma OT. Queda registro en `ot_recetas_cargadas`.
+
+### 5.6b Cambiar el tipo de la OT (060)
+
+Botón **Cambiar tipo** en la cabecera de la OT: `cambiar_tipo_ot(ot, tipo, motivo)`. Solo **supervisor, gerente o maestro**, con la OT abierta y motivo obligatorio. No se puede pasar a *fabricación* ni sacar de ella (la de fabricación no tiene unidad: se anula y se abre otra). Queda una fila en `historial_estados_ot` (mismo estado) con el comentario “Tipo cambiado: Correctivo → Preventivo. Motivo: …”; la bitácora guarda el cambio de `motivo_ingreso`.
+
+### 5.6c Líneas libres de ventas en la OT (060)
+
+Bloque **$ · Líneas libres de ventas**: tabla `ot_lineas_ventas` (descripción, cantidad, precio unitario sin IVA, total calculado, observación; se anulan con motivo, no se borran). **Solo el rol ventas** agrega (`guardar_linea_venta_ot`) y anula (`anular_linea_venta_ot`), en cualquier OT no anulada (también cerrada, para cobrar después). Las ven quien tiene ventas, operar OT o ver costos (los técnicos no ven precios). El usuario de ventas ahora ve **Órdenes de trabajo** en el menú, solo para consultar. Estas líneas **no** suman al costo de la OT: son lo que se cobra al cliente.
 
 ### 5.7 OT de carros rentados (059)
 
@@ -714,6 +722,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 | — | Fotos dentro del acta, alertas de actas faltantes, coordinador de flota, color de OT rentadas y recetas preventivas (059) | Fotos guardadas con el borrador para que sirvan sin señal; alertas solo de flota propia, con 24 h de gracia y revisadas en cada sincronización de flota; tareas del Excel sin trabajo del tempario entran como hallazgo (no se inventan horas); trabajos preventivos sin tiempo hasta que el técnico registre sus bloques |
+| — | Cambiar el tipo de la OT; líneas libres de ventas en la OT (060) | El tipo lo cambian quienes abren la OT, con motivo en el historial; la línea libre es solo del rol ventas (pedido del dueño) y no toca el costo |
 
 ---
 

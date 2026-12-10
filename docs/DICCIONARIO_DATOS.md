@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 059. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 060. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -98,6 +98,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`ot_hallazgos`](#ot_hallazgos) — Segmento 3: trabajos que se encontraron en la revisión y que el chofer no reportó. Los registra el supervisor.
 - [`ot_imprevistos`](#ot_imprevistos) — Imprevistos durante el trabajo. Los aprobados no le restan producción al técnico.
 - [`ot_inspecciones`](#ot_inspecciones) — “Inspeccionado OK” de cada cápsula en la OT: se revisó sin novedades.
+- [`ot_lineas_ventas`](#ot_lineas_ventas) — Líneas libres que el usuario de ventas agrega a la OT (descripción, cantidad y precio sin IVA), para cobrar al cliente lo que no está en el tempario.
 - [`ot_recetas_cargadas`](#ot_recetas_cargadas) — Qué receta preventiva (plan e intervalo) se cargó en cada OT.
 - [`ot_repuestos`](#ot_repuestos) — Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea genera su salida en el kardex (movimiento_id).
 - [`ot_repuestos_cambios`](#ot_repuestos_cambios) — Cambios que bodega pide sobre un repuesto ya despachado a una OT (corregir o anular). Los aprueba el maestro o quien tenga aprobar_cambios_bodega.
@@ -2208,6 +2209,28 @@ Imprevistos durante el trabajo. Los aprobados no le restan producción al técni
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## ot_lineas_ventas
+
+Líneas libres que el usuario de ventas agrega a la OT (descripción, cantidad y precio sin IVA), para cobrar al cliente lo que no está en el tempario.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden_trabajo_id` | uuid | sí |  |
+| `descripcion` | text | sí |  |
+| `cantidad` | numeric(10,2) | sí |  |
+| `precio_unitario` | numeric(12,2) | sí |  |
+| `total` | numeric(12,2) | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## ot_recetas_cargadas
 

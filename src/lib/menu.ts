@@ -22,7 +22,7 @@ export const MENU: ItemMenu[] = [
     descripcion: 'Ficha de cada unidad, tabla de parados, cuadrilla de revisión y unidades listas para asignación.' },
   { k: 'tablero_dia', n: 'Atención del día', icono: 'fa-tv', ruta: '/tablero-dia', ver: r => !['tecnico', 'proveedor', 'ventas', 'controlista'].includes(r),
     descripcion: 'Tablero para flota propia: unidades en atención, llamados y parados, automático con las OT.' },
-  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => !['controlista', 'proveedor', 'ventas'].includes(r),
+  { k: 'ot', n: 'Órdenes de trabajo', icono: 'fa-clipboard-list', ruta: '/ot', ver: r => !['controlista', 'proveedor'].includes(r),
     descripcion: 'La OT por segmentos: vehículo y recepción, solicitud del chofer, hallazgos, trabajos de mecánica y de soldadura, repuestos, terceros y observaciones de técnicos.' },
   { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved', ruta: '/ambiente/soldadura', ver: (r, t, tl) => r === 'lider_taller' ? tl === 'soldadura' : operan(r) || t('operar_ot'),
     descripcion: 'Cápsulas de componentes estructurales sobre una OT abierta: elemento → intervención con horas → cantidad, complejidad, técnicos y observación; “Inspeccionado OK” y novedades.' },

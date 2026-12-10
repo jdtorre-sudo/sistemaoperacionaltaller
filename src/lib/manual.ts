@@ -80,7 +80,7 @@ export const MANUAL: Grupo[] = [
       para: 'La OT avanza por estados hasta que se entrega la unidad.',
       flujo: ['Recepción', 'En reparación', 'Acta de entrega', 'Control de calidad', 'Cierre'],
       pasos: ['Cambie el estado arriba en la OT.', 'Acta de entrega: basta el checklist y una firma (la de quien entrega). Chofer, km y combustible son opcionales: no siempre se lleva el carro el mismo chofer que lo trajo.', 'Al guardar el acta, la OT pasa sola a Control de calidad.', 'Control de calidad: lo hace alguien que no trabajó en la OT.', 'Cierre: cuando todo está en verde, toque Cerrar OT.'],
-      ojo: ['No se cierra con trabajos pendientes ni sin acta.'] },
+      ojo: ['No se cierra con trabajos pendientes ni sin acta.', 'Cambiar el tipo (preventivo, correctivo, siniestro…): arriba, junto al tipo, toque Cambiar tipo, elija el nuevo y escriba el motivo. Solo supervisor, gerente o maestro, con la OT abierta. Queda en el Historial de estados. Las OT de fabricación no se cambian.'] },
     { id: 'ot_terceros', titulo: 'Trabajos de terceros', icono: 'fa-store', roles: JEFES,
       para: 'Cuando un trabajo se manda a un taller externo.',
       flujo: ['Enviar a tercero', 'Cotizaciones', 'Aprobar', 'En taller externo', 'Retornado', 'Facturado'],
@@ -285,6 +285,11 @@ export const MANUAL: Grupo[] = [
   ] },
 
   { titulo: 'Ventas y cartera', icono: 'fa-hand-holding-dollar', fichas: [
+    { id: 'ven_ot', titulo: 'Línea libre en la OT', icono: 'fa-pen', roles: ['ventas', 'maestro', 'gerente', 'supervisor'], ruta: '/ot',
+      para: 'Que ventas anote en la OT lo que se le cobra al cliente y no está en el tempario.',
+      flujo: ['Órdenes de trabajo', 'Abrir la OT', 'Líneas libres de ventas', 'Agregar línea libre', 'Total de la OT'],
+      pasos: ['Órdenes de trabajo → toque la OT.', 'Bloque “Líneas libres de ventas” → Agregar línea libre.', 'Escriba descripción, cantidad y precio unitario sin IVA → Guardar.', 'Si se equivocó: Anular, con el motivo (no se borra).'],
+      ojo: ['Solo el usuario de ventas agrega o anula estas líneas.', 'El supervisor, el gerente y el maestro las ven; los técnicos no ven precios.', 'Ventas solo mira el resto de la OT: no cambia trabajos ni estados.'] },
     { id: 'ventas', titulo: 'Hacer una cotización', icono: 'fa-file-invoice-dollar', roles: ['ventas', 'maestro', 'gerente'], ruta: '/ventas',
       para: 'Cotizar mantenimiento a clientes externos con repuestos y trabajos del sistema.',
       flujo: ['Nueva cotización', 'Cliente y unidad', 'Repuestos y trabajos', 'Descuento', 'Enviar', 'Cliente acepta', 'Guía Syscompsa', 'Finalizada'],

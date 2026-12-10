@@ -7,7 +7,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
-import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
+import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, TIPOS_OT, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
 import Checklist from '../components/Checklist'
@@ -17,6 +17,7 @@ import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia,
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { FriccionEnOT } from './Friccion'
 import ModalReceta from '../components/ot/Receta'
+import LineasVentas from '../components/ot/LineasVentas'
 import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
 
@@ -51,7 +52,7 @@ export default function OrdenDetalle() {
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(false)
-  const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud' | 'receta'>(null)
+  const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud' | 'receta' | 'tipo'>(null)
 
   async function cargar() {
     try {
@@ -104,6 +105,7 @@ export default function OrdenDetalle() {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{ot.numero}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-industrial-red/20 text-red-300 border border-industrial-red/30 uppercase">{nombreTipoOT(ot.motivo_ingreso)}</span>
+            {!cerrada && ['supervisor', 'gerente', 'maestro'].includes(perfil?.rol || '') && ot.motivo_ingreso !== 'fabricacion' && <button type="button" data-cambiar-tipo onClick={() => setModal('tipo')} className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-600 text-slate-300 hover:bg-slate-700"><i className="fa-solid fa-pen mr-1" />Cambiar tipo</button>}
             {ot.inmovilizado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">INMOVILIZADO</span>}
             {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
           </div>
@@ -242,6 +244,9 @@ export default function OrdenDetalle() {
         <Novedades trabajos={trabajos} imprevistos={d.imprevistos} ctx={ctx} puedeOperar={puede} onCambio={cargar} />
       </Segmento>
 
+      {(tiene('ventas') || tiene('operar_ot') || tiene('ver_costos')) && <Segmento n="$" titulo="Líneas libres de ventas" icono="fa-hand-holding-dollar" estado="Para cobrar al cliente" tono="info" abierto={perfil?.rol === 'ventas'}>
+        <LineasVentas ot={ot} esVentas={perfil?.rol === 'ventas'} />
+      </Segmento>}
       <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
         <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
@@ -310,6 +315,8 @@ export default function OrdenDetalle() {
         onGuardar={async (motivo, comentario) => { if (await accion(() => supabase.from('ot_solicitudes').update({ estado: modal.cerrarSol.estado, motivo, comentario: comentario || null }).eq('id', modal.cerrarSol.id), 'Solicitud actualizada')) setModal(null) }} />}
       {modal && typeof modal === 'object' && 'descartarH' in modal && <ModalMotivo titulo="Descartar hallazgo" motivos={ctx.motivosDescarte} onCerrar={() => setModal(null)}
         onGuardar={async (motivo, comentario) => { if (await accion(() => supabase.from('ot_hallazgos').update({ estado: 'descartado', motivo, comentario: comentario || null }).eq('id', modal.descartarH), 'Hallazgo descartado')) setModal(null) }} />}
+      {modal === 'tipo' && <ModalTipo actual={ot.motivo_ingreso} onCerrar={() => setModal(null)}
+        onGuardar={async (tipo, motivo) => { if (await accion(() => supabase.rpc('cambiar_tipo_ot', { p_ot: ot.id, p_tipo: tipo, p_motivo: motivo }), 'Tipo de OT cambiado', `Ahora es ${nombreTipoOT(tipo)}. Queda en el historial.`)) setModal(null) }} />}
       {modal === 'receta' && <ModalReceta ot={ot} lectura={ot.lectura ?? null} tecnicos={cat.tecnicos} onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}
       {(modal === 'hallazgo' || modal === 'solicitud') && <ModalLinea titulo={modal === 'hallazgo' ? 'Registrar hallazgo' : 'Agregar línea de la solicitud del chofer'} onCerrar={() => setModal(null)}
         onGuardar={async (descripcion, taller) => {
@@ -343,6 +350,21 @@ function NuevaObservacion({ codigo, onEnviar }: { codigo: string; onEnviar: (t: 
       <textarea id="nueva-observacion" className="campo-texto" rows={3} placeholder={`Su observación (queda con su código ${codigo}, la fecha y la hora)`} value={t} onChange={e => setT(e.target.value)} />
       <button className="btn-rojo" disabled={t.trim().length < 3} onClick={async () => { if (await onEnviar(t.trim())) setT('') }}><i className="fa-solid fa-paper-plane" />Guardar observación</button>
     </div>
+  )
+}
+
+function ModalTipo({ actual, onCerrar, onGuardar }: { actual: string; onCerrar: () => void; onGuardar: (tipo: string, motivo: string) => void }) {
+  const [tipo, setTipo] = useState(''); const [motivo, setMotivo] = useState('')
+  return (
+    <Modal titulo="Cambiar el tipo de la OT" icono="fa-pen" onCerrar={onCerrar} pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button><button className="btn-azul" data-guardar-tipo disabled={!tipo || motivo.trim().length < 3} onClick={() => onGuardar(tipo, motivo.trim())}>Cambiar</button></>}>
+      <div className="space-y-3 text-xs" data-modal-tipo>
+        <p>Ahora es <b>{nombreTipoOT(actual)}</b>.</p>
+        <div className="flex flex-wrap gap-1.5">{TIPOS_OT.filter(t => t.k !== actual && t.k !== 'fabricacion').map(t => (
+          <button key={t.k} type="button" data-tipo-ot={t.k} onClick={() => setTipo(t.k)} className={'py-1.5 px-3 rounded-xl border font-bold ' + (tipo === t.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-slate-50 border-slate-200 text-slate-700')}>{t.n}</button>))}</div>
+        <Campo etiqueta="Motivo del cambio"><input className="campo-texto" aria-label="Motivo del cambio" placeholder="Ej. Al revisar se vio que es un golpe" value={motivo} onChange={e => setMotivo(e.target.value)} /></Campo>
+        <p className="text-[11px] text-slate-500">El cambio queda en el historial de la OT con su nombre, la fecha y el motivo.</p>
+      </div>
+    </Modal>
   )
 }
 
