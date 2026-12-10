@@ -6,8 +6,10 @@ import { fN } from '../../lib/inventario'
 import type { Tecnico } from '../../lib/tipos'
 import { Aviso, Cargando, Campo, Modal, useToast } from '../ui'
 
-export default function ModalReceta({ ot, lectura, tecnicos, onCerrar, onListo }: {
+export default function ModalReceta({ ot, lectura, tecnicos, planInicial, kmInicial, onCerrar, onListo }: {
   ot: { id: string; numero: string }; lectura: number | null; tecnicos: Tecnico[]; onCerrar: () => void; onListo: () => void
+  /** Desde la cápsula Lubricación / preventivo: el plan y el intervalo que se tocaron. */
+  planInicial?: string; kmInicial?: number
 }) {
   const toast = useToast()
   const [d, setD] = useState<{ planes: Plan[]; tareas: TareaPlan[] } | null>(null)
@@ -22,7 +24,8 @@ export default function ModalReceta({ ot, lectura, tecnicos, onCerrar, onListo }
   useEffect(() => {
     cargarPlanes().then(async r => {
       setD(r)
-      if (r.planes[0]) { setPlanId(r.planes[0].id); setKm(intervaloSugerido(r.planes[0], lectura)) }
+      const p0 = r.planes.find(p => p.id === planInicial) || r.planes[0]
+      if (p0) { setPlanId(p0.id); setKm(kmInicial && p0.id === planInicial ? kmInicial : intervaloSugerido(p0, lectura)) }
       const ids = [...new Set(r.tareas.map(t => t.intervencion_id).filter(Boolean))] as string[]
       if (ids.length) {
         const l = ok(await supabase.from('intervenciones').select('id, nombre').in('id', ids)) as { id: string; nombre: string }[]

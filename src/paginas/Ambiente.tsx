@@ -10,6 +10,9 @@ import { useSesion } from '../lib/sesion'
 import { fecha, nombreTaller } from '../lib/formato'
 import { horasTxt, leerLista, leerOTsAbiertas, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Elemento, Intervencion, Sistema, Taller } from '../lib/tipos'
+import ModalReceta from '../components/ot/Receta'
+import { cargarPlanes, claveK, intervaloSugerido, intervalos, type Plan, type TareaPlan } from '../lib/recetas'
+import type { Tecnico } from '../lib/tipos'
 import { Aviso, BotonAnular, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
 import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar, useBloqueTrabajo,
@@ -90,6 +93,9 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
   )
 }
 
+/** La cápsula de lubricación / mantenimiento preventivo muestra los intervalos de las recetas (059). */
+export const esCapsulaPreventiva = (s: { nombre: string; taller: string }) => s.taller === 'mecanica' && /lubric|preventiv/i.test(s.nombre)
+
 function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[]; taller: Taller; cat: Catalogo; onCambiarOT: (id: string) => void }) {
   const toast = useToast()
   const bloque = useBloqueTrabajo()
@@ -104,11 +110,15 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
   const [modal, setModal] = useState<null | 'imprevisto' | 'no_realizado' | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo }>(null)
   const [error, setError] = useState('')
   const [vista, setVista] = useState<'trabajos' | 'novedades'>('trabajos')
+  const [recetas, setRecetas] = useState<{ planes: Plan[]; tareas: TareaPlan[] } | null>(null)
+  const [receta, setReceta] = useState<{ plan: string; km: number } | null>(null)
+  const [personal, setPersonal] = useState<Tecnico[]>([])
+  useEffect(() => { if (cat.sistemas.some(esCapsulaPreventiva)) cargarPlanes().then(setRecetas).catch(() => undefined) }, [cat])
   const titulo = `${tituloOT(ot)} · ${ot.numero}`
 
   async function cargar() {
     try {
-      const c = await cargarCatalogos()
+      const c = await cargarCatalogos(); setPersonal(c.tecnicos)
       const [ctx2, tr, im, ins] = await Promise.all([
         cargarContextoOT(ot.id, c.tecnicos, leerLista, taller), leerTrabajos(ot.id),
         supabase.from('ot_imprevistos').select('*').eq('orden_trabajo_id', ot.id).order('creado_en').then(r => ok(r) as Imprevisto[]),
@@ -261,6 +271,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
   
                   {f && (
                     <div className="p-4 bg-white/90 space-y-4 animate-fadeIn">
+                      {esCapsulaPreventiva(s) && recetas && <IntervalosReceta recetas={recetas} lectura={ot.lectura} puede={tiene('operar_ot')} onElegir={(plan, km) => setReceta({ plan, km })} />}
                       {!invs.length ? (
                         <div className="text-center py-4 space-y-2">
                           <p className="text-xs text-slate-500">Sin intervenciones — agregar en Maestros.</p>
@@ -333,12 +344,32 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
       {modal && typeof modal === 'object' && 'nr' in modal && <ModalNoRealizado trabajos={propios} ctx={ctx} titulo={titulo} inicial={modal.nr.id} onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}
       {modal && typeof modal === 'object' && 'editar' in modal && <ModalEditarTrabajo t={modal.editar} ctx={ctx} aplicaComplejidad={!!cat.sistemas.find(s => s.id === modal.editar.sistema_id)?.aplica_complejidad}
         onCerrar={() => setModal(null)} onListo={() => { setModal(null); cargar() }} />}
+      {receta && <ModalReceta ot={ot} lectura={ot.lectura} tecnicos={personal} planInicial={receta.plan} kmInicial={receta.km} onCerrar={() => setReceta(null)} onListo={() => { setReceta(null); cargar() }} />}
       {modal && typeof modal === 'object' && 'anular' in modal && (
         <Modal titulo={`Anular trabajo #${modal.anular.numero_linea}`} icono="fa-ban" onCerrar={() => setModal(null)}>
           <p>{modal.anular.sistema_nombre.toUpperCase()} {'>'} {modal.anular.elemento_nombre || '—'} {'>'} {modal.anular.intervencion_nombre}. Los registros no se borran: queda anulado con su motivo.</p>
           <BotonAnular texto="Anular trabajo" onAnular={async m => { try { ok(await supabase.from('ot_trabajos').update({ anulado: true, anulado_motivo: m }).eq('id', modal.anular.id)); toast('Trabajo anulado', 'El registro quedó anulado.', 'alerta'); setModal(null); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') } }} />
         </Modal>
       )}
+    </div>
+  )
+}
+
+/** Botones 6K, 12K… de cada plan preventivo, dentro de la cápsula de lubricación / preventivo. */
+function IntervalosReceta({ recetas, lectura, puede, onElegir }: { recetas: { planes: Plan[]; tareas: TareaPlan[] }; lectura: number | null; puede: boolean; onElegir: (plan: string, km: number) => void }) {
+  if (!recetas.planes.length) return null
+  return (
+    <div className="bg-blue-50/60 border border-blue-200 rounded-2xl p-3 space-y-2" data-intervalos-receta>
+      <p className="text-[11px] font-bold text-industrial-blue uppercase tracking-wider"><i className="fa-solid fa-list-check mr-1" />Mantenimiento por kilometraje (receta)</p>
+      {recetas.planes.map(p => { const sug = intervaloSugerido(p, lectura)
+        return <div key={p.id} className="space-y-1">
+          {recetas.planes.length > 1 && <p className="text-[10px] font-bold text-slate-500">{p.nombre}</p>}
+          <div className="flex flex-wrap gap-1">{intervalos(p).map(k => {
+            const n = recetas.tareas.filter(t => t.plan_id === p.id && t.acciones[String(k)]).length
+            return <button key={k} type="button" disabled={!puede} data-intervalo-boton={claveK(k)} onClick={() => onElegir(p.id, k)} title={`${n} tareas`}
+              className={'py-1 px-2 rounded-lg border text-[11px] font-black font-mono disabled:opacity-60 ' + (k === sug ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-white text-slate-700 border-slate-200 hover:border-industrial-blue')}>{claveK(k)}</button> })}</div>
+        </div> })}
+      <p className="text-[10px] text-slate-500">{puede ? 'Toque el intervalo: se abren sus tareas para cargarlas a la OT. En azul, el sugerido por el kilometraje.' : 'El supervisor o el líder de taller cargan la receta.'}</p>
     </div>
   )
 }
