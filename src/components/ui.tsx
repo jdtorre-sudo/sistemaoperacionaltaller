@@ -80,10 +80,18 @@ export function PildoraRentado({ cliente }: { cliente?: string | null }) {
     <i className="fa-solid fa-handshake mr-1" />RENTADO{cliente ? ` · ${cliente}` : ''}</span>
 }
 /** Leyenda de colores de las tarjetas de OT. */
-export function LeyendaPropiedad() {
-  return <p className="text-[11px] text-slate-500 flex flex-wrap gap-3 items-center">
-    <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-slate-50 border border-slate-300" />Flota propia</span>
-    <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-violet-100 border border-violet-400" />Carro rentado a un cliente</span></p>
+/** Filtro por propiedad: Todas / Flota propia (blanco) / Rentados (violeta). '' = todas. */
+export type FiltroPropiedad = '' | 'propio' | 'rentado'
+export const pasaPropiedad = (f: FiltroPropiedad, rentado: boolean) => !f || (f === 'rentado') === rentado
+export function LeyendaPropiedad({ valor, onChange, propias, rentadas }: { valor: FiltroPropiedad; onChange: (v: FiltroPropiedad) => void; propias?: number; rentadas?: number }) {
+  const b = (k: FiltroPropiedad, muestra: ReactNode, n: string, c?: number) => (
+    <button type="button" data-filtro-propiedad={k || 'todas'} onClick={() => onChange(k)} aria-pressed={valor === k}
+      className={'inline-flex items-center gap-1.5 py-1 px-2.5 rounded-xl border text-[11px] font-bold ' + (valor === k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50')}>
+      {muestra}{n}{c != null && <span className={valor === k ? 'text-white/70' : 'text-slate-400'}>({c})</span>}</button>)
+  return <div className="flex flex-wrap gap-1.5 items-center" data-leyenda-propiedad>
+    {b('', null, 'Todas', propias != null && rentadas != null ? propias + rentadas : undefined)}
+    {b('propio', <span className="w-3 h-3 rounded bg-slate-50 border border-slate-400" />, 'Flota propia', propias)}
+    {b('rentado', <span className="w-3 h-3 rounded bg-violet-200 border border-violet-500" />, 'Rentados a clientes', rentadas)}</div>
 }
 
 /** Título de sección como en el portal: ícono rojo, título marino y subtítulo. */

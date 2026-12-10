@@ -7,7 +7,7 @@ import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fechaHora, nombreEstado, nombreTaller } from '../lib/formato'
 import { leerTrabajos, nombreTipoOT, rentados, type Trabajo } from '../lib/ot'
 import { norm } from '../lib/inventario'
-import { Aviso, Cargando, LeyendaPropiedad, Pildora, PildoraRentado, TituloSeccion } from '../components/ui'
+import { Aviso, Cargando, LeyendaPropiedad, pasaPropiedad, type FiltroPropiedad, Pildora, PildoraRentado, TituloSeccion } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 import { CambiosPendientes, SegmentoRepuestos } from '../components/ot/Repuestos'
 
@@ -31,7 +31,7 @@ function Tablero() {
   const nav = useNavigate()
   const [ots, setOts] = useState<TarjetaOT[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState(''); const [filtro, setFiltro] = useState('')
+  const [q, setQ] = useState(''); const [filtro, setFiltro] = useState(''); const [prop, setProp] = useState<FiltroPropiedad>('')
   const [cambios, setCambios] = useState<any[]>([])
   const [rent, setRent] = useState<Map<string, string>>(new Map())
   useEffect(() => { rentados().then(setRent).catch(() => undefined) }, [])
@@ -41,20 +41,21 @@ function Tablero() {
     supabase.from('v_bodega_ot').select('*').order('fecha_apertura').then(r => { try { setOts(ok(r) as TarjetaOT[]) } catch (e) { setError(mensajeError(e)) } })
   }, [])
   const vis = useMemo(() => (ots || []).filter(o => (!filtro || (filtro === 'esp' ? o.esperando_repuestos : o.lineas_repuesto === 0))
-    && (!q || norm(`${o.numero} ${o.codigo || ''} ${o.placa || ''} ${o.fabricacion_descripcion || ''}`).includes(norm(q)))), [ots, q, filtro])
+    && pasaPropiedad(prop, rent.has(o.codigo || ''))
+    && (!q || norm(`${o.numero} ${o.codigo || ''} ${o.placa || ''} ${o.fabricacion_descripcion || ''}`).includes(norm(q)))), [ots, q, filtro, prop, rent])
 
   return (
     <section className="space-y-5">
       <TituloSeccion icono="fa-boxes-stacked" titulo="Bodega · OT abiertas" subtitulo="El técnico pide en ventanilla; bodega registra y despacha. Cada línea genera la salida en el kardex con la OT, el móvil y el km." />
       {error && <Aviso tipo="mal">{error}</Aviso>}
       <CambiosPendientes cambios={cambios} onCambio={cargarCambios} />
-      <LeyendaPropiedad />
+      <LeyendaPropiedad valor={prop} onChange={setProp} propias={(ots || []).filter(o => !rent.has(o.codigo || '')).length} rentadas={(ots || []).filter(o => rent.has(o.codigo || '')).length} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar OT, móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
         <ChipsFiltro opciones={[['', 'Todas'], ['esp', 'Esperando repuestos'], ['sin', 'Sin repuestos todavía']]} valor={filtro} onChange={setFiltro} />
         {ots && <span className="text-xs text-slate-500 ml-auto">{vis.length} OT abiertas</span>}
       </div>
-      {!ots ? <Cargando /> : !vis.length ? <p className="text-xs text-slate-400 font-semibold">No hay OT abiertas{q || filtro ? ' con ese filtro' : ''}.</p> : (
+      {!ots ? <Cargando /> : !vis.length ? <p className="text-xs text-slate-400 font-semibold">No hay OT abiertas{q || filtro || prop ? ' con ese filtro' : ''}.</p> : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
           {vis.map(o => (
             <button key={o.id} type="button" onClick={() => nav(`/bodega/${o.id}`)} data-ot={o.numero}

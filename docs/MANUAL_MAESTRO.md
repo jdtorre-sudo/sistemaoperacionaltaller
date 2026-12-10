@@ -181,7 +181,7 @@ La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuari
 
 ### 5.7 OT de carros rentados (059)
 
-Las OT de unidades con `propiedad = 'rentado'` se ven en **violeta** con la etiqueta **RENTADO · cliente** (lista de OT con leyenda, elegir OT del ambiente, barra del ambiente, bodega y tablero de atención del día); las de carros propios quedan como siempre. La ficha de la OT ya tenía la etiqueta.
+Las OT de unidades con `propiedad = 'rentado'` se ven en **violeta** con la etiqueta **RENTADO · cliente** (lista de OT con leyenda, elegir OT del ambiente, barra del ambiente, bodega y tablero de atención del día); las de carros propios quedan como siempre. La ficha de la OT ya tenía la etiqueta. En la lista de OT, el ambiente y bodega, la leyenda es también un **filtro** (Todas · Flota propia · Rentados a clientes, con su cantidad), para ver solo unas u otras.
 
 ## 6. Bodega e inventario (kardex)
 

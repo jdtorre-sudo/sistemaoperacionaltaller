@@ -10,7 +10,7 @@ import { useSesion } from '../lib/sesion'
 import { fecha, nombreTaller } from '../lib/formato'
 import { horasTxt, leerLista, leerOTsAbiertas, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Elemento, Intervencion, Sistema, Taller } from '../lib/tipos'
-import { Aviso, BotonAnular, CLASE_RENTADO, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
+import { Aviso, BotonAnular, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
 import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar, useBloqueTrabajo,
   type ContextoOT, type DatosTrabajo } from '../components/ot/Trabajos'
@@ -57,6 +57,7 @@ export default function Ambiente() {
 
 function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; onElegir: (id: string) => void }) {
   const esLider = useSesion().perfil?.rol === 'lider_taller'
+  const [prop, setProp] = useState<FiltroPropiedad>('')
   return (
     <section className="space-y-5">
       <div className="bg-blue-900/10 border-l-4 border-industrial-blue p-4 rounded-r-2xl flex items-start gap-3">
@@ -70,9 +71,9 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
           {!esLider && <Link to="/ot/nueva" className="btn-rojo mt-3"><i className="fa-solid fa-plus" />Abrir una OT</Link>}
         </div>
       ) : (<>
-        <LeyendaPropiedad />
+        <LeyendaPropiedad valor={prop} onChange={setProp} propias={ots.filter(o => o.propiedad !== 'rentado').length} rentadas={ots.filter(o => o.propiedad === 'rentado').length} />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {ots.map(o => (
+          {ots.filter(o => pasaPropiedad(prop, o.propiedad === 'rentado')).map(o => (
             <button key={o.id} onClick={() => onElegir(o.id)} className={'text-left p-4 rounded-3xl border transition-all space-y-2 text-xs ' + (o.propiedad === 'rentado' ? CLASE_RENTADO : 'bg-slate-50 border-slate-200 hover:border-industrial-blue')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <span className="font-black text-industrial-blue text-sm"><i className="fa-solid fa-truck-front mr-1" />{tituloOT(o)}</span>

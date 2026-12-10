@@ -4,7 +4,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { duracion, fecha, nombreEstado } from '../lib/formato'
 import { horasTxt, nombreTipoOT, tituloOT, type FilaOT } from '../lib/ot'
-import { Aviso, CLASE_RENTADO, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
+import { Aviso, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
 
 /** Lista de órdenes de trabajo: tarjetas de OT abiertas y búsqueda (técnicos, bodega y supervisores). */
 export default function Ordenes() {
@@ -13,6 +13,7 @@ export default function Ordenes() {
   const [vista, setVista] = useState('abiertas')
   const [ots, setOts] = useState<FilaOT[] | null>(null)
   const [texto, setTexto] = useState('')
+  const [prop, setProp] = useState<FiltroPropiedad>('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -23,7 +24,8 @@ export default function Ordenes() {
   }, [vista])
 
   const t = texto.trim().toUpperCase()
-  const visibles = (ots || []).filter(o => !t || o.numero.includes(t) || (o.codigo || '').toUpperCase().includes(t) || (o.placa || '').toUpperCase().replace(/-/g, '').includes(t.replace(/-/g, '')) || (o.fabricacion_descripcion || '').toUpperCase().includes(t))
+  const buscadas = (ots || []).filter(o => !t || o.numero.includes(t) || (o.codigo || '').toUpperCase().includes(t) || (o.placa || '').toUpperCase().replace(/-/g, '').includes(t.replace(/-/g, '')) || (o.fabricacion_descripcion || '').toUpperCase().includes(t))
+  const visibles = buscadas.filter(o => pasaPropiedad(prop, o.propiedad === 'rentado'))
   const abiertas = vista === 'abiertas' ? ots || [] : []
 
   return (
@@ -44,11 +46,11 @@ export default function Ordenes() {
         <div className="relative flex-1 max-w-sm"><i className="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs" />
           <input className="campo-texto pl-8" placeholder="OT, código o placa…" value={texto} onChange={e => setTexto(e.target.value)} /></div>
       </div>
-      <LeyendaPropiedad />
+      <LeyendaPropiedad valor={prop} onChange={setProp} propias={buscadas.filter(o => o.propiedad !== 'rentado').length} rentadas={buscadas.filter(o => o.propiedad === 'rentado').length} />
       {error && <Aviso tipo="mal">{error}</Aviso>}
       {!ots ? <Cargando /> : !visibles.length ? (
         <div className="py-16 text-center bg-slate-50 rounded-3xl border border-dashed border-slate-300">
-          <i className="fa-solid fa-circle-check text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay órdenes {vista === 'abiertas' ? 'abiertas' : 'cerradas'}{t ? ` con “${texto}”` : ''}</h3>
+          <i className="fa-solid fa-circle-check text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay órdenes {vista === 'abiertas' ? 'abiertas' : 'cerradas'}{prop === 'rentado' ? ' de carros rentados' : prop === 'propio' ? ' de flota propia' : ''}{t ? ` con “${texto}”` : ''}</h3>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
