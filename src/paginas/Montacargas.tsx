@@ -277,7 +277,7 @@ function AtenderNovedad({ n, puedeOT, onCerrar, onListo }: { n: R; puedeOT: bool
 function Asignar() {
   const { perfil } = useSesion()
   const toast = useToast()
-  const puede = ['supervisor_montacargas', 'maestro', 'gerente'].includes(perfil?.rol || '')
+  const puede = ['supervisor_montacargas', 'jefe_montacargas', 'maestro', 'gerente'].includes(perfil?.rol || '')
   const [t, setT] = useState<{ equipos: R[] } | null>(null)
   const [ops, setOps] = useState<R[]>([])
   const [hist, setHist] = useState<R[]>([])
@@ -369,7 +369,7 @@ function Revisiones() {
 function OTMontacargas() {
   const [l, setL] = useState<R[] | null>(null)
   useEffect(() => {
-    supabase.from('v_ot_lista').select('*').ilike('tipo_vehiculo', '%montacarg%').order('fecha_apertura', { ascending: false }).limit(200).then(r => setL(ok(r) as R[]), () => setL([]))
+    supabase.from('v_ot_lista').select('*').eq('es_montacargas', true).order('fecha_apertura', { ascending: false }).limit(200).then(r => setL(ok(r) as R[]), () => setL([]))
   }, [])
   if (!l) return <Cargando />
   const abiertas = l.filter(o => !o.anulado && o.estado !== 'entregado')

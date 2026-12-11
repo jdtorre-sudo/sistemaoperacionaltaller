@@ -39,7 +39,7 @@ export default function PlanesPreventivos() {
   const tareas = d.tareas.filter(t => t.plan_id === planId && (!soloSin || !t.intervencion_id) && (!q || sinTilde(`${t.categoria} ${t.descripcion}`).includes(sinTilde(q))))
   const todas = d.tareas.filter(t => t.plan_id === planId)
   const enlazadas = todas.filter(t => t.intervencion_id).length
-  const sistemas = cat.sistemas.filter(s => s.activo && s.taller === 'mecanica')
+  const sistemas = cat.sistemas.filter(s => s.activo && s.taller === 'mecanica' && (s.equipo || 'camion') === 'camion')
 
   async function enlazar(t: TareaPlan, intervencion: string) {
     try {

@@ -119,7 +119,7 @@ export const COMBUSTIBLE = ['E', '1/4', '1/2', '3/4', 'F']
 export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'maestro', n: 'Maestro', d: 'Todo: crea, edita y anula en todos los módulos; usuarios, maestros y parámetros.' },
   { k: 'gerente', n: 'Gerente de mantenimiento', d: 'Ve y opera todo como el maestro (OT, personal, costos, compras, bodega, ventas, cartera, tableros) y aprueba descuentos de ventas y planes de pago, pero no cambia Maestros, usuarios ni parámetros, ni ve la nómina.' },
-  { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia. Montacargas solo si el maestro le da ese permiso.' },
+  { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia. Las OT de montacargas no las ve: las maneja el jefe de montacargas (salvo que el maestro le dé el permiso Montacargas).' },
   { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
@@ -127,6 +127,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
   { k: 'ventas', n: 'Ventas', d: 'Cotizaciones de servicios de mantenimiento a clientes externos con repuestos del kardex y trabajos del catálogo; descuentos hasta el margen mínimo (los aprueba el maestro o el gerente); formato para facturación. No ve costos.' },
   { k: 'coordinador_flota', n: 'Coordinador de flota', d: 'Solo consulta: actas realizadas (y sus alertas), órdenes de trabajo, atención del día y flota. No crea ni modifica nada ni ve costos.' },
+  { k: 'jefe_montacargas', n: 'Jefe de montacargas', d: 'Maneja el ambiente de montacargas aparte: abre, opera y cierra SOLO las OT de montacargas, con su propio tempario y los mismos técnicos del taller; tablero, revisiones 360, novedades y operadores por equipo. No ve las OT de camiones.' },
   { k: 'supervisor_montacargas', n: 'Supervisor de montacarguistas', d: 'Solo asigna el operador de cada montacargas (y ve el historial de asignaciones). No ve OT, tablero, revisiones ni costos, y no hace nada más en el sistema.' },
   { k: 'operador_montacargas', n: 'Operador de montacargas', d: 'Hace la revisión 360 (checklist) del montacargas que tiene asignado, desde el celular, y ve sus revisiones. No ve nada más del taller.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }

@@ -1,4 +1,4 @@
-export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor' | 'lider_taller' | 'gerente' | 'ventas' | 'coordinador_flota' | 'operador_montacargas' | 'supervisor_montacargas'
+export type Rol = 'maestro' | 'supervisor' | 'bodega' | 'tecnico' | 'compras' | 'controlista' | 'proveedor' | 'lider_taller' | 'gerente' | 'ventas' | 'coordinador_flota' | 'operador_montacargas' | 'supervisor_montacargas' | 'jefe_montacargas'
 /** Permisos que se pueden sumar a una persona además de su rol. */
 export type PermisoExtra = 'bodega' | 'aprobar_ajustes' | 'gestion_personal' | 'ver_costos' | 'editar_catalogos' | 'compras' | 'actas' | 'aprobar_cambios_bodega' | 'ventas' | 'cartera' | 'montacargas' | 'lineas_ot'
 /** Todo lo que se puede consultar con tiene(): los permisos extra + operar_ot y maestro. */
@@ -17,7 +17,7 @@ export interface Vehiculo {
 }
 export interface Conductor { id: string; cedula: string; nombres: string; apellidos: string; telefono: string | null; correo: string | null; activo: boolean }
 export interface ItemChecklist { id: string; nombre: string; grupo: string; tipo_vehiculo_id: string | null; orden: number; activo: boolean; valor_reposicion?: number | null }
-export interface Sistema { id: string; nombre: string; orden: number; activo: boolean; taller: Taller; icono: string | null; descripcion: string | null; aplica_complejidad: boolean }
+export interface Sistema { id: string; nombre: string; orden: number; activo: boolean; taller: Taller; icono: string | null; descripcion: string | null; aplica_complejidad: boolean; equipo?: 'camion' | 'montacargas' }
 export interface Elemento { id: string; sistema_id: string; nombre: string; orden: number; activo: boolean; costo_pieza_nueva?: number | null }
 export interface Intervencion {
   id: string; sistema_id: string; nombre: string; horas_estandar: number

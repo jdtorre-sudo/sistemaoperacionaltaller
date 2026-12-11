@@ -4,7 +4,7 @@ import type { Permiso } from '../lib/tipos'
 import { Aviso, TituloSeccion } from '../components/ui'
 import { ComponentesFicha, TiposParado, Clientes, Complejidades, Conductores, ConfiguracionesEjes, CentrosCosto, Feriados, ItemsChecklist, Proveedores, SistemasPreventivos, Tarifas, Tecnicos, TiposVehiculo, Vehiculos } from './Catalogos'
 import Turnos from './Turnos'
-import CatalogoTrabajos from './CatalogoTrabajos'
+import CatalogoTrabajos, { CatalogoMontacargas } from './CatalogoTrabajos'
 import Usuarios from './Usuarios'
 import Listas from './Listas'
 import Parametros from './Parametros'
@@ -29,6 +29,7 @@ const PESTANAS: Pestana[] = [
   { k: 'configuraciones', n: 'Configuraciones', icono: 'fa-diagram-project', grupo: 'Flota', c: ConfiguracionesEjes },
   { k: 'soldadura', n: 'Catálogo soldadura', icono: 'fa-fire-flame-curved', grupo: 'Trabajos', c: () => <CatalogoTrabajos taller="soldadura" /> },
   { k: 'mecanica', n: 'Catálogo mecánica', icono: 'fa-screwdriver-wrench', grupo: 'Trabajos', c: () => <CatalogoTrabajos taller="mecanica" /> },
+  { k: 'montacargas', n: 'Catálogo montacargas', icono: 'fa-dolly', grupo: 'Trabajos', c: CatalogoMontacargas },
   { k: 'complejidad', n: 'Complejidad', icono: 'fa-gauge-high', grupo: 'Trabajos', c: Complejidades },
   { k: 'preventivos', n: 'Intervalos preventivos', icono: 'fa-calendar-check', grupo: 'Trabajos', c: SistemasPreventivos },
   { k: 'planes', n: 'Planes preventivos (recetas)', icono: 'fa-list-check', grupo: 'Trabajos', c: PlanesPreventivos },

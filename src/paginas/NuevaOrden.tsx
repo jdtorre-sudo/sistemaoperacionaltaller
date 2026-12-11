@@ -5,7 +5,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { COMBUSTIBLE, TALLERES, lectura as fmtLectura, uuid } from '../lib/formato'
-import { TIPOS_OT } from '../lib/ot'
+import { TIPOS_OT, ambienteOT } from '../lib/ot'
 import type { Dano, FilaChecklist, Vehiculo } from '../lib/tipos'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
 import Checklist from '../components/Checklist'
@@ -28,7 +28,7 @@ function Bloque({ n, titulo, children, ayuda }: { n: number; titulo: string; chi
 
 /** Abrir OT: segmento 1 (vehículo y recepción) y segmento 2 (solicitud del chofer). */
 export default function NuevaOrden() {
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
   const toast = useToast()
   const nav = useNavigate()
   const [cat, setCat] = useState<Catalogos | null>(null)
@@ -41,7 +41,13 @@ export default function NuevaOrden() {
   const [halls, setHalls] = useState<{ descripcion: string; taller: string }[]>([{ descripcion: '', taller: 'mecanica' }])
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  useEffect(() => { cargarCatalogos(true).then(setCat).catch(e => setError(mensajeError(e))) }, [])
+  // 067: el jefe de montacargas solo abre OT de montacargas; el supervisor, solo de camiones (salvo permiso Montacargas)
+  useEffect(() => { cargarCatalogos(true).then(c => {
+    const amb = ambienteOT(perfil?.rol, p => tiene(p))
+    if (amb === 'todos') return setCat(c)
+    const mc = new Set(c.tipos.filter(t => t.diagrama === 'montacargas').map(t => t.id))
+    setCat({ ...c, vehiculos: c.vehiculos.filter(v => mc.has(v.tipo_vehiculo_id) === (amb === 'montacargas')) })
+  }).catch(e => setError(mensajeError(e))) }, [])
   useEffect(() => { if (veh?.conductor_asignado_id) setF(x => ({ ...x, conductor_id: x.conductor_id || veh.conductor_asignado_id! })) }, [veh])
 
   if (!tiene('operar_ot')) return <Aviso tipo="alerta">Solo el supervisor (asesor de servicios) o el maestro abren órdenes de trabajo.</Aviso>

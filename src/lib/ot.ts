@@ -44,6 +44,8 @@ export interface FilaOT {
   tipo_vehiculo: string | null; unidad_medida: string | null; propiedad: string | null; cliente: string | null; centro_costo: string | null
   horas_parado_actual: number; trabajos_mecanica: number; trabajos_soldadura: number; trabajos_terminados: number; trabajos_abiertos: number
   horas_estandar: number; solicitudes_pendientes: number; hallazgos_pendientes: number; imprevistos_pendientes: number
+  /** 067: la OT es de un montacargas (usa el tempario de montacargas). */
+  es_montacargas?: boolean
 }
 
 /** Título corto de la OT: móvil o fabricación. */
@@ -77,4 +79,12 @@ export function tiempoTxt(h: number | string): string {
 export async function rentados(): Promise<Map<string, string>> {
   const r = await supabase.from('vehiculos').select('codigo, clientes(nombre)').eq('propiedad', 'rentado')
   return new Map(((r.data || []) as unknown as { codigo: string; clientes: { nombre: string } | null }[]).map(v => [v.codigo, v.clientes?.nombre || '']))
+}
+
+/** 067: qué OT maneja el usuario. El jefe de montacargas, solo las de montacargas; el supervisor y el líder de taller, solo
+ *  las de camiones (salvo que tengan el permiso Montacargas); los demás, todas. La base de datos aplica la misma regla. */
+export function ambienteOT(rol: string | undefined, tiene: (p: 'montacargas') => boolean): 'montacargas' | 'camiones' | 'todos' {
+  if (rol === 'jefe_montacargas') return 'montacargas'
+  if ((rol === 'supervisor' || rol === 'lider_taller') && !tiene('montacargas')) return 'camiones'
+  return 'todos'
 }

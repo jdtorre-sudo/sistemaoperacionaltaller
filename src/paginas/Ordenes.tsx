@@ -7,7 +7,7 @@ import { horasTxt, nombreTipoOT, tituloOT, type FilaOT } from '../lib/ot'
 import { Aviso, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
 
 /** OT de un montacargas (061): se diferencian en ámbar y con su filtro. */
-export const esMC = (o: { tipo_vehiculo?: string | null }) => /montacarg/i.test(o.tipo_vehiculo || '')
+export const esMC = (o: { tipo_vehiculo?: string | null; es_montacargas?: boolean }) => o.es_montacargas ?? /montacarg/i.test(o.tipo_vehiculo || '')
 
 /** Lista de órdenes de trabajo: tarjetas de OT abiertas y búsqueda (técnicos, bodega y supervisores). */
 export default function Ordenes() {

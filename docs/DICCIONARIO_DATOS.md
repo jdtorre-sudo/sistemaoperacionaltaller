@@ -3100,6 +3100,7 @@ Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes
 | `icono` | text | no | Ícono de la cápsula (nombre de Font Awesome, ej. fa-gears). |
 | `descripcion` | text | no | Ayuda breve que se muestra en la cápsula. |
 | `aplica_complejidad` | boolean | sí | Sí = sus trabajos se multiplican por la complejidad (leve, moderado, grave). Ej.: Tanque de lixiviados no. |
+| `equipo` | text | sí | Tempario al que pertenece la cápsula: camion (camiones, plataformas, cabezales…) o montacargas (067). |
 
 ## sistemas_preventivos
 

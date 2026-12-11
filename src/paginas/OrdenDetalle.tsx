@@ -198,7 +198,7 @@ export default function OrdenDetalle() {
           ))}
         </div>
         {!cerrada && (puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Anotar hallazgo</button>}
-        {puede && <button className="btn-azul" data-boton-receta onClick={() => setModal('receta')}><i className="fa-solid fa-list-check" />Cargar receta preventiva</button>}
+        {puede && !ot.es_montacargas && <button className="btn-azul" data-boton-receta onClick={() => setModal('receta')}><i className="fa-solid fa-list-check" />Cargar receta preventiva</button>}
         </div>
       </Segmento>
       {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}

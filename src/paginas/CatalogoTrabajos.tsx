@@ -21,7 +21,20 @@ const horas = tiempoTxt
 
 interface Datos { sistemas: Sistema[]; elementos: Elemento[]; intervenciones: Intervencion[]; preventivos: SistemaPreventivo[] }
 
-export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
+/** 067: tempario aparte de montacargas (mecánica y soldadura), con sus propias cápsulas. */
+export function CatalogoMontacargas() {
+  const [taller, setTaller] = useState<Taller>('mecanica')
+  return (
+    <div className="space-y-3" data-catalogo-montacargas>
+      <Aviso tipo="info">Tempario de <b>montacargas</b>, aparte del de camiones. Las OT de montacargas solo usan estos trabajos. Los técnicos son los mismos del taller.</Aviso>
+      <div className="flex gap-2">{(['mecanica', 'soldadura'] as Taller[]).map(t => <button key={t} type="button" onClick={() => setTaller(t)} data-taller-mc={t}
+        className={'px-3 py-1 rounded-full border text-xs font-bold ' + (taller === t ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200')}>{nombreTaller(t)}</button>)}</div>
+      <CatalogoTrabajos key={taller} taller={taller} equipo="montacargas" />
+    </div>
+  )
+}
+
+export default function CatalogoTrabajos({ taller, equipo = 'camion' }: { taller: Taller; equipo?: 'camion' | 'montacargas' }) {
   const { tiene } = useSesion()
   const toast = useToast()
   const edita = tiene('editar_catalogos')
@@ -33,7 +46,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
 
   async function cargar() {
     try {
-      const sistemas = ok(await supabase.from('sistemas').select('*').eq('taller', taller).order('orden').order('nombre')) as Sistema[]
+      const sistemas = ok(await supabase.from('sistemas').select('*').eq('taller', taller).eq('equipo', equipo).order('orden').order('nombre')) as Sistema[]
       const ids = sistemas.map(s => s.id)
       const [elementos, intervenciones, preventivos] = await Promise.all([
         supabase.from('elementos').select('*').in('sistema_id', ids).order('orden').order('nombre'),
@@ -43,7 +56,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
       setD({ sistemas, elementos: ok(elementos) as Elemento[], intervenciones: ok(intervenciones) as Intervencion[], preventivos: ok(preventivos) as SistemaPreventivo[] })
     } catch (e) { setError((e as Error).message) }
   }
-  useEffect(() => { setD(null); setAbierta(null); cargar() }, [taller])
+  useEffect(() => { setD(null); setAbierta(null); cargar() }, [taller, equipo])
 
   /** Guarda en una tabla y recarga. Devuelve true si salió bien. */
   async function guardar(tabla: string, fila: Record<string, unknown>, exito: string) {
@@ -71,7 +84,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
     }
     const libro = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas, { header: COLUMNAS }), 'CATALOGO')
-    XLSX.writeFile(libro, `catalogo_${taller}_${hoyISO()}.xlsx`)
+    XLSX.writeFile(libro, `catalogo_${equipo === 'montacargas' ? 'montacargas_' : ''}${taller}_${hoyISO()}.xlsx`)
   }
   function leerExcel() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv'
@@ -95,7 +108,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
         let s = d!.sistemas.find(x => x.nombre.toLowerCase() === f.COMPONENTE.toLowerCase())
         const compl = f['APLICA COMPLEJIDAD'] !== 'NO'
         if (!s) {
-          s = (ok(await supabase.from('sistemas').insert({ taller, nombre: f.COMPONENTE, icono: 'fa-cube', aplica_complejidad: compl, orden: d!.sistemas.length + 1 }).select('*').single()) as Sistema)
+          s = (ok(await supabase.from('sistemas').insert({ taller, equipo, nombre: f.COMPONENTE, icono: 'fa-cube', aplica_complejidad: compl, orden: d!.sistemas.length + 1 }).select('*').single()) as Sistema)
           d!.sistemas.push(s); nuevos++
         }
         if (f.TIPO === 'ELEMENTO' && f.NOMBRE && !d!.elementos.some(e => e.sistema_id === s!.id && e.nombre.toLowerCase() === f.NOMBRE.toLowerCase())) {
@@ -122,7 +135,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
         <div className="flex items-start gap-3">
           <i className="fa-solid fa-circle-info text-industrial-blue mt-0.5" />
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Catálogo de cápsulas · {nombreTaller(taller)}</h2>
+            <h2 className="text-sm font-bold text-slate-900">Catálogo de cápsulas · {nombreTaller(taller)}{equipo === 'montacargas' ? ' · Montacargas' : ''}</h2>
             <p className="text-xs text-slate-600">Cada componente es una cápsula con sus elementos y sus intervenciones con horas estándar (horas-hombre totales). Lo que agregue aquí aparece en el ambiente {nombreTaller(taller)} sin programar.</p>
           </div>
         </div>
@@ -207,7 +220,7 @@ export default function CatalogoTrabajos({ taller }: { taller: Taller }) {
           )
         })}
         {edita && (
-          <button onClick={() => setModal({ tipo: 'capsula', s: { taller, activo: true, aplica_complejidad: true, icono: 'fa-cube', orden: d.sistemas.length + 1 } })}
+          <button onClick={() => setModal({ tipo: 'capsula', s: { taller, equipo, activo: true, aplica_complejidad: true, icono: 'fa-cube', orden: d.sistemas.length + 1 } })}
             className="dock-capsule border-2 border-dashed border-slate-300 hover:border-industrial-red text-slate-400 hover:text-industrial-red p-6 flex flex-col items-center justify-center gap-2 min-h-[88px] font-bold text-xs">
             <i className="fa-solid fa-plus text-xl" />Nueva cápsula de {nombreTaller(taller).toLowerCase()}
           </button>
@@ -272,7 +285,7 @@ function ModalCapsula({ s: inicial, onGuardar, onCerrar, error }: { s: Partial<S
   const [s, setS] = useState(inicial)
   return (
     <Modal titulo={s.id ? `Cápsula · ${inicial.nombre}` : 'Nueva cápsula'} icono="fa-cubes" onCerrar={onCerrar} pie={<PieGuardar onCerrar={onCerrar} form="f-capsula" />}>
-      <form id="f-capsula" className="space-y-4" onSubmit={e => { e.preventDefault(); onGuardar({ id: s.id, taller: s.taller, nombre: s.nombre?.trim(), icono: s.icono, aplica_complejidad: s.aplica_complejidad, activo: s.activo, orden: Number(s.orden) || 0, descripcion: s.descripcion || null }) }}>
+      <form id="f-capsula" className="space-y-4" onSubmit={e => { e.preventDefault(); onGuardar({ id: s.id, taller: s.taller, equipo: s.equipo, nombre: s.nombre?.trim(), icono: s.icono, aplica_complejidad: s.aplica_complejidad, activo: s.activo, orden: Number(s.orden) || 0, descripcion: s.descripcion || null }) }}>
         <Campo etiqueta="Nombre del componente / sistema *"><input required className="campo-texto" value={s.nombre || ''} onChange={e => setS({ ...s, nombre: e.target.value })} /></Campo>
         <Campo etiqueta="Ícono de la cápsula">
           <div className="grid grid-cols-7 gap-1.5">{ICONOS.map(i => (

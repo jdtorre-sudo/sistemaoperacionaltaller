@@ -55,7 +55,10 @@ export default function Ambiente() {
   const ot = ots.find(o => o.id === otId) || (!otId ? ots.find(o => o.id === recordada) : undefined)
   if (ot) { try { sessionStorage.setItem('ot_ambiente', ot.id) } catch { /* sin almacenamiento */ } }
   if (!ot) return <ElegirOT ots={ots} taller={taller} onElegir={id => setParams({ ot: id })} />
-  return <Panel key={ot.id + taller} ot={ot} ots={ots} taller={taller} cat={cat} onCambiarOT={id => setParams({ ot: id })} />
+  // 067: cada OT usa el tempario de su equipo (montacargas o camiones)
+  const equipo = ot.es_montacargas ? 'montacargas' : 'camion'
+  const catOT = { ...cat, sistemas: cat.sistemas.filter(s => (s.equipo || 'camion') === equipo) }
+  return <Panel key={ot.id + taller} ot={ot} ots={ots} taller={taller} cat={catOT} onCambiarOT={id => setParams({ ot: id })} />
 }
 
 function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; onElegir: (id: string) => void }) {
@@ -182,7 +185,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
         <div className="px-3 py-1.5 rounded-xl font-bold text-xs bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />EN INSPECCIÓN</div>
         <span className="flex-1" />
         <button onClick={() => nav(`/ot/${ot.id}`)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600"><i className="fa-solid fa-clipboard-list mr-1" />Ver OT</button>
-        {tiene('editar_catalogos') && <button onClick={() => nav(`/maestros/${taller}`)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600" title="Gestionar catálogo"><i className="fa-solid fa-gear mr-1" />Catálogo</button>}
+        {tiene('editar_catalogos') && <button onClick={() => nav(ot.es_montacargas ? '/maestros/montacargas' : `/maestros/${taller}`)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600" title="Gestionar catálogo"><i className="fa-solid fa-gear mr-1" />Catálogo</button>}
       </div>
 
       {/* BANNER + MINI CÁPSULA DE NOVEDADES */}
