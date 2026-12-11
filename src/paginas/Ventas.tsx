@@ -114,17 +114,23 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
   const malas = lineas.filter(l => pu(l) < l.precio_minimo - 0.001)
   const yaEnviada = !!inicial.id && !['borrador', 'por_aprobar'].includes(inicial.estado)
   const [motivo, setMotivo] = useState('')
+  // Proforma sin IVA (063): se guarda con motivo y queda en el historial
+  const [sinIva, setSinIva] = useState(!!inicial.sin_iva)
+  const [motivoIva, setMotivoIva] = useState(inicial.sin_iva_motivo || '')
+  const cambiaIva = sinIva !== !!inicial.sin_iva
   async function guardar() {
     if (!v.cliente_id) { msg.mal('Elija el cliente.'); return }
     if (yaEnviada && motivo.trim().length < 3) { msg.mal('Escriba por qué edita una cotización que ya se envió.'); return }
     if (!veh && !v.vehiculo_texto.trim()) { msg.mal('Elija la unidad de la flota o escriba la del cliente (placa, marca).'); return }
     if (!lineas.length) { msg.mal('Agregue al menos una línea.'); return }
     if (malas.length) { msg.mal(`${malas.length} línea(s) con descuento por debajo del mínimo rentable.`); return }
+    if (cambiaIva && motivoIva.trim().length < 3) { msg.mal(sinIva ? 'Escriba por qué la proforma va sin IVA (ej. cliente exento).' : 'Escriba por qué se vuelve a poner el IVA.'); return }
     setOcupado(true)
     try {
       const r = await rpc('guardar_cotizacion_venta', { p: { id: inicial.id || null, ...v, motivo_edicion: yaEnviada ? motivo.trim() : null, vehiculo_id: veh?.id || null, lineas: lineas.map(l => ({ tipo: l.tipo, articulo_id: l.articulo_id, intervencion_id: l.intervencion_id, descripcion: l.descripcion,
         cantidad: pNum(l.cantidad), descuento_pct: pNum(l.descuento_pct) || 0, precio: l.tipo === 'libre' ? pNum(l.precio || '') : null, costo: l.tipo === 'libre' ? pNum(l.costo || '') : null, linea_venta_id: l.linea_venta_id })) } }) as R
-      await onGuardado(r.id, `${r.numero} · ${fM(r.total)}${r.con_descuento ? ' · con descuento: al enviar la aprueba el maestro o el gerente' : ''}`)
+      if (cambiaIva) { const x = await rpc('iva_cotizacion_venta', { p_id: r.id, p_sin_iva: sinIva, p_motivo: motivoIva.trim() }) as R; r.total = x.total }
+      await onGuardado(r.id, `${r.numero} · ${fM(r.total)}${sinIva ? ' · sin IVA' : ''}${r.con_descuento ? ' · con descuento: al enviar la aprueba el maestro o el gerente' : ''}`)
     } catch (e) { msg.mal((e as Error).message) }
     setOcupado(false)
   }
@@ -164,7 +170,12 @@ function EditorCotizacion({ inicial, onCerrar, onGuardado }: { inicial: R; onCer
           <td className="p-2 text-right font-bold">{fM(pu(l))}</td><td className="p-2 text-right font-bold">{fM(pu(l) * (pNum(l.cantidad) || 0))}</td>
           <td className="p-2"><button type="button" className="text-slate-400 hover:text-industrial-red" aria-label={`Quitar ${i + 1}`} onClick={() => setLineas(lineas.filter((_, j) => j !== i))}><i className="fa-solid fa-xmark" /></button></td></tr> })}
           {!lineas.length && <tr><td colSpan={7} className="p-4 text-center text-slate-400">Agregue repuestos, trabajos o líneas libres.</td></tr>}</tbody></table></div>
-      <div className="flex flex-wrap justify-end gap-4 text-sm"><span>Precio de lista {fM(lista)}</span>{lista - subtotal > 0.004 && <span className="text-amber-700">Descuento {fM(lista - subtotal)}</span>}<b>Subtotal {fM(subtotal)}</b><span className="text-slate-500">+ IVA al guardar</span></div>
+      <div className="flex flex-wrap justify-end gap-4 text-sm"><span>Precio de lista {fM(lista)}</span>{lista - subtotal > 0.004 && <span className="text-amber-700">Descuento {fM(lista - subtotal)}</span>}<b>Subtotal {fM(subtotal)}</b><span className="text-slate-500">{sinIva ? 'Sin IVA: total = subtotal' : '+ IVA al guardar'}</span></div>
+      <div className={'flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs ' + (sinIva ? 'bg-amber-50 border-amber-300' : 'border-slate-200')} data-sin-iva>
+        <label className="flex items-center gap-2 font-bold cursor-pointer"><input type="checkbox" aria-label="Proforma sin IVA" checked={sinIva} onChange={e => setSinIva(e.target.checked)} />Proforma sin IVA</label>
+        {(sinIva || cambiaIva) && <input aria-label="Motivo del IVA" className="campo-texto !py-1 flex-1 min-w-[14rem]" placeholder={sinIva ? 'Motivo (ej. cliente exento de IVA, exportación)' : 'Por qué se vuelve a poner el IVA'} value={motivoIva} onChange={e => setMotivoIva(e.target.value)} />}
+        {!sinIva && !cambiaIva && <span className="text-slate-400">Márquelo solo si el cliente no paga IVA (exento, exportación…). Queda en el historial.</span>}
+      </div>
       {malas.length > 0 && <Aviso tipo="mal">Hay descuentos por debajo del precio mínimo rentable: bájelos hasta el máximo indicado.</Aviso>}
       <Campo etiqueta="Condiciones (salen en la cotización)"><textarea className="campo-texto" rows={2} value={v.condiciones} onChange={e => setV({ ...v, condiciones: e.target.value })} /></Campo>
       <Campo etiqueta="Observación interna"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
@@ -246,7 +257,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   useEffect(() => { supabase.from('v_ventas_lineas').select('*').eq('cotizacion_id', c.id).order('orden').then(r => setLineas((r.data || []) as R[])) }, [c.id, c.estado])
   const hacer = async (fn: string, args: Record<string, unknown>, okm: string) => { try { const r = await rpc(fn, args); toast(okm, typeof r === 'string' && r === 'por_aprobar' ? 'Tiene descuento: queda por aprobar del maestro o el gerente.' : undefined); await onCambio() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } }
   const filas = lineas.map((l, i) => [i + 1, esc(l.descripcion), fN(l.cantidad), fM(l.precio_lista), Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : '', fM(l.precio_unitario), fM(l.subtotal)])
-  const totales = `<table class="tot"><tr><td>Subtotal</td><td class="n">${fM(c.subtotal)}</td></tr>${Number(c.descuento) > 0 ? `<tr><td>Incluye descuento</td><td class="n">${fM(c.descuento)}</td></tr>` : ''}<tr><td>IVA ${fN(c.iva_pct, 0)} %</td><td class="n">${fM(c.iva)}</td></tr><tr class="g"><td>TOTAL</td><td class="n">${fM(c.total)}</td></tr></table>`
+  const totales = `<table class="tot"><tr><td>Subtotal</td><td class="n">${fM(c.subtotal)}</td></tr>${Number(c.descuento) > 0 ? `<tr><td>Incluye descuento</td><td class="n">${fM(c.descuento)}</td></tr>` : ''}<tr><td>${c.sin_iva ? 'Sin IVA' : `IVA ${fN(c.iva_pct, 0)} %`}</td><td class="n">${fM(c.iva)}</td></tr><tr class="g"><td>TOTAL</td><td class="n">${fM(c.total)}</td></tr></table>`
   const cliente = datosHtml([['Cliente', c.cliente], ['Cédula / RUC', c.cliente_ruc], ['Teléfono', c.cliente_telefono], ['Correo', c.cliente_correo], ['Dirección', c.cliente_direccion], ['Contacto', c.contacto], ['Unidad', c.vehiculo], ['Fecha', fecha(c.fecha)]])
   const imprimirCot = () => imprimirDocumento('Cotización de servicios de mantenimiento', c.numero, seccionHtml('Cliente', cliente) + seccionHtml('Detalle', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
     + (c.condiciones ? seccionHtml('Condiciones', `<p>${esc(c.condiciones)}</p><p class="mute">Válida hasta el ${esc(fecha(c.validez_hasta))}.</p>`) : ''), { subtitulo: `Válida hasta el ${fecha(c.validez_hasta)}`, pie: '<div class="firmas"><div>Elaborado por · ' + esc(c.vendedor || '') + '</div><div></div><div>Aceptación del cliente</div></div>' })
@@ -265,9 +276,12 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
       <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Descripción</th><th className="p-2 text-right">Cant.</th><th className="p-2 text-right">Precio</th><th className="p-2 text-right">Desc.</th><th className="p-2 text-right">P. final</th><th className="p-2 text-right">Subtotal</th>{c.margen_pct != null && <th className="p-2 text-right">Costo</th>}</tr></thead>
         <tbody className="divide-y divide-slate-100">{lineas.map(l => <tr key={l.id}><td className="p-2"><b>{l.descripcion}</b><div className="text-slate-400">{l.linea}{l.horas ? ` · ${fN(l.horas, 2)} h` : ''}</div></td><td className="p-2 text-right">{fN(l.cantidad)}</td><td className="p-2 text-right">{fM(l.precio_lista)}</td>
           <td className="p-2 text-right">{Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : ''}</td><td className="p-2 text-right">{fM(l.precio_unitario)}</td><td className="p-2 text-right font-bold">{fM(l.subtotal)}</td>{c.margen_pct != null && <td className="p-2 text-right text-slate-500">{fM(Number(l.costo_unitario) * Number(l.cantidad))}</td>}</tr>)}</tbody></table></div>
-      <div className="flex justify-end gap-4 text-sm"><span>Subtotal {fM(c.subtotal)}</span>{Number(c.descuento) > 0 && <span className="text-amber-700">desc. {fM(c.descuento)}</span>}<span>IVA {fM(c.iva)}</span><b className="text-industrial-navy">Total {fM(c.total)}</b></div>
+      <div className="flex justify-end gap-4 text-sm"><span>Subtotal {fM(c.subtotal)}</span>{Number(c.descuento) > 0 && <span className="text-amber-700">desc. {fM(c.descuento)}</span>}{c.sin_iva ? <span className="text-amber-700 font-bold" data-pildora-sin-iva title={c.sin_iva_motivo || ''}>SIN IVA · {c.sin_iva_motivo}</span> : <span>IVA {fM(c.iva)}</span>}<b className="text-industrial-navy">Total {fM(c.total)}</b></div>
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
         <button type="button" className="btn-gris" onClick={imprimirCot}><i className="fa-solid fa-print" />Cotización (PDF)</button>
+        {tiene('ventas') && (['borrador', 'por_aprobar'].includes(c.estado) || (perfil?.rol === 'maestro' && ['enviada', 'aceptada'].includes(c.estado))) && <button type="button" className="btn-gris" data-cambiar-iva
+          onClick={() => { const m = prompt(c.sin_iva ? '¿Por qué se vuelve a poner el IVA?' : '¿Por qué esta proforma va sin IVA? (ej. cliente exento, exportación)'); if (m) void hacer('iva_cotizacion_venta', { p_id: c.id, p_sin_iva: !c.sin_iva, p_motivo: m }, c.sin_iva ? 'IVA puesto otra vez' : 'Proforma sin IVA') }}>
+          <i className="fa-solid fa-percent" />{c.sin_iva ? 'Poner IVA' : 'Quitar IVA'}</button>}
         {perfil?.rol === 'maestro' && !['borrador', 'por_aprobar', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris" data-editar-maestro onClick={onEditar}><i className="fa-solid fa-pen" />Editar (maestro)</button>}
         {tiene('ventas') && c.estado === 'borrador' && <><button type="button" className="btn-gris" onClick={onEditar}><i className="fa-solid fa-pen" />Editar</button>
           <button type="button" className="btn-rojo" onClick={() => void hacer('enviar_cotizacion_venta', { p_id: c.id }, 'Cotización lista')}><i className="fa-solid fa-paper-plane" />Enviar al cliente</button></>}
@@ -281,7 +295,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
         {c.estado === 'finalizada' && c.correo_descuento && <a className="btn-gris" href={correoDescuento(c, c.correo_descuento)}><i className="fa-solid fa-envelope" />Reenviar correo de descuento</a>}
         {tiene('ventas') && !['facturada', 'finalizada'].includes(c.estado) && <button type="button" className="btn-gris ml-auto" onClick={() => { const m = prompt('Motivo para anular:'); if (m) void hacer('anular_cotizacion_venta', { p_id: c.id, p_motivo: m }, 'Anulada').then(onCerrar) }}>Anular</button>}
       </div>
-      {ediciones.length > 0 && <div className="text-xs space-y-1 border-t border-slate-100 pt-2" data-ediciones><p className="text-[10px] font-black uppercase text-slate-400">Ediciones después de enviada</p>
+      {ediciones.length > 0 && <div className="text-xs space-y-1 border-t border-slate-100 pt-2" data-ediciones><p className="text-[10px] font-black uppercase text-slate-400">Historial de cambios (ediciones después de enviada y cambios de IVA)</p>
         {ediciones.map(e => <p key={e.id}><b>{fecha(e.creado_en)}</b> · {e.editado_por} · <span className="text-slate-600">{e.motivo}</span> · total {fM(e.total_antes)} → <b>{fM(e.total_despues)}</b> <span className="text-slate-400">({e.estado})</span></p>)}</div>}
       {fin && <ModalFinalizar c={c} onCerrar={() => setFin(false)} onListo={async () => { setFin(false); toast('Venta finalizada'); await onCambio() }} />}
     </Modal>
@@ -292,7 +306,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
 function correoDescuento(c: R, para: string) {
   const asunto = `Venta ${c.numero} · ${c.cliente} · guía ${c.guia_syscompsa || ''}`
   const cuerpo = [`Buen día,`, ``, `Se reporta la siguiente venta para su descuento:`, ``, `Cotización: ${c.numero}`, `Cliente: ${c.cliente}${c.cliente_ruc ? ` (${c.cliente_ruc})` : ''}`, `Unidad: ${c.vehiculo || ''}`,
-    `Guía Syscompsa: ${c.guia_syscompsa || ''}`, ...(c.factura_numero ? [`Factura Alpwin: ${c.factura_numero}`] : []), `Subtotal: ${fM(c.subtotal)}`, `IVA: ${fM(c.iva)}`, `Total: ${fM(c.total)}`, ``, `Saludos,`, c.vendedor || ''].join('\n')
+    `Guía Syscompsa: ${c.guia_syscompsa || ''}`, ...(c.factura_numero ? [`Factura Alpwin: ${c.factura_numero}`] : []), `Subtotal: ${fM(c.subtotal)}`, c.sin_iva ? `Sin IVA (${c.sin_iva_motivo || ''})` : `IVA: ${fM(c.iva)}`, `Total: ${fM(c.total)}`, ``, `Saludos,`, c.vendedor || ''].join('\n')
   return `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`
 }
 

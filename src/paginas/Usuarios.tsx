@@ -70,7 +70,7 @@ export default function Usuarios() {
         <input className="campo-texto w-full sm:w-80" aria-label="Buscar usuario" placeholder="Buscar por nombre, usuario, RUC o proveedor…" value={q} onChange={e => setQ(e.target.value)} />
         <select className="campo-texto w-auto" aria-label="Filtrar por rol" value={rolF} onChange={e => setRolF(e.target.value)}>
           <option value="">Todos los roles ({lista.length})</option>
-          {ROLES.map(r => { const n = lista.filter(u => u.rol === r.k).length; return n ? <option key={r.k} value={r.k}>{r.n} ({n})</option> : null })}
+          {ROLES.map(r => <option key={r.k} value={r.k}>{r.n} ({lista.filter(u => u.rol === r.k).length})</option>)}
         </select>
         <select className="campo-texto w-auto" aria-label="Filtrar por estado" value={estF} onChange={e => setEstF(e.target.value as typeof estF)}>
           <option value="todos">Activos e inactivos</option><option value="activos">Solo activos</option><option value="inactivos">Solo inactivos</option>

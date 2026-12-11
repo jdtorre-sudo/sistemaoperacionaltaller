@@ -19,6 +19,7 @@ import Cuadrilla from './Cuadrilla'
 import FichasTecnicas, { SeccionFichaTecnica } from './FichasTecnicas'
 import PiezasEntreUnidades from './PiezasEntreUnidades'
 import SincronizacionFlota, { BotonWhatsApp } from '../components/SincronizacionFlota'
+import ReporteParados from '../components/ReporteParados'
 
 type R = any
 const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }, { k: 'fichas', n: 'Fichas técnicas', i: 'fa-oil-can' }, { k: 'piezas', n: 'Piezas entre unidades', i: 'fa-right-left' }]
@@ -147,11 +148,14 @@ function Parados() {
   const [f, setF] = useState({ tipo: '', categoria: '', q: '' })
   const [ed, setEd] = useState<R | null>(null)
   const [hist, setHist] = useState<R | null>(null)
+  const [reporte, setReporte] = useState(false)
+  const [orden, setOrden] = useState('atraso')
   const hoy = hoyISO()
   const cargar = async () => { const r = await supabase.from('v_parados').select('*').eq('anulado', false).order('fecha_parada'); setLista((r.data || []) as R[]) }
   useEffect(() => { void cargar(); supabase.from('parados_tipos').select('*').eq('activo', true).order('orden').then(r => setTipos((r.data || []) as R[])) }, [])
   const vis = useMemo(() => (lista || []).filter(p => (ver === 'todos' || (ver === 'hoy' ? (p.fecha_parada === hoy || p.fecha_salida === hoy) : p.estado === ver)) && (!f.tipo || p.tipo_dano === f.tipo) && (!f.categoria || p.categoria === f.categoria)
-    && (!f.q || norm(`${p.codigo} ${p.placa} ${p.responsable} ${p.observacion}`).includes(norm(f.q)))), [lista, ver, f, hoy])
+    && (!f.q || norm(`${p.codigo} ${p.placa} ${p.responsable} ${p.observacion}`).includes(norm(f.q))))
+    .sort((a, b) => orden === 'atraso' ? (b.atraso - a.atraso) || (b.dias_parado - a.dias_parado) : orden === 'dias' ? b.dias_parado - a.dias_parado : orden === 'lucro' ? Number(b.lucro_cesante) - Number(a.lucro_cesante) : String(a.fecha_parada).localeCompare(String(b.fecha_parada))), [lista, ver, f, hoy, orden])
   if (!lista) return <Cargando />
   const act = lista.filter(p => p.estado === 'parado')
   const lucro = act.reduce((a, p) => a + Number(p.lucro_cesante), 0)
@@ -186,19 +190,31 @@ function Parados() {
         <select className="campo-texto max-w-[11rem]" value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}><option value="">Todo tipo de daño</option>{tipos.map(t => <option key={t.id}>{t.nombre}</option>)}</select>
         <select className="campo-texto max-w-[11rem]" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })}><option value="">Toda categoría</option>{[...new Set(lista.map(p => p.categoria).filter(Boolean))].map(c => <option key={c}>{c}</option>)}</select>
         <input className="campo-texto max-w-[12rem]" placeholder="Buscar…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
+        <select className="campo-texto max-w-[11rem]" aria-label="Ordenar" value={orden} onChange={e => setOrden(e.target.value)}>
+          <option value="atraso">Más atraso primero</option><option value="dias">Más días parado</option><option value="lucro">Más lucro cesante</option><option value="fecha">Por fecha de parada</option></select>
         <span className="flex-1" />
+        <button type="button" className="btn-rojo" data-reporte-gerencia onClick={() => setReporte(true)}><i className="fa-solid fa-image" />Reporte para gerencia</button>
         <button type="button" className="btn-gris" onClick={excel}><i className="fa-solid fa-file-excel" />Excel</button><button type="button" className="btn-gris" onClick={imprimir}><i className="fa-solid fa-print" />Imprimir</button>
       </div>
+      {act.length > 0 && <div className="tarjeta p-3" data-resumen-tipos>
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Paradas por tipo de daño <span className="normal-case font-semibold tracking-normal">· toque uno para filtrar · en rojo, las que tienen atraso</span></p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5">{porTipo.filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([n, c]) => { const at = act.filter(p => p.tipo_dano === n && p.atraso > 0).length; const max = Math.max(...porTipo.map(x => x[1]))
+          return <button key={n} type="button" onClick={() => setF({ ...f, tipo: f.tipo === n ? '' : n })} className={'flex items-center gap-2 text-xs text-left rounded-lg px-1 ' + (f.tipo === n ? 'bg-blue-50 ring-1 ring-industrial-accent' : 'hover:bg-slate-50')}>
+            <span className="w-32 truncate font-bold text-slate-700">{n}</span>
+            <span className="flex-1 h-3 rounded-full bg-slate-100 relative overflow-hidden"><span className="absolute inset-y-0 left-0 bg-slate-400 rounded-full" style={{ width: `${c / max * 100}%` }} /><span className="absolute inset-y-0 left-0 bg-industrial-red rounded-full" style={{ width: `${at / max * 100}%` }} /></span>
+            <span className="w-16 text-right font-extrabold">{c}{at ? <span className="text-industrial-red"> ({at})</span> : ''}</span></button> })}</div>
+      </div>}
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-parados>
-        <thead className="bg-industrial-navy text-white text-[10px] uppercase"><tr><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Tipo · categoría</th><th className="p-2 text-left">Parada</th><th className="p-2 text-right">Días</th><th className="p-2 text-right">Atraso</th><th className="p-2 text-left">Pronóstico</th><th className="p-2 text-left">Responsable</th><th className="p-2 text-left">Observación · repuestos · seguimiento</th><th className="p-2 text-right">Lucro</th><th /></tr></thead>
+        <thead className="bg-industrial-navy text-white text-[10px] uppercase sticky top-0 z-10"><tr><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Tipo · categoría</th><th className="p-2 text-left">Parada</th><th className="p-2 text-right">Días</th><th className="p-2 text-right">Atraso</th><th className="p-2 text-left">Pronóstico</th><th className="p-2 text-left">Responsable</th><th className="p-2 text-left">Observación · repuestos · seguimiento</th><th className="p-2 text-right">Lucro</th><th /></tr></thead>
         <tbody className="divide-y divide-slate-100">{vis.map(p => {
           const sem = p.estado !== 'parado' ? 'border-l-slate-300' : p.atraso > 0 ? 'border-l-industrial-red' : p.atraso >= -1 ? 'border-l-amber-400' : 'border-l-emerald-500'
-          return <tr key={p.id} data-parado={p.codigo} className={'border-l-4 ' + sem + (p.proyecto_lucro ? ' bg-amber-50/50' : '')}>
+          return <tr key={p.id} data-parado={p.codigo} className={'border-l-4 hover:bg-slate-50 ' + sem + (p.proyecto_lucro ? ' bg-amber-50/50' : p.atraso > 0 && p.estado === 'parado' ? ' bg-red-50/40' : '')}>
             <td className="p-2"><Link to={`/flota/${p.vehiculo_id}`} className="font-bold text-industrial-blue hover:underline">{p.codigo}</Link><div className="text-slate-400">{p.marca}</div>{p.proyecto_lucro && <Pildora tipo="alerta">LUCRO CESANTE</Pildora>}</td>
             <td className="p-2"><b>{p.tipo_dano}</b><div>{p.categoria}</div><div className="text-slate-400">{p.area}{p.turno === 'noche' ? ' · 🌙' : ''}</div></td>
             <td className="p-2">{fecha(p.fecha_parada)}{p.fecha_salida && <div className="text-emerald-700">salió {fecha(p.fecha_salida)}</div>}</td>
-            <td className="p-2 text-right font-bold">{p.dias_parado}<div className="text-slate-400 font-normal">de {p.dias_estandar}</div></td>
-            <td className={'p-2 text-right font-extrabold ' + (p.atraso > 0 ? 'text-industrial-red' : 'text-emerald-700')}>{p.atraso > 0 ? `+${p.atraso}` : p.atraso}</td>
+            <td className="p-2 text-right font-bold">{p.dias_parado}<div className="text-slate-400 font-normal">de {p.dias_estandar}</div>
+              {p.estado === 'parado' && <div className="mt-1 ml-auto w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden"><div className={'h-full rounded-full ' + (p.atraso > 0 ? 'bg-industrial-red' : p.atraso >= -1 ? 'bg-amber-400' : 'bg-emerald-500')} style={{ width: `${Math.min(100, p.dias_estandar ? p.dias_parado / p.dias_estandar * 100 : 100)}%` }} /></div>}</td>
+            <td className="p-2 text-right">{p.atraso > 0 ? <span className="inline-block px-2 py-0.5 rounded-full bg-red-100 text-industrial-red font-extrabold">+{p.atraso}</span> : <span className="font-bold text-emerald-700">{p.atraso}</span>}</td>
             <td className="p-2">{p.pronostico_actual ? fecha(p.pronostico_actual) : <span className="text-industrial-red font-bold">POR DEFINIR</span>}{p.pronostico_inicial && p.pronostico_inicial !== p.pronostico_actual && <div className="text-slate-400 line-through">{fecha(p.pronostico_inicial)}</div>}</td>
             <td className="p-2">{p.responsable}{p.taller_externo && <div className="text-slate-500">Ext.: {p.taller_externo}</div>}</td>
             <td className="p-2 max-w-md">{p.observacion}{(p.repuestos_faltantes || p.compras_pendientes) && <div className="text-amber-700"><i className="fa-solid fa-box-open" /> {[p.repuestos_faltantes, p.compras_pendientes].filter(Boolean).join(' · ')}</div>}
@@ -212,6 +228,7 @@ function Parados() {
         })}{!vis.length && <tr><td colSpan={10} className="p-4 text-center text-slate-400">Sin unidades.</td></tr>}</tbody></table></div>
       <p className="text-[11px] text-slate-500">Borde rojo: pasó los días estándar · amarillo: está por cumplirlos · verde: a tiempo. Los repuestos pendientes de compras de la OT aparecen solos. Los días, el atraso y el lucro cesante se calculan solos.</p>
       {ed && <ModalParado inicial={ed} tipos={tipos} onCerrar={() => setEd(null)} onListo={async m => { toast(m); setEd(null); await cargar() }} />}
+      {reporte && <ReporteParados datos={{ paradas: act, entran: entran.length, salen: salen.length, hoy }} onCerrar={() => setReporte(false)} />}
       {hist && <ModalSeguimiento p={hist} edita={edita && hist.estado === 'parado'} onCerrar={() => setHist(null)} onCambio={cargar} />}
     </div>
   )

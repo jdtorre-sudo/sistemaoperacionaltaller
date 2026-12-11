@@ -18,6 +18,8 @@ export default function ModalReceta({ ot, lectura, tecnicos, planInicial, kmInic
   const [km, setKm] = useState(0)
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [tecs, setTecs] = useState<string[]>([])
+  /** Técnico propio de cada tarea (id de la tarea → id del técnico). Vacío = igual que el general. */
+  const [porTarea, setPorTarea] = useState<Record<string, string>>({})
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
@@ -41,15 +43,17 @@ export default function ModalReceta({ ot, lectura, tecnicos, planInicial, kmInic
 
   const elegidas = lista.filter(t => marcadas.has(t.id))
   const conTrabajo = elegidas.filter(t => t.intervencion_id).length
+  const sinTecnico = tecs.length ? 0 : elegidas.filter(t => t.intervencion_id && !porTarea[t.id]).length
   const categorias = [...new Set(lista.map(t => t.categoria))]
   const mecanicos = tecnicos.filter(t => t.activo && t.especialidad !== 'soldadura' && t.especialidad !== 'friccion')
 
   async function cargar() {
     if (!plan || !elegidas.length) return
-    if (conTrabajo && !tecs.length) { toast('Faltan datos', 'Elija al menos un técnico para los trabajos.', 'alerta'); return }
+    if (sinTecnico) { toast('Faltan datos', `${sinTecnico} trabajo(s) sin técnico. Elija un técnico general o uno en cada tarea.`, 'alerta'); return }
     setGuardando(true)
     try {
-      const r = ok(await supabase.rpc('cargar_receta_preventiva', { p: { orden_trabajo_id: ot.id, plan_id: plan.id, km_intervalo: km, tareas: elegidas.map(t => t.id), tecnicos: tecs.map(id => ({ tecnico_id: id })) } })) as { trabajos: number; hallazgos: number; repetidas: number; intervalo: string }
+      const r = ok(await supabase.rpc('cargar_receta_preventiva', { p: { orden_trabajo_id: ot.id, plan_id: plan.id, km_intervalo: km, tareas: elegidas.map(t => t.id), tecnicos: tecs.map(id => ({ tecnico_id: id })),
+        tecnicos_por_tarea: Object.fromEntries(elegidas.filter(t => t.intervencion_id && porTarea[t.id]).map(t => [t.id, [{ tecnico_id: porTarea[t.id] }]])) } })) as { trabajos: number; hallazgos: number; repetidas: number; intervalo: string }
       toast(`Receta ${r.intervalo} cargada`, `${r.trabajos} trabajo(s) y ${r.hallazgos} hallazgo(s) por atender${r.repetidas ? ` · ${r.repetidas} ya estaban en la OT` : ''}.`)
       onListo()
     } catch (e) { toast('No se pudo cargar la receta', mensajeError(e), 'alerta') } finally { setGuardando(false) }
@@ -76,16 +80,24 @@ export default function ModalReceta({ ot, lectura, tecnicos, planInicial, kmInic
         <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
           {categorias.map(c => <div key={c}><p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{c}</p>
             {lista.filter(t => t.categoria === c).map(t => { const a = t.acciones[String(km)]
-              return <label key={t.id} className="flex items-center gap-2 py-1 border-b border-slate-100 cursor-pointer" data-tarea-receta={t.descripcion}>
-                <input type="checkbox" checked={marcadas.has(t.id)} onChange={e => { const s = new Set(marcadas); if (e.target.checked) s.add(t.id); else s.delete(t.id); setMarcadas(s) }} />
-                <b className={`px-1.5 rounded text-[10px] ${ACCIONES[a]?.clase || ''}`}>{a}</b>
-                <span className="flex-1">{t.descripcion}</span>
-                <span className={'text-[10px] ' + (t.intervencion_id ? 'text-slate-500' : 'text-amber-600 font-bold')}>{t.intervencion_id ? `→ ${nombres[t.intervencion_id] || 'trabajo del tempario'}` : 'quedará como hallazgo'}</span>
-              </label> })}</div>)}
+              const marcada = marcadas.has(t.id)
+              return <div key={t.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 border-b border-slate-100" data-tarea-receta={t.descripcion}>
+                <label className="flex items-center gap-2 flex-1 min-w-[12rem] cursor-pointer">
+                  <input type="checkbox" checked={marcada} onChange={e => { const s = new Set(marcadas); if (e.target.checked) s.add(t.id); else s.delete(t.id); setMarcadas(s) }} />
+                  <b className={`px-1.5 rounded text-[10px] ${ACCIONES[a]?.clase || ''}`}>{a}</b>
+                  <span className="flex-1">{t.descripcion}</span>
+                  <span className={'text-[10px] ' + (t.intervencion_id ? 'text-slate-500' : 'text-amber-600 font-bold')}>{t.intervencion_id ? `→ ${nombres[t.intervencion_id] || 'trabajo del tempario'}` : 'quedará como hallazgo'}</span>
+                </label>
+                {t.intervencion_id && marcada && <select className={'campo-texto !py-0.5 !text-[11px] w-44 ' + (!porTarea[t.id] && !tecs.length ? 'border-amber-400' : '')}
+                  data-tecnico-tarea={t.descripcion} aria-label={`Técnico de ${t.descripcion}`} value={porTarea[t.id] || ''}
+                  onChange={e => setPorTarea({ ...porTarea, [t.id]: e.target.value })}>
+                  <option value="">{tecs.length ? 'Igual que el general' : '— Técnico —'}</option>
+                  {mecanicos.map(m => <option key={m.id} value={m.id}>{m.nombres}</option>)}</select>}
+              </div> })}</div>)}
           {!lista.length && <p className="text-slate-400">Este intervalo no tiene tareas.</p>}
         </div>
         <Aviso tipo="info">{conTrabajo} se cargan como trabajos (origen “Preventivo”, sin tiempo registrado todavía). {elegidas.length - conTrabajo} quedan como hallazgos por atender, porque esa tarea aún no está enlazada a un trabajo del tempario.</Aviso>
-        {conTrabajo > 0 && <Campo etiqueta="Técnico(s) de los trabajos">
+        {conTrabajo > 0 && <Campo etiqueta="Técnico(s) general(es) de los trabajos" ayuda="Se usan en las tareas que dicen “Igual que el general”. Si una tarea la hace otro técnico, elíjalo en la lista de esa tarea.">
           <div className="flex flex-wrap gap-1">{mecanicos.map(t => { const on = tecs.includes(t.id)
             return <button key={t.id} type="button" data-tecnico-receta={t.nombres} onClick={() => setTecs(on ? tecs.filter(x => x !== t.id) : [...tecs, t.id])}
               className={'py-1 px-2 rounded-xl border text-[11px] font-bold ' + (on ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-slate-50 border-slate-200 text-slate-700')}>{t.nombres}</button> })}</div>

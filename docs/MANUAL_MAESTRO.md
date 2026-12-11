@@ -180,7 +180,7 @@ La OT se imprime con cada segmento en su recuadro numerado, costos (si el usuari
 - **Plan (receta):** `planes_mantenimiento` (nombre, cada cuántos km = `intervalo_km`, `ciclo_km`) y `planes_mantenimiento_tareas` (categoría, descripción, `acciones` por km: `{"6000":"C","12000":"I",…}` y el trabajo del tempario enlazado `intervencion_id`). Se cargó el Excel *Plan Preventivo de plataformas Distrilógico*: **48 tareas, cada 6.000 km, ciclo 120.000 km**. Códigos: **C** cambio, **RCS** cambiar solo si la inspección lo indica, **A** ajuste, **I** inspección.
 - **Maestros → Planes preventivos:** matriz de tareas × intervalos; en cada tarea se elige su **trabajo del tempario** (`enlazar_tarea_plan`, permiso Editar catálogos). *Importar Excel* (mismo formato: fila con Categoría y Descripción y columnas 6K, 12K…) → `guardar_plan_mantenimiento`: crea o actualiza por nombre; las tareas que ya no vienen se desactivan (no se borran) y los enlaces se mantienen.
 - **En la cápsula Lubricación / preventivo (ambiente Mecánica):** al abrirla salen los botones de intervalo de cada plan (6K … 120K; en azul el sugerido por el km de la OT). Tocar uno abre la misma ventana de la receta con ese plan e intervalo. La cápsula se reconoce por el nombre del sistema (contiene “lubric” o “preventiv”, taller mecánica). Los botones solo funcionan con permiso operar OT (supervisor, líder de taller, maestro).
-- **En la OT:** *Cargar receta preventiva* → plan e intervalo (sugerido por el km de la OT: `round((km mod ciclo) / intervalo)`, 0 = fin de ciclo) → tareas del intervalo (C, A, I marcadas; RCS sin marcar) → técnicos → `cargar_receta_preventiva`: las tareas **enlazadas** entran como trabajos `origen = 'preventivo'` en modo bloques con cantidad 0 (sin tiempo todavía, el técnico registra sus bloques) y observación “Preventivo 48K · Cambio: …”; las **no enlazadas** entran como **hallazgos por atender** (taller mecánica) con el mismo texto. No se repite un trabajo preventivo ni un hallazgo igual en la misma OT. Queda registro en `ot_recetas_cargadas`.
+- **En la OT:** *Cargar receta preventiva* → plan e intervalo (sugerido por el km de la OT: `round((km mod ciclo) / intervalo)`, 0 = fin de ciclo) → tareas del intervalo (C, A, I marcadas; RCS sin marcar) → técnicos (los **generales** valen para todas las tareas; desde 063 cada tarea enlazada puede llevar **su propio técnico** en una lista al lado, que manda sobre el general; la ventana no deja cargar si algún trabajo queda sin técnico) → `cargar_receta_preventiva` (recibe `tecnicos` y `tecnicos_por_tarea` = `{id de la tarea: [{tecnico_id}]}`): las tareas **enlazadas** entran como trabajos `origen = 'preventivo'` en modo bloques con cantidad 0 (sin tiempo todavía, el técnico registra sus bloques) y observación “Preventivo 48K · Cambio: …”; las **no enlazadas** entran como **hallazgos por atender** (taller mecánica) con el mismo texto. No se repite un trabajo preventivo ni un hallazgo igual en la misma OT. Queda registro en `ot_recetas_cargadas`.
 
 ### 5.6b Cambiar el tipo de la OT (060)
 
@@ -406,6 +406,8 @@ Lucro cesante = días parado × lucro por día (de la unidad o el parámetro luc
 - Cada cambio de pronóstico y cada novedad quedan en el **seguimiento**. Los repuestos pendientes de compras de la OT aparecen solos.
 - Secciones: paradas, **proyecto de lucro cesante**, entran hoy y salen hoy. Excel con el formato anterior.
 - Al liberar: la unidad queda **activa** (si tiene chofer) o **disponible**.
+- **Pantalla (063):** barras de *paradas por tipo de daño* (en rojo las que tienen atraso; tocar una filtra la tabla), tabla ordenada por **más atraso primero** (también por días, lucro o fecha), barra de días contra el estándar y atraso resaltado.
+- **Reporte para gerencia (imagen PNG, 063):** botón *Reporte para gerencia*. Se dibuja en el navegador (no guarda nada en la base) con las unidades paradas en ese momento: indicadores (paradas y cuántas sin pronóstico, con atraso y %, días promedio y máximo, lucro cesante acumulado, entran/salen hoy), barras por tipo de daño y por responsable, y la tabla ordenada por atraso (semáforo, unidad, tipo y categoría, desde, días de estándar, atraso, salida prevista o POR DEFINIR, responsable, situación y repuestos, lucro). Botones *Descargar imagen*, *Copiar imagen* y, en el celular, *Compartir* (WhatsApp). Archivo `parados_AAAA-MM-DD.png`, 3000 px de ancho.
 
 ### 10.3 Cuadrilla
 
@@ -509,6 +511,13 @@ Descuento máximo = 1 − precio mínimo ÷ precio de lista
 - Ventas edita solo en **borrador**. Desde que se envía, **solo el maestro** puede editarla (botón *Editar (maestro)*), en cualquier estado salvo **finalizada**.
 - Pide **motivo**; la cotización **conserva su estado** (enviada, aceptada, rechazada o facturada) y su aprobación. Las líneas anteriores se anulan (no se borran) y queda en `ventas_cotizacion_ediciones` quién, cuándo, por qué y el total antes y después (se ve en la ficha).
 - Si ya está facturada en Alpwin y cambia el valor, hay que corregir también la factura.
+
+### 12.2b Proforma sin IVA (063)
+
+- Casilla **Proforma sin IVA** en el editor, o botón **Quitar IVA / Poner IVA** en la ficha. Siempre con **motivo** (cliente exento, exportación…). Función `iva_cotizacion_venta(id, sin_iva, motivo)`; columnas `ventas_cotizaciones.sin_iva` y `sin_iva_motivo`.
+- Sin IVA: `iva_pct = 0`, `iva = 0`, **total = subtotal**. Un disparador (`t5_sin_iva`) lo mantiene así aunque se vuelva a editar la cotización. Al poner el IVA otra vez se usa el parámetro `venta_iva_pct`.
+- Quién: ventas (o maestro / gerente) en **borrador** o **por aprobar**; ya enviada o aceptada, **solo el maestro**; facturada o finalizada, nadie.
+- Queda en el historial (`ventas_cotizacion_ediciones`): “Sin IVA: motivo” o “Con IVA otra vez: motivo”, con el total antes y después. El PDF y el correo de descuento dicen “Sin IVA”.
 
 ### 12.3 Reporte de ventas
 
@@ -754,6 +763,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Montacargas, checklist 360, margen en línea libre y comisiones (061) | Pedido del dueño: diferenciar OT de montacargas, revisión 360 con calificación y responsables; la línea libre toma el margen de su línea de venta por la descripción; comisiones del Excel + técnico (3 % MO) + jefe adm. (2 % utilidad si margen ≥ 33 %), sobre lo facturado |
 | — | Permiso de lectura de las tablas nuevas de 059/060 (060b) | En Supabase real salía "permission denied for table planes_mantenimiento" al cargar la receta: las tablas creadas por SQL no quedan abiertas solas. Regla: toda tabla nueva lleva su `grant select … to authenticated` (RLS sigue mandando), y la base de pruebas ahora se comporta igual |
 | — | Cambiar el tipo de la OT; líneas libres de ventas en la OT (060) | El tipo lo cambian quienes abren la OT, con motivo en el historial; la línea libre es solo del rol ventas (pedido del dueño) y no toca el costo |
+| — | Técnico por cada tarea en la receta preventiva (063) | Al cargar el cambio de aceite (u otro intervalo) no siempre lo hace un solo técnico: cada tarea puede llevar su propio técnico en la misma ventana, y el general queda para las demás. Así no hay que editar los trabajos uno por uno después |
+| — | Reporte de parados en imagen para gerencia, proformas sin IVA y roles visibles en Usuarios (063) | Gerencia pidió la información de parados en una imagen para WhatsApp (sin abrir el sistema). El IVA se quita solo con motivo y queda registrado. El filtro de roles de Usuarios escondía los roles sin nadie asignado (por eso no se veían los de montacargas): ahora muestra todos con su cantidad |
 
 ---
 

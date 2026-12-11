@@ -3420,6 +3420,8 @@ Cotizaciones de servicios de mantenimiento a clientes externos. borrador → (si
 | `finalizada_en` | timestamptz | no |  |
 | `finalizada_por` | uuid | no |  |
 | `tarifa_id` | uuid | no |  |
+| `sin_iva` | boolean | sí | Proforma sin IVA (063): el IVA queda en 0 aunque se edite. Se marca con iva_cotizacion_venta. |
+| `sin_iva_motivo` | text | no | Por qué se quitó el IVA (cliente exento, exportación…). |
 
 ## ventas_tarifa_margenes
 
