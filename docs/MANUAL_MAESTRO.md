@@ -63,6 +63,8 @@ Principios que se respetan en todo el sistema:
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
 | **Coordinador de flota** (059) | Coordinación de la flota | **Solo consulta:** actas realizadas (historial, por unidad, por chofer, fichas, fotos y PDF), alertas de actas, órdenes de trabajo, atención del día y flota | Crear o cambiar actas, OT, catálogos; enviar actas al chofer; cargar recetas |
+| **Supervisor de montacarguistas** (061) | Jefe de los operadores de montacargas | Asigna el operador de cada montacargas, tablero de montacargas, atiende novedades, anula revisiones, edita el checklist; ve las OT (solo consulta) | Operar OT, ver costos |
+| **Operador de montacargas** (061) | Operador | Revisión 360 del equipo que tiene asignado (celular) y sus revisiones | Todo lo demás (no ve OT) |
 | **Ventas** | Vendedor de servicios | Cotizaciones a clientes externos, descuentos hasta el mínimo, formato de facturación; **ve las OT** y es el único que agrega **líneas libres de ventas** en la OT (060) | Ver costos; aprobar sus descuentos |
 | **Proveedor** | Talleres y proveedores externos | Su portal: cotiza lo que se le pide, proformas, avance, factura XML, estado de pagos | Ver cualquier otra cosa del sistema |
 
@@ -187,6 +189,31 @@ Botón **Cambiar tipo** en la cabecera de la OT: `cambiar_tipo_ot(ot, tipo, moti
 ### 5.6c Líneas libres de ventas en la OT (060)
 
 Bloque **$ · Líneas libres de ventas**: tabla `ot_lineas_ventas` (descripción, cantidad, precio unitario sin IVA, total calculado, observación; se anulan con motivo, no se borran). **Solo el rol ventas** agrega (`guardar_linea_venta_ot`) y anula (`anular_linea_venta_ot`), en cualquier OT no anulada (también cerrada, para cobrar después). Las ven quien tiene ventas, operar OT o ver costos (los técnicos no ven precios). El usuario de ventas ahora ve **Órdenes de trabajo** en el menú, solo para consultar. Estas líneas **no** suman al costo de la OT: son lo que se cobra al cliente.
+
+**Margen automático (061):** al escribir la descripción, `linea_venta_por_texto()` busca la **línea de venta** por las palabras de cada línea (ej. “llanta 9.5” → *Llantas*, 18 %; sin coincidencia → *Otros*). Ventas puede cambiarla. Con el **costo unitario**, `precio_linea_libre()` propone el precio con el margen objetivo (`costo ÷ (1 − margen)`, redondeado como las cotizaciones) y el mínimo con el margen mínimo; `guardar_linea_venta_ot` no acepta un precio bajo el mínimo. Sin costo, el precio es libre. Se guardan `linea_venta_id`, `costo_unitario` y `margen_pct`. El **costo no se puede leer** desde la pantalla (permiso por columnas): ni el supervisor ni ventas lo consultan después; solo queda en la base.
+
+### 5.6d Montacargas (061)
+
+- **OT de montacargas:** son OT normales de un vehículo tipo *Montacargas*; se diferencian en **ámbar** con la etiqueta MONTACARGAS y el filtro *Todos / Camiones / Montacargas* en la lista de OT, y en la pestaña *Órdenes de trabajo* del módulo.
+- **Asignación** (`mc_asignaciones`): un operador vigente por equipo (`hasta` vacío). `asignar_operador_mc(equipo, operador, motivo)` solo para supervisor de montacarguistas, maestro o gerente; el operador debe tener rol *Operador de montacargas*. Cambiar o quitar cierra la anterior con fecha. Aviso al operador.
+- **Checklist 360** (`mc_checklist_items`): 30 puntos estándar en 4 grupos (recorrido exterior, niveles, cabina y seguridad, prueba de funcionamiento); 17 críticos. Editable por maestro o supervisor de montacarguistas; se desactiva, no se borra.
+- **Revisión** (`registrar_inspeccion_mc`): el operador solo revisa su equipo asignado (los que tienen permiso *montacargas* pueden revisar cualquiera). Todos los puntos activos deben contestarse; la falla exige explicación; el horómetro no baja respecto de la revisión anterior y actualiza la lectura del equipo si es mayor.
+- **Calificación:** puntos = Σ peso × valor, peso 2 si es crítico y 1 si no; valor Bien 1, Observación 0,5, Falla 0; *No aplica* no cuenta. Calificación = puntos ÷ máximo × 100 (1 decimal). **Resultado:** falla en un crítico → **NO APTO** (aviso a supervisor de montacarguistas, supervisor y maestro); otra falla u observación → **CON NOVEDADES** (aviso al supervisor de montacarguistas); si no → **APTO**.
+- **Novedades y responsables:** cada observación o falla queda abierta en `mc_inspeccion_items` con quién la reportó y el **operador asignado** al equipo (`asignado_id`). `atender_novedad_mc(id, qué se hizo, OT)` la cierra (con la OT abierta del equipo si la hay).
+- **Tablero** (`tablero_montacargas(días)`): revisados hoy, NO APTO (según la última revisión), novedades abiertas y críticas, equipos sin operador, promedio, y por operador: revisiones, días con revisión, promedio, NO APTO y si le falta la revisión de hoy. Excel y PDF.
+- **Permiso `montacargas`:** supervisor de montacarguistas, supervisor, gerente y maestro (también se puede dar como permiso extra).
+
+### 5.6e Comisiones (061, solo maestro)
+
+Pantalla **Comisiones** (`comisiones_mes(mes)`), sobre **lo facturado**: cotizaciones *facturadas* o *finalizadas*, por fecha de factura (o de finalización). Valores sin IVA; costo y venta de las líneas.
+
+| Quién | Regla (parámetros editables en la pantalla) |
+|---|---|
+| Vendedor | Venta del mes < $2.000 → 0. Margen < 33 % → 0. Si no: bono por venta 2 % (hasta $10.000) o 3 % (más de $10.000) + bono por margen 1 % (33 a < 40 %) o 1,5 % (≥ 40 %), sobre **toda** la venta del mes. Igual al Excel *Comisiones_taller.xlsx*. |
+| Técnico | 3 % de la **mano de obra facturada** (líneas tipo trabajo) de las cotizaciones con OT, repartida entre los técnicos de esa OT según sus horas. La mano de obra sin OT o sin técnicos se muestra aparte y no paga. |
+| Jefe administrativo | 2 % de la **utilidad bruta** del mes (todas las ventas) si el margen del mes llega al mínimo (33 %). Se elige el usuario en Parámetros. |
+
+Revisión del Excel (dic-2026): la tabla es razonable (con 40 % de margen la comisión total es ≈ 11 % de la utilidad bruta). Ojo con los **saltos**: $1.999 paga 0 y $2.000 paga hasta $70; 32,9 % de margen paga 0 y 33 % paga 3 %; pasar de $10.000 sube 1 punto sobre toda la venta. Eso puede llevar a mover facturas de un mes a otro o a forzar márgenes. Si molesta, se puede cambiar a tramos escalonados (cada % solo sobre lo que pasa del tramo).
 
 ### 5.7 OT de carros rentados (059)
 
@@ -722,6 +749,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Avisos: campanita + celular (047) | Campanita dentro del sistema y Web Push gratis (sin WhatsApp ni correo); eventos sugeridos: por aprobar, aprobada/devuelta, llegó, proveedor cotizó/facturó, invitación, chat privado, OT a calidad |
 | — | Personal de apoyo en asistencia y ausencias con filtro por grupo; tope de bloques sin novedad; foto del técnico; acta con solo checklist y una firma → control de calidad; chat interno; Excel de usuarios actuales (042) | Penalización = solo se reconoce el tempario si se pasa sin imprevisto aprobado en ese trabajo; personal de apoyo fuera de producción y nómina; las contraseñas no se pueden exportar (están cifradas) |
 | — | Fotos dentro del acta, alertas de actas faltantes, coordinador de flota, color de OT rentadas y recetas preventivas (059) | Fotos guardadas con el borrador para que sirvan sin señal; alertas solo de flota propia, con 24 h de gracia y revisadas en cada sincronización de flota; tareas del Excel sin trabajo del tempario entran como hallazgo (no se inventan horas); trabajos preventivos sin tiempo hasta que el técnico registre sus bloques |
+| — | Montacargas, checklist 360, margen en línea libre y comisiones (061) | Pedido del dueño: diferenciar OT de montacargas, revisión 360 con calificación y responsables; la línea libre toma el margen de su línea de venta por la descripción; comisiones del Excel + técnico (3 % MO) + jefe adm. (2 % utilidad si margen ≥ 33 %), sobre lo facturado |
 | — | Permiso de lectura de las tablas nuevas de 059/060 (060b) | En Supabase real salía "permission denied for table planes_mantenimiento" al cargar la receta: las tablas creadas por SQL no quedan abiertas solas. Regla: toda tabla nueva lleva su `grant select … to authenticated` (RLS sigue mandando), y la base de pruebas ahora se comporta igual |
 | — | Cambiar el tipo de la OT; líneas libres de ventas en la OT (060) | El tipo lo cambian quienes abren la OT, con motivo en el historial; la línea libre es solo del rol ventas (pedido del dueño) y no toca el costo |
 
@@ -729,6 +757,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 
 ## 20. Pendientes conocidos
 
+- **Comisiones (061):** decidir si las líneas libres de ventas en la OT (que no tienen factura en el sistema) deben sumar a la venta del vendedor; hoy no cuentan. Decidir si se quitan los saltos de la tabla (tramos escalonados).
+- **Montacargas (061):** crear los usuarios *Operador de montacargas* y *Supervisor de montacarguistas* y asignar cada equipo.
 - Conectar el programa de **Google Drive** para las fotos (guía en `docs/fotos_google_drive/GUIA.md`) y luego poner `exigir_foto_repuesto_retirado = si`.
 - Poner la especialidad **Fricción** al técnico de fricción, y en el catálogo de fricción el **precio de la pieza nueva** y el **artículo de la pieza reconstruida**.
 - Llenar las **fichas técnicas** de todos los modelos (plantilla en Flota → Fichas técnicas) y revisar que la marca y el modelo estén escritos igual en todos los vehículos.

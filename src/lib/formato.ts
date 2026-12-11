@@ -127,6 +127,8 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
   { k: 'ventas', n: 'Ventas', d: 'Cotizaciones de servicios de mantenimiento a clientes externos con repuestos del kardex y trabajos del catálogo; descuentos hasta el margen mínimo (los aprueba el maestro o el gerente); formato para facturación. No ve costos.' },
   { k: 'coordinador_flota', n: 'Coordinador de flota', d: 'Solo consulta: actas realizadas (y sus alertas), órdenes de trabajo, atención del día y flota. No crea ni modifica nada ni ve costos.' },
+  { k: 'supervisor_montacargas', n: 'Supervisor de montacarguistas', d: 'Asigna el operador de cada montacargas, ve el tablero de montacargas (revisiones 360, calificación, novedades y responsables), atiende novedades y ve las OT de montacargas. No opera OT ni ve costos.' },
+  { k: 'operador_montacargas', n: 'Operador de montacargas', d: 'Hace la revisión 360 (checklist) del montacargas que tiene asignado, desde el celular, y ve sus revisiones. No ve nada más del taller.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
@@ -138,6 +140,7 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'actas', n: 'Actas de unidades', d: 'Hacer actas de entrega y recepción de unidades (como el controlista).' },
   { k: 'aprobar_cambios_bodega', n: 'Aprobar cambios de bodega', d: 'Aprobar las correcciones y anulaciones de repuestos ya despachados a una OT o a un rescate (el maestro siempre puede).' },
   { k: 'ventas', n: 'Ventas', d: 'Hacer cotizaciones de venta sin tener ese rol.' },
+  { k: 'montacargas', n: 'Montacargas', d: 'Ver el tablero de montacargas, las revisiones 360 y atender novedades (como el supervisor de montacarguistas).' },
   { k: 'cartera', n: 'Cartera por pagar', d: 'Ver la cartera de proveedores y programar pagos (el maestro y el gerente siempre pueden).' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]

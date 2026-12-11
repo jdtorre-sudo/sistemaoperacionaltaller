@@ -45,6 +45,8 @@ import Manual from './paginas/Manual'
 import Rescates from './paginas/Rescates'
 import PortalProveedor from './paginas/PortalProveedor'
 import CostoKm from './paginas/CostoKm'
+import Montacargas from './paginas/Montacargas'
+import Comisiones from './paginas/Comisiones'
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -194,6 +196,9 @@ export default function App() {
             <Route path="/nomina/:pestana" element={<Nomina />} />
             <Route path="/rescates/:id" element={<Rescates />} />
             <Route path="/proveedor" element={<PortalProveedor />} />
+            <Route path="/montacargas" element={<Montacargas />} />
+            <Route path="/montacargas/:pestana" element={<Montacargas />} />
+            <Route path="/comisiones" element={<Comisiones />} />
             <Route path="/costo-km" element={perfil.rol === 'maestro' ? <CostoKm /> : <Navigate to={inicio} replace />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>

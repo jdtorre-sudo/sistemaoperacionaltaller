@@ -9,9 +9,11 @@ insert into auth.users (id,email,raw_user_meta_data) values
  ('77777777-7777-7777-7777-777777777777','lider@taller.local','{"nombre_completo":"Raúl Líder Soldadura"}'),
  ('88888888-8888-8888-8888-888888888888','gerente@taller.local','{"nombre_completo":"Gabriela Gerente"}'),
  ('99999999-9999-9999-9999-999999999999','ventas@taller.local','{"nombre_completo":"Víctor Ventas"}'),
- ('59595959-5959-5959-5959-595959595959','coordinador@taller.local','{"nombre_completo":"Coordinadora Flota"}');
+ ('59595959-5959-5959-5959-595959595959','coordinador@taller.local','{"nombre_completo":"Coordinadora Flota"}'),
+ ('61616161-6161-6161-6161-616161616161','operador@taller.local','{"nombre_completo":"Omar Operador"}'),
+ ('62626262-6262-6262-6262-626262626262','supmc@taller.local','{"nombre_completo":"Sara Supervisora MC"}');
 update usuarios set taller = 'soldadura' where correo = 'lider@taller.local';
 update usuarios set proveedor_id = (select id from proveedores order by nombre limit 1) where correo = 'proveedor@taller.local';
 update usuarios set activo = true, rol = case correo when 'admin@taller.local' then 'maestro' when 'jefe@taller.local' then 'supervisor'
-  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' when 'lider@taller.local' then 'lider_taller' when 'gerente@taller.local' then 'gerente' when 'ventas@taller.local' then 'ventas' when 'coordinador@taller.local' then 'coordinador_flota' else 'bodega' end;
+  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' when 'lider@taller.local' then 'lider_taller' when 'gerente@taller.local' then 'gerente' when 'ventas@taller.local' then 'ventas' when 'coordinador@taller.local' then 'coordinador_flota' when 'operador@taller.local' then 'operador_montacargas' when 'supmc@taller.local' then 'supervisor_montacargas' else 'bodega' end;
 update tecnicos set usuario_id = '22222222-2222-2222-2222-222222222222' where nombres = 'Carlos Mora';

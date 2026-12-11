@@ -288,8 +288,23 @@ export const MANUAL: Grupo[] = [
     { id: 'ven_ot', titulo: 'Línea libre en la OT', icono: 'fa-pen', roles: ['ventas', 'maestro', 'gerente', 'supervisor'], ruta: '/ot',
       para: 'Que ventas anote en la OT lo que se le cobra al cliente y no está en el tempario.',
       flujo: ['Órdenes de trabajo', 'Abrir la OT', 'Líneas libres de ventas', 'Agregar línea libre', 'Total de la OT'],
-      pasos: ['Órdenes de trabajo → toque la OT.', 'Bloque “Líneas libres de ventas” → Agregar línea libre.', 'Escriba descripción, cantidad y precio unitario sin IVA → Guardar.', 'Si se equivocó: Anular, con el motivo (no se borra).'],
-      ojo: ['Solo el usuario de ventas agrega o anula estas líneas.', 'El supervisor, el gerente y el maestro las ven; los técnicos no ven precios.', 'Ventas solo mira el resto de la OT: no cambia trabajos ni estados.'] },
+      pasos: ['Órdenes de trabajo → toque la OT.', 'Bloque “Líneas libres de ventas” → Agregar línea libre.', 'Escriba la descripción (ej. “Llanta 9.5”): el sistema busca solo la línea de venta (Llantas) y su margen. Puede cambiarla.', 'Escriba la cantidad y el costo unitario: el precio se pone solo con el margen de la línea. Puede subirlo; no puede bajarlo del mínimo.', 'Guardar. Si se equivocó: Anular, con el motivo (no se borra).'],
+      ojo: ['Solo el usuario de ventas agrega o anula estas líneas.', 'Sin costo, el precio lo pone usted (ej. un servicio).', 'El supervisor, el gerente y el maestro las ven; los técnicos no ven precios.', 'Ventas solo mira el resto de la OT: no cambia trabajos ni estados.'] },
+    { id: 'mc_revision', titulo: 'Revisión 360 del montacargas', icono: 'fa-dolly', roles: ['operador_montacargas', 'supervisor_montacargas', 'maestro'], ruta: '/montacargas',
+      para: 'Revisar el montacargas antes de operarlo y dejar constancia con una calificación.',
+      flujo: ['Montacargas', 'Mis equipos', 'Hacer revisión 360', 'Marcar cada punto', 'Guardar', 'APTO / NO APTO'],
+      pasos: ['Menú → Montacargas: aparece su equipo asignado.', 'Toque “Hacer revisión 360”, escriba el horómetro y el turno.', 'Marque cada punto: Bien, Observación, Falla o No aplica. “Lo que falta, bien” marca de una vez el resto del grupo.', 'Si algo falla, escriba qué falla.', 'Guardar: sale la calificación sobre 100 y si el equipo está APTO, CON NOVEDADES o NO APTO.'],
+      ojo: ['Los puntos con ⚠ son críticos: si fallan, el equipo queda NO APTO y no se opera. Se avisa solo al supervisor y al taller.', 'Solo puede revisar el equipo que tiene asignado.', 'El horómetro no puede ser menor que el de la revisión anterior.'] },
+    { id: 'mc_supervisor', titulo: 'Montacargas: tablero, operadores y novedades', icono: 'fa-gauge-high', roles: ['supervisor_montacargas', 'supervisor', 'gerente', 'maestro'], ruta: '/montacargas',
+      para: 'Saber qué equipos están revisados y aptos, qué novedades hay y quién es el responsable.',
+      flujo: ['Operadores por equipo', 'Asignar', 'Tablero', 'Novedades', 'Atender', 'Revisiones 360'],
+      pasos: ['Operadores por equipo: elija el operador de cada montacargas → Guardar (el operador recibe el aviso).', 'Tablero: revisados hoy, NO APTO, novedades abiertas, promedio y cumplimiento por operador.', 'En “Novedades abiertas” ve qué falló, quién lo reportó y el responsable del equipo. Toque Atender, escriba qué se hizo y, si hay OT abierta, vincúlela.', 'Revisiones 360: el detalle de cada revisión; puede anular con motivo.', 'Checklist: agregue, edite o desactive puntos (maestro o supervisor de montacarguistas).', 'Órdenes de trabajo: las OT de montacargas. En la lista general de OT salen en color ámbar con el filtro “Montacargas”.'],
+      ojo: ['Calificación: los críticos pesan doble; una observación vale la mitad; “No aplica” no cuenta.', 'Las asignaciones no se borran: quedan en el historial con fecha.', 'Excel y PDF del tablero con los botones de arriba.'] },
+    { id: 'comisiones', titulo: 'Comisiones del mes', icono: 'fa-sack-dollar', roles: ['maestro'], ruta: '/comisiones',
+      para: 'Calcular cuánto ganan de comisión vendedores, técnicos y el jefe administrativo.',
+      flujo: ['Comisiones', 'Elegir mes', 'Vendedores', 'Técnicos', 'Jefe adm.', 'Excel / PDF'],
+      pasos: ['Menú → Comisiones y elija el mes.', 'Vendedores: venta del mes, margen, % de bono y comisión, con la explicación (como el Excel).', 'Técnicos: % de la mano de obra facturada que hicieron (se reparte por sus horas en la OT).', 'Jefe administrativo: % de la utilidad bruta del mes si el margen llega al mínimo.', 'Parámetros: cambie los porcentajes y elija quién es el jefe administrativo.'],
+      ojo: ['Cuenta lo facturado: cotizaciones facturadas o finalizadas, por fecha de factura.', 'Venta menor al mínimo o margen bajo el mínimo: el vendedor no cobra bono.', 'Solo lo ve el maestro.'] },
     { id: 'ventas', titulo: 'Hacer una cotización', icono: 'fa-file-invoice-dollar', roles: ['ventas', 'maestro', 'gerente'], ruta: '/ventas',
       para: 'Cotizar mantenimiento a clientes externos con repuestos y trabajos del sistema.',
       flujo: ['Nueva cotización', 'Cliente y unidad', 'Repuestos y trabajos', 'Descuento', 'Enviar', 'Cliente acepta', 'Guía Syscompsa', 'Finalizada'],
@@ -354,6 +369,6 @@ export const MANUAL: Grupo[] = [
 
 export const NOMBRE_ROL_MANUAL: Record<string, string> = {
   maestro: 'Maestro', gerente: 'Gerente de mantenimiento', supervisor: 'Supervisor', lider_taller: 'Líder de taller', tecnico: 'Técnico', bodega: 'Bodega',
-  compras: 'Compras', controlista: 'Controlista', ventas: 'Ventas', proveedor: 'Proveedor', coordinador_flota: 'Coordinador de flota'
+  compras: 'Compras', controlista: 'Controlista', ventas: 'Ventas', proveedor: 'Proveedor', coordinador_flota: 'Coordinador de flota', operador_montacargas: 'Operador de montacargas', supervisor_montacargas: 'Supervisor de montacarguistas'
 }
 export const ve = (f: Ficha, rol: string) => f.roles === 'todos' || (f.roles as string[]).includes(rol)

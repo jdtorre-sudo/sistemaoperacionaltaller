@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 060. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 061. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -83,6 +83,10 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`listas_valores`](#listas_valores) — Listas editables: causas de daño, motivos de imprevisto, de no realizado y de descarte, tipos de novedad de personal y checklists de control de calidad.
 - [`llamados_taller`](#llamados_taller) — Unidades llamadas a taller que todavía no llegan (1er llamado, 2do llamado…). Cuando llega y se abre la OT, el llamado se cierra solo.
 - [`llantas_registro`](#llantas_registro) — Estado de cada llanta por posición: en el acta de entrega, en la de recepción, al ingresar a la OT y las novedades de la OT con su acción.
+- [`mc_asignaciones`](#mc_asignaciones) — Qué operador tiene asignado cada montacargas y desde cuándo. La asignación vigente es la que no tiene "hasta".
+- [`mc_checklist_items`](#mc_checklist_items) — Puntos del checklist 360 de montacargas. Crítico = si falla, el equipo queda NO APTO.
+- [`mc_inspeccion_items`](#mc_inspeccion_items) — Respuesta a cada punto del checklist 360. Observación o falla = novedad; se cierra cuando el supervisor la atiende (con comentario y OT si la hubo).
+- [`mc_inspecciones`](#mc_inspecciones) — Revisiones 360 de montacargas: quién la hizo, a quién estaba asignado el equipo, horómetro, calificación sobre 100 y resultado.
 - [`movimientos_inventario`](#movimientos_inventario) — Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
 - [`nomina_lineas`](#nomina_lineas) — Una línea por técnico: indicador de tiempo estándar, piso, base, variable, horas extras validadas, incentivo, ajuste y total.
 - [`nominas`](#nominas) — Nómina del taller por período (24 a 23 por defecto). Borrador se recalcula; cerrada queda fija para RRHH.
@@ -1827,6 +1831,91 @@ Estado de cada llanta por posición: en el acta de entrega, en la de recepción,
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 
+## mc_asignaciones
+
+Qué operador tiene asignado cada montacargas y desde cuándo. La asignación vigente es la que no tiene "hasta".
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `operador_id` | uuid | sí |  |
+| `desde` | timestamptz | sí |  |
+| `hasta` | timestamptz | no |  |
+| `motivo` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## mc_checklist_items
+
+Puntos del checklist 360 de montacargas. Crítico = si falla, el equipo queda NO APTO.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `orden` | integer | sí |  |
+| `grupo` | text | sí |  |
+| `descripcion` | text | sí |  |
+| `critico` | boolean | sí |  |
+| `activo` | boolean | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## mc_inspeccion_items
+
+Respuesta a cada punto del checklist 360. Observación o falla = novedad; se cierra cuando el supervisor la atiende (con comentario y OT si la hubo).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `inspeccion_id` | uuid | sí |  |
+| `item_id` | uuid | no |  |
+| `grupo` | text | no |  |
+| `descripcion` | text | sí |  |
+| `critico` | boolean | sí |  |
+| `estado` | text | sí |  |
+| `comentario` | text | no |  |
+| `atendida` | boolean | sí |  |
+| `atendida_en` | timestamptz | no |  |
+| `atendida_por` | uuid | no |  |
+| `atencion` | text | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## mc_inspecciones
+
+Revisiones 360 de montacargas: quién la hizo, a quién estaba asignado el equipo, horómetro, calificación sobre 100 y resultado.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `vehiculo_id` | uuid | sí |  |
+| `operador_id` | uuid | sí |  |
+| `asignado_id` | uuid | no |  |
+| `fecha` | timestamptz | sí |  |
+| `turno` | text | no |  |
+| `horometro` | numeric(10,1) | no |  |
+| `calificacion` | numeric(5,1) | sí |  |
+| `resultado` | text | sí |  |
+| `fallas` | integer | sí |  |
+| `observaciones` | integer | sí |  |
+| `comentario` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
 ## movimientos_inventario
 
 Entradas y salidas de bodega. Saldo = saldo inicial + entradas − salidas. Nada se borra: se anula con motivo.
@@ -2231,6 +2320,9 @@ Líneas libres que el usuario de ventas agrega a la OT (descripción, cantidad y
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `linea_venta_id` | uuid | no | Línea de venta (Llantas, Filtros…): define el margen. Se busca sola por las palabras de la descripción. |
+| `costo_unitario` | numeric(12,4) | no | Costo de compra de lo que se cobra (no está en kardex). Solo lo ven ventas y quien ve costos. |
+| `margen_pct` | numeric(5,2) | no | Margen real sobre el precio de venta con que quedó la línea. |
 
 ## ot_recetas_cargadas
 
