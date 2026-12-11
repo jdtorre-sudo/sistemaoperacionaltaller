@@ -32,7 +32,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;max-width:1500px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;max-width:none;margin:0 auto}
 .bar h1{font-size:17px;margin:0 12px 0 0;font-weight:650;letter-spacing:-.01em}
 .bar .sp{flex:1}
 select,input,button{font:inherit;color:inherit}
@@ -40,10 +40,10 @@ select,input[type=text],input[type=number],input[type=search]{background:var(--p
 button{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
-nav.tabs{display:flex;gap:2px;padding:0 20px;max-width:1500px;margin:0 auto;overflow-x:auto}
+nav.tabs{display:flex;gap:2px;padding:0 20px;max-width:none;margin:0 auto;overflow-x:auto}
 nav.tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 14px;color:var(--muted);white-space:nowrap}
 nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-main{max-width:1500px;margin:0 auto;padding:18px 20px 60px}
+main{max-width:none;margin:0 auto;padding:18px 20px 60px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
 .panel h2{font-size:15px;margin:0 0 12px;font-weight:650}
 .panel h2 small{font-weight:400;color:var(--muted);margin-left:6px}

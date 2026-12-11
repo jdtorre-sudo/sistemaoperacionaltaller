@@ -2,6 +2,7 @@
 // El tablero es el mismo HTML que se usaba suelto (public/costo-km.html), con los mismos cálculos.
 // Esta pantalla lo muestra y le da dónde leer y guardar los datos: la base (comprimidos, solo el maestro).
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fechaHora } from '../lib/formato'
 import { Aviso, TituloSeccion, useToast } from '../components/ui'
@@ -52,6 +53,17 @@ export default function CostoKm() {
   const [clave, setClave] = useState(0)
   const [ocupado, setOcupado] = useState(false)
   const archivo = useRef<HTMLInputElement>(null)
+  const caja = useRef<HTMLDivElement>(null)
+  // Pantalla completa: el tablero ocupa toda la ventana (sin menú). Se recuerda la preferencia.
+  const [grande, setGrande] = useState(() => { try { return localStorage.getItem('costo_km_grande') !== 'no' } catch { return true } })
+  const cambiarGrande = (v: boolean) => { setGrande(v); try { localStorage.setItem('costo_km_grande', v ? 'si' : 'no') } catch { /* sin almacenamiento */ } }
+  useEffect(() => {
+    if (!grande) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) cambiarGrande(false) }
+    document.addEventListener('keydown', tecla); document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', tecla); document.body.style.overflow = '' }
+  }, [grande])
+  const monitor = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void caja.current?.requestFullscreen?.().catch(() => undefined) }
 
   useEffect(() => {
     // El tablero (en el iframe) llama a estas dos funciones de la página que lo contiene
@@ -75,20 +87,41 @@ export default function CostoKm() {
     } catch (e) { setError((e as Error).message) } finally { setOcupado(false); if (archivo.current) archivo.current.value = '' }
   }
 
+  const botones = (
+    <span className="flex flex-wrap items-center gap-2">
+      {info && info !== 'vacio' && <span className={'text-[11px] ' + (grande ? 'text-slate-300' : 'text-slate-500')} data-costo-km-guardado>Guardado: {fechaHora(info.en)}{info.por ? ` · ${info.por}` : ''}</span>}
+      <button type="button" className="btn-gris !py-1.5" disabled={ocupado} onClick={() => archivo.current?.click()} title="Use el HTML que guardaba con “Guardar HTML con datos” o un respaldo .json">
+        <i className="fa-solid fa-file-import" />Cargar datos desde un HTML</button>
+      <input ref={archivo} type="file" accept=".html,.htm,.json" className="hidden" aria-label="Archivo del tablero" onChange={e => void cargarArchivo(e.target.files?.[0])} />
+      {grande && <button type="button" className="btn-gris !py-1.5" onClick={monitor} title="Ocupa todo el monitor, como una presentación (Esc para salir)"><i className="fa-solid fa-display" />Todo el monitor</button>}
+      <button type="button" className={(grande ? 'btn-rojo' : 'btn-marino') + ' !py-1.5'} data-pantalla-completa={grande ? 'si' : 'no'} onClick={() => cambiarGrande(!grande)}>
+        <i className={`fa-solid ${grande ? 'fa-compress' : 'fa-expand'}`} />{grande ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>
+    </span>)
+  const avisos = <>
+    {info === 'vacio' && <Aviso tipo="info">El tablero todavía no tiene datos. Toque <b>Cargar datos desde un HTML</b> y elija el archivo <i>Costo_Mnto_vs_Km.html</i> que usaba (una sola vez). Desde ahí, lo que cargue o cambie en el tablero se guarda solo.</Aviso>}
+    {error && <Aviso tipo="mal">{error}</Aviso>}
+  </>
+  const tablero = <iframe key={clave} src="/costo-km.html" title="Tablero de costo de mantenimiento vs km" data-costo-km className={'w-full bg-white ' + (grande ? 'flex-1 border-0' : 'rounded-2xl border border-slate-200')}
+    style={grande ? undefined : { height: 'calc(100vh - 230px)', minHeight: 600 }} />
+
+  if (grande) return (
+    <div ref={caja} className="fixed inset-0 z-40 bg-white flex flex-col" data-costo-km-completo>
+      <div className="bg-industrial-navy text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span className="flex items-center gap-3 font-bold text-sm"><Link to="/" className="text-slate-300 hover:text-white" title="Volver al menú"><i className="fa-solid fa-house" /></Link>
+          <i className="fa-solid fa-chart-line text-industrial-red" />Costo de mantenimiento vs km</span>
+        {botones}
+      </div>
+      {(info === 'vacio' || error) && <div className="p-3 shrink-0">{avisos}</div>}
+      {tablero}
+    </div>)
+
   return (
     <section className="space-y-3">
       <TituloSeccion icono="fa-chart-line" titulo="Costo de mantenimiento vs km" subtitulo="Solo el maestro. El mismo tablero de siempre; los datos quedan guardados en el sistema (ya no hace falta guardar el HTML).">
-        <span className="flex flex-wrap items-center gap-2">
-          {info && info !== 'vacio' && <span className="text-[11px] text-slate-500" data-costo-km-guardado>Guardado: {fechaHora(info.en)}{info.por ? ` · ${info.por}` : ''}</span>}
-          <button type="button" className="btn-gris" disabled={ocupado} onClick={() => archivo.current?.click()} title="Use el HTML que guardaba con “Guardar HTML con datos” o un respaldo .json">
-            <i className="fa-solid fa-file-import" />Cargar datos desde un HTML</button>
-          <input ref={archivo} type="file" accept=".html,.htm,.json" className="hidden" aria-label="Archivo del tablero" onChange={e => void cargarArchivo(e.target.files?.[0])} />
-        </span>
+        {botones}
       </TituloSeccion>
-      {info === 'vacio' && <Aviso tipo="info">El tablero todavía no tiene datos. Toque <b>Cargar datos desde un HTML</b> y elija el archivo <i>Costo_Mnto_vs_Km.html</i> que usaba (una sola vez). Desde ahí, lo que cargue o cambie en el tablero se guarda solo.</Aviso>}
-      {error && <Aviso tipo="mal">{error}</Aviso>}
-      <iframe key={clave} src="/costo-km.html" title="Tablero de costo de mantenimiento vs km" data-costo-km
-        className="w-full rounded-2xl border border-slate-200 bg-white" style={{ height: 'calc(100vh - 230px)', minHeight: 600 }} />
+      {avisos}
+      {tablero}
     </section>
   )
 }
