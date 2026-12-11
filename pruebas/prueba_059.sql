@@ -78,7 +78,7 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select enlazar_tarea_plan((select id from planes_mantenimiento_tareas where descripcion = 'Cambio de aceite de motor'),
                           (select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = 'mecanica' order by i.nombre limit 1));
--- El supervisor carga la receta 24K en la OT de DC001: el aceite de motor como trabajo, el resto como hallazgos
+-- El supervisor carga la receta 24K en la OT de DC001: desde el 066 las tres tareas entran como trabajos (cada una tiene su trabajo en el tempario)
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ begin
   begin perform cargar_receta_preventiva(jsonb_build_object('orden_trabajo_id', (select id from ordenes_trabajo where numero = current_setting('prueba.ot', true)), 'plan_id', gen_random_uuid(), 'km_intervalo', 24000, 'tareas', '[]'::jsonb));
@@ -101,10 +101,10 @@ do $$ begin
 end $$;
 reset role; reset request.jwt.claim.sub;
 do $$ declare v_ot uuid := (select id from ordenes_trabajo order by creado_en desc limit 1); begin
-  assert (select count(*) from ot_trabajos where orden_trabajo_id = v_ot and origen = 'preventivo' and not anulado) = 1, 'un trabajo preventivo (el que está enlazado al tempario)';
-  assert (select observacion from ot_trabajos where orden_trabajo_id = v_ot and origen = 'preventivo') = 'Preventivo 24K · Cambio: Cambio de aceite de motor', 'el trabajo dice el intervalo y la tarea';
-  assert (select count(*) from ot_hallazgos where orden_trabajo_id = v_ot and descripcion like 'Preventivo 24K%') = 2, 'las tareas sin enlazar quedan como hallazgos por atender';
-  assert exists (select 1 from ot_hallazgos where orden_trabajo_id = v_ot and descripcion = 'Preventivo 24K · Ajuste: Reajuste de pernos de rueda'), 'el hallazgo dice si es cambio, ajuste o inspección';
+  assert (select count(*) from ot_trabajos where orden_trabajo_id = v_ot and origen = 'preventivo' and not anulado) = 3, 'tres trabajos preventivos (066: cada tarea es su trabajo)';
+  assert exists (select 1 from ot_trabajos where orden_trabajo_id = v_ot and origen = 'preventivo' and observacion = 'Preventivo 24K · Cambio: Cambio de aceite de motor'), 'el trabajo dice el intervalo y la tarea';
+  assert (select count(*) from ot_hallazgos where orden_trabajo_id = v_ot and descripcion like 'Preventivo 24K%') = 0, 'ya no quedan hallazgos: todo entra como trabajo';
+  assert exists (select 1 from ot_trabajos where orden_trabajo_id = v_ot and observacion = 'Preventivo 24K · Ajuste: Reajuste de pernos de rueda'), 'el trabajo dice si es cambio, ajuste o inspección';
   assert (select count(*) from ot_recetas_cargadas where orden_trabajo_id = v_ot) = 2, 'queda constancia de cada receta cargada';
 end $$;
 -- Volver a guardar el plan (por ejemplo, desde el Excel) conserva el enlace al tempario y desactiva lo que ya no viene

@@ -37,7 +37,10 @@ const TAREAS = ['Cambio de aceite de corona', 'Cambio de aceite de motor', 'Camb
   await p.click('[data-boton-receta]'); await p.waitForSelector('[data-receta]')
   await p.locator('[data-receta] select').first().selectOption({ label: 'Plan preventivo de plataformas' })
   ok(await p.locator('[data-intervalo]').inputValue() === '48000', 'sugiere el intervalo 48K')
-  ok(await p.locator('[data-tecnico-tarea]').count() === 3, 'cada tarea enlazada a un trabajo trae su lista de técnico (3); los hallazgos no')
+  // Solo las tres tareas de aceite (desde el 066 todas las tareas traen su lista de técnico)
+  await p.click('button:has-text("Quitar todas")')
+  for (const t of TAREAS) await p.locator(`[data-tarea-receta="${t}"] input`).check()
+  ok(await p.locator('[data-tecnico-tarea]').count() === 3, 'cada tarea marcada trae su lista de técnico (3)')
   ok(await p.locator(`[data-tecnico-tarea="${TAREAS[0]}"] option`).first().textContent() === '— Técnico —', 'sin técnico general, la lista pide elegir técnico')
   // Sin ningún técnico no deja cargar
   await p.click('[data-cargar-receta]'); await p.waitForSelector('text=3 trabajo(s) sin técnico')

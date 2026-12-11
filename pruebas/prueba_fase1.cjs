@@ -67,7 +67,7 @@ const menu = async p => (await p.locator('nav a').allTextContents()).map(t => t.
 
   // Mecánica: cápsulas vacías con aviso
   await pc.click('button:has-text("Catálogo mecánica")'); await pc.waitForSelector('h4:has-text("Motor")')
-  ok(await pc.locator('text=Sin intervenciones — agregar en Maestros').count() === 2, 'mecánica: tempario cargado; solo Llantas y Lubricación siguen sin trabajos')
+  ok(await pc.locator('text=Sin intervenciones — agregar en Maestros').count() === 1, 'mecánica: tempario cargado; solo Llantas sigue sin trabajos (Lubricación ya tiene los del plan preventivo, 066)')
   await pc.locator('.dock-capsule', { hasText: 'Motor' }).first().locator('button:has-text("Editar")').click()
   await pc.fill('[aria-label="Buscar intervención"]', 'turbo')
   ok(await pc.locator('button').filter({ hasText: /^MONTAJE DE TURBO/ }).count() === 1 && await pc.locator('button:has-text("CABEZOTE")').count() === 0, 'buscador de la cápsula Motor (67 trabajos)')
@@ -135,6 +135,7 @@ const menu = async p => (await p.locator('nav a').allTextContents()).map(t => t.
   const cel = await (await nav.newContext({ ...require('playwright').devices?.['Pixel 7'] || { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } })).newPage()
   cel.on('pageerror', e => errores.push(String(e)))
   await ingresar(cel, 'tecnico')
+  await cel.click('[data-capsula="perfil"]')  // entra al Inicio de cápsulas y toca su perfil
   await cel.waitForSelector('text=Perfil del técnico'); await foto(cel, 'tecnico_perfil_celular')
   await cel.fill('#mi-telefono', '0990000001'); await cel.fill('#mi-contacto', 'Ana Mora (hija) - 0991112222')
   await cel.click('button:has-text("Guardar datos autorizados")'); await cel.waitForSelector('text=Datos guardados')

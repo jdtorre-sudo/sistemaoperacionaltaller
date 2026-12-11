@@ -65,7 +65,7 @@ export default function PlanesPreventivos() {
   return (
     <div className="space-y-4" data-planes-preventivos>
       <Aviso tipo="info">La receta dice qué se hace en cada mantenimiento (6K, 12K, …). En la OT, el supervisor elige el plan y el intervalo y las tareas se cargan solas.
-        Enlace cada tarea con su trabajo del tempario: las enlazadas entran como trabajos; las que no, como hallazgos por atender.</Aviso>
+        Cada tarea tiene su trabajo del tempario: si no tiene uno, el sistema crea uno con el mismo nombre (0,5 h, en Lubricación / preventivo). Aquí lo puede cambiar por otro trabajo.</Aviso>
       <div className="flex flex-wrap items-center gap-2">
         {d.planes.length > 0 && <select className="campo-texto w-auto" value={planId} onChange={e => setPlanId(e.target.value)}>{d.planes.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
         <input className="campo-texto w-auto !py-1.5" placeholder="Buscar tarea…" value={q} onChange={e => setQ(e.target.value)} />
@@ -84,7 +84,7 @@ export default function PlanesPreventivos() {
               <td className="p-2"><span className="text-[9px] font-black text-slate-400 block">{t.categoria}</span>{t.descripcion}</td>
               <td className="p-2">{edita
                 ? <select className={'campo-texto !py-1 text-[11px] ' + (t.intervencion_id ? '' : 'border-amber-400')} value={t.intervencion_id || ''} onChange={e => void enlazar(t, e.target.value)}>
-                    <option value="">— sin enlazar (entra como hallazgo) —</option>
+                    <option value="">— sin enlazar (se crea uno con su nombre) —</option>
                     {sistemas.map(s => <optgroup key={s.id} label={s.nombre}>{interv.filter(i => i.sistema_id === s.id).map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}</optgroup>)}
                   </select>
                 : <span className={t.intervencion_id ? '' : 'text-amber-600'}>{interv.find(i => i.id === t.intervencion_id)?.nombre || 'sin enlazar'}</span>}</td>
