@@ -16,4 +16,6 @@ update usuarios set taller = 'soldadura' where correo = 'lider@taller.local';
 update usuarios set proveedor_id = (select id from proveedores order by nombre limit 1) where correo = 'proveedor@taller.local';
 update usuarios set activo = true, rol = case correo when 'admin@taller.local' then 'maestro' when 'jefe@taller.local' then 'supervisor'
   when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' when 'lider@taller.local' then 'lider_taller' when 'gerente@taller.local' then 'gerente' when 'ventas@taller.local' then 'ventas' when 'coordinador@taller.local' then 'coordinador_flota' when 'operador@taller.local' then 'operador_montacargas' when 'supmc@taller.local' then 'supervisor_montacargas' else 'bodega' end;
+-- Desde el 067 montacargas es un permiso por usuario: el supervisor de pruebas lo tiene (como hace el 067 con los supervisores reales)
+update usuarios set permisos_extra = array_append(permisos_extra, 'montacargas') where correo = 'jefe@taller.local' and not ('montacargas' = any(permisos_extra));
 update tecnicos set usuario_id = '22222222-2222-2222-2222-222222222222' where nombres = 'Carlos Mora';

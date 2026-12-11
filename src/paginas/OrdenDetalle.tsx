@@ -244,8 +244,8 @@ export default function OrdenDetalle() {
         <Novedades trabajos={trabajos} imprevistos={d.imprevistos} ctx={ctx} puedeOperar={puede} onCambio={cargar} />
       </Segmento>
 
-      {(tiene('ventas') || tiene('operar_ot') || tiene('ver_costos')) && <Segmento n="$" titulo="Líneas libres de ventas" icono="fa-hand-holding-dollar" estado="Para cobrar al cliente" tono="info" abierto={perfil?.rol === 'ventas'}>
-        <LineasVentas ot={ot} esVentas={perfil?.rol === 'ventas'} />
+      {(tiene('ventas') || tiene('lineas_ot') || tiene('operar_ot') || tiene('ver_costos')) && <Segmento n="$" titulo="Líneas libres de ventas" icono="fa-hand-holding-dollar" estado="Para cobrar al cliente" tono="info" abierto={perfil?.rol === 'ventas'}>
+        <LineasVentas ot={ot} esVentas={tiene('lineas_ot')} />
       </Segmento>}
       <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />

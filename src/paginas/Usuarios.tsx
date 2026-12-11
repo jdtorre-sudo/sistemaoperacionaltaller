@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../lib/supabase'
-import { useSesion, DOMINIO_INTERNO } from '../lib/sesion'
+import { useSesion, DOMINIO_INTERNO, tienePermiso } from '../lib/sesion'
 import { invalidarCatalogos } from '../lib/catalogos'
 import { PERMISOS_EXTRA, ROLES } from '../lib/formato'
 import type { PermisoExtra, Usuario } from '../lib/tipos'
@@ -9,6 +9,53 @@ import * as XLSX from 'xlsx'
 import { llamarApiUsuarios } from '../components/MiCuenta'
 
 const llamarApi = llamarApiUsuarios
+
+/** Elegir un permiso y marcar a qué usuarios se les da (067). Los que lo tienen por su rol salen marcados y fijos. */
+function PermisoAVarios({ lista, yo, onCerrar, onListo }: { lista: Usuario[]; yo?: string; onCerrar: () => void; onListo: () => void }) {
+  const toast = useToast()
+  const [perm, setPerm] = useState<PermisoExtra>('lineas_ot')
+  const [q, setQ] = useState('')
+  const usuarios = lista.filter(u => u.activo && u.rol !== 'proveedor')
+  const porRol = (u: Usuario) => tienePermiso({ ...u, permisos_extra: [] }, perm)
+  const [marcados, setMarcados] = useState<Set<string>>(new Set())
+  useEffect(() => { setMarcados(new Set(usuarios.filter(u => (u.permisos_extra || []).includes(perm)).map(u => u.id))) }, [perm, lista])
+  const cambios = usuarios.filter(u => !porRol(u) && marcados.has(u.id) !== (u.permisos_extra || []).includes(perm))
+  const [guardando, setGuardando] = useState(false)
+  const info = PERMISOS_EXTRA.find(p => p.k === perm)
+  const t = sinTilde(q)
+  async function guardar() {
+    setGuardando(true)
+    try {
+      for (const u of cambios) {
+        const ext = (u.permisos_extra || []).filter(x => x !== perm)
+        ok(await supabase.from('usuarios').update({ permisos_extra: marcados.has(u.id) ? [...ext, perm] : ext }).eq('id', u.id))
+      }
+      toast('Permisos guardados', `“${info?.n}”: ${cambios.length} usuario(s) cambiado(s).`); onListo()
+    } catch (e) { toast('No se pudo guardar', mensajeError(e), 'alerta') } finally { setGuardando(false) }
+  }
+  return (
+    <Modal titulo="Dar un permiso a varios usuarios" icono="fa-user-check" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button>
+        <button className="btn-azul" data-guardar-permiso-varios disabled={!cambios.length || guardando} onClick={guardar}><i className="fa-solid fa-floppy-disk" />{guardando ? 'Guardando…' : `Guardar (${cambios.length} cambio(s))`}</button></>}>
+      <div className="space-y-3 text-xs" data-permiso-varios-ventana>
+        <Campo etiqueta="Permiso">
+          <select className="campo-texto" aria-label="Permiso a dar" value={perm} onChange={e => setPerm(e.target.value as PermisoExtra)}>
+            {PERMISOS_EXTRA.map(p => <option key={p.k} value={p.k}>{p.n}</option>)}</select>
+        </Campo>
+        {info && <p className="text-slate-500">{info.d}</p>}
+        <input className="campo-texto" aria-label="Buscar en la lista" placeholder="Buscar usuario…" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="max-h-[45vh] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-2xl">
+          {usuarios.filter(u => !t || sinTilde(`${u.nombre_completo} ${ROLES.find(r => r.k === u.rol)?.n || ''}`).includes(t)).map(u => { const fijo = porRol(u)
+            return <label key={u.id} className={'flex items-center gap-2 px-3 py-2 ' + (fijo ? 'text-slate-400' : 'cursor-pointer hover:bg-slate-50')} data-usuario-permiso={u.nombre_completo}>
+              <input type="checkbox" disabled={fijo} checked={fijo || marcados.has(u.id)} onChange={e => { const m = new Set(marcados); if (e.target.checked) m.add(u.id); else m.delete(u.id); setMarcados(m) }} />
+              <span className="flex-1 font-bold text-slate-700">{u.nombre_completo}{u.id === yo ? ' (usted)' : ''}</span>
+              <span className="text-[10px]">{ROLES.find(r => r.k === u.rol)?.n}{fijo ? ' · lo tiene por su rol' : ''}</span>
+            </label> })}
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 /** Usuarios, roles y permisos extra (sección 2). Solo el maestro. */
 export default function Usuarios() {
@@ -23,6 +70,7 @@ export default function Usuarios() {
   const [q, setQ] = useState('')
   const [rolF, setRolF] = useState('')
   const [estF, setEstF] = useState<'todos' | 'activos' | 'inactivos'>('todos')
+  const [varios, setVarios] = useState(false)
 
   const cargar = async () => setLista(ok(await supabase.from('usuarios').select('*').order('nombre_completo')) as Usuario[])
   useEffect(() => { cargar(); supabase.from('proveedores').select('id, nombre, ruc').eq('activo', true).order('nombre').then(r => setProvs((r.data || []) as any)) }, [])
@@ -54,6 +102,7 @@ export default function Usuarios() {
           <label className="btn-gris cursor-pointer"><i className="fa-solid fa-file-arrow-up" />Cargar plantilla
             <input type="file" accept=".xlsx,.xls" className="hidden" aria-label="Cargar plantilla de usuarios" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
               try { setCarga(await leerPlantillaUsuarios(f, lista, provs)) } catch (x) { toast('No se pudo leer el archivo', (x as Error).message, 'alerta') } }} /></label>
+          {perfil?.rol === 'maestro' && <button className="btn-gris" data-permiso-varios onClick={() => setVarios(true)}><i className="fa-solid fa-user-check" />Dar un permiso a varios</button>}
           <button className="btn-rojo" onClick={() => { setError(''); setNuevo({ usuario: '', nombre_completo: '', rol: 'tecnico', clave: '', telefono: '' }) }}><i className="fa-solid fa-user-plus" />Nuevo usuario</button>
         </div>
       </div>
@@ -65,6 +114,7 @@ export default function Usuarios() {
         </div>
       </details>
       {error && <Aviso tipo="mal">{error}</Aviso>}
+      {varios && <PermisoAVarios lista={lista} yo={perfil?.id} onCerrar={() => setVarios(false)} onListo={() => { setVarios(false); invalidarCatalogos(); cargar() }} />}
 
       <div className="flex flex-wrap items-center gap-2" data-filtros-usuarios>
         <input className="campo-texto w-full sm:w-80" aria-label="Buscar usuario" placeholder="Buscar por nombre, usuario, RUC o proveedor…" value={q} onChange={e => setQ(e.target.value)} />

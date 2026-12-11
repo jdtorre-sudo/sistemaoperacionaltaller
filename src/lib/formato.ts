@@ -119,7 +119,7 @@ export const COMBUSTIBLE = ['E', '1/4', '1/2', '3/4', 'F']
 export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'maestro', n: 'Maestro', d: 'Todo: crea, edita y anula en todos los módulos; usuarios, maestros y parámetros.' },
   { k: 'gerente', n: 'Gerente de mantenimiento', d: 'Ve y opera todo como el maestro (OT, personal, costos, compras, bodega, ventas, cartera, tableros) y aprueba descuentos de ventas y planes de pago, pero no cambia Maestros, usuarios ni parámetros, ni ve la nómina.' },
-  { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia.' },
+  { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia. Montacargas solo si el maestro le da ese permiso.' },
   { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
@@ -140,7 +140,8 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'actas', n: 'Actas de unidades', d: 'Hacer actas de entrega y recepción de unidades (como el controlista).' },
   { k: 'aprobar_cambios_bodega', n: 'Aprobar cambios de bodega', d: 'Aprobar las correcciones y anulaciones de repuestos ya despachados a una OT o a un rescate (el maestro siempre puede).' },
   { k: 'ventas', n: 'Ventas', d: 'Hacer cotizaciones de venta sin tener ese rol.' },
-  { k: 'montacargas', n: 'Montacargas', d: 'Ver el tablero de montacargas, las revisiones 360 y atender novedades (como el supervisor de montacarguistas).' },
+  { k: 'montacargas', n: 'Montacargas', d: 'Usar el módulo de montacargas: tablero, operadores por equipo, revisiones 360 (anular), novedades y OT de montacargas. Recibe los avisos de las revisiones. El gerente y el maestro siempre pueden.' },
+  { k: 'lineas_ot', n: 'Líneas libres en la OT', d: 'Agregar y anular líneas libres de ventas en la OT (lo que se cobra al cliente y no está en el tempario). El rol ventas, el gerente y el maestro siempre pueden.' },
   { k: 'cartera', n: 'Cartera por pagar', d: 'Ver la cartera de proveedores y programar pagos (el maestro y el gerente siempre pueden).' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]

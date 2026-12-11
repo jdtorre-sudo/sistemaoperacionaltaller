@@ -34,7 +34,7 @@ do $$ begin perform cambiar_tipo_ot((select id from ordenes_trabajo order by num
 
 -- ---------- Líneas libres de ventas
 do $$ begin perform guardar_linea_venta_ot(jsonb_build_object('orden_trabajo_id', (select id from ordenes_trabajo order by numero limit 1), 'descripcion', 'Lavado', 'cantidad', 1, 'precio_unitario', 10));
-  raise exception 'debió fallar'; exception when others then assert sqlerrm like 'Solo el usuario de ventas%', sqlerrm; end $$;
+  raise exception 'debió fallar'; exception when others then assert sqlerrm like 'No tiene el permiso%', sqlerrm; end $$;
 set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';  -- ventas
 select guardar_linea_venta_ot(jsonb_build_object('orden_trabajo_id', :'ot', 'descripcion', 'Lavado y engrase de la unidad', 'cantidad', 2, 'precio_unitario', 12.5)) as linea \gset
 do $$ begin perform guardar_linea_venta_ot(jsonb_build_object('orden_trabajo_id', (select id from ordenes_trabajo order by numero limit 1), 'descripcion', 'Otra', 'cantidad', 0, 'precio_unitario', 5));
@@ -47,7 +47,7 @@ do $$ begin assert (select count(*) from ot_lineas_ventas) = 0, 'el técnico no 
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ begin assert (select count(*) from ot_lineas_ventas) = 1, 'el supervisor sí las ve';
   begin perform anular_linea_venta_ot((select id from ot_lineas_ventas limit 1), 'x'); raise exception 'debió fallar';
-  exception when others then assert sqlerrm like 'Solo el usuario de ventas%', sqlerrm; end; end $$;
+  exception when others then assert sqlerrm like 'No tiene el permiso%', sqlerrm; end; end $$;
 set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 select anular_linea_venta_ot(:'linea', 'Se cobró en la cotización');
 reset role; reset request.jwt.claim.sub;

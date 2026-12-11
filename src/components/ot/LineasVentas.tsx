@@ -1,4 +1,4 @@
-// Líneas libres de ventas dentro de la OT (060): solo el usuario de ventas las agrega y las anula.
+// Líneas libres de ventas dentro de la OT (060): las agregan y anulan quienes tienen el permiso lineas_ot (067: ventas, gerente, maestro y a quien el maestro se lo dé).
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { fechaHora } from '../../lib/formato'
@@ -52,7 +52,7 @@ export default function LineasVentas({ ot, esVentas }: { ot: { id: string; numer
 
   return (
     <div className="space-y-3 text-xs" data-lineas-ventas>
-      <p className="text-[11px] text-slate-500">Lo que ventas cobra al cliente y no está en el tempario (precios sin IVA). Solo el usuario de ventas agrega o anula estas líneas; no se borran.</p>
+      <p className="text-[11px] text-slate-500">Lo que ventas cobra al cliente y no está en el tempario (precios sin IVA). Las agregan o anulan ventas y quienes tienen el permiso “Líneas libres en la OT”; no se borran.</p>
       {!l.length ? <p className="text-slate-400 italic">Sin líneas de ventas.</p> : (
         <div className="overflow-x-auto"><table className="w-full">
           <thead><tr className="text-left text-slate-500 bg-slate-50"><th className="p-2">Descripción</th><th className="p-2 text-right">Cant.</th><th className="p-2 text-right">Precio</th><th className="p-2 text-right">Total</th><th className="p-2" /></tr></thead>
