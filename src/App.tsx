@@ -147,6 +147,8 @@ export default function App() {
 
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
+          {/* El supervisor de montacarguistas solo asigna operadores (064): cualquier otra pantalla lo lleva a Montacargas */}
+          {perfil.rol === 'supervisor_montacargas' && !['montacargas', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/montacargas" replace /> :
           <Routes>
             <Route path="/" element={perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
@@ -201,7 +203,7 @@ export default function App() {
             <Route path="/comisiones" element={<Comisiones />} />
             <Route path="/costo-km" element={perfil.rol === 'maestro' ? <CostoKm /> : <Navigate to={inicio} replace />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
-          </Routes>
+          </Routes>}
         </main>
         {cuenta && <MiCuenta onCerrar={() => setCuenta(false)} />}
         <ListasMoviles />

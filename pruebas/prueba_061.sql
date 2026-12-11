@@ -53,13 +53,13 @@ end $$;
 reset role; reset request.jwt.claim.sub;
 do $$ begin
   assert (select lectura_actual from vehiculos where codigo = 'MC002') = 8508.5, 'el horómetro del equipo se actualiza';
-  assert exists (select 1 from notificaciones n join usuarios u on u.id = n.usuario_id where u.correo = 'supmc@taller.local' and n.tipo = 'mc_no_apto'), 'aviso de NO APTO a la supervisora';
+  assert not exists (select 1 from notificaciones n join usuarios u on u.id = n.usuario_id where u.correo = 'supmc@taller.local' and n.tipo like 'mc_%' and n.tipo <> 'mc_asignado'), 'la supervisora de montacarguistas ya no recibe avisos de revisiones (064)';
   assert exists (select 1 from notificaciones n join usuarios u on u.id = n.usuario_id where u.correo = 'jefe@taller.local' and n.tipo = 'mc_no_apto'), 'aviso de NO APTO al supervisor del taller';
   assert exists (select 1 from notificaciones n join usuarios u on u.id = n.usuario_id where u.correo = 'operador@taller.local' and n.tipo = 'mc_asignado'), 'aviso al operador de su asignación';
 end $$;
 
--- ---------- Tablero y novedades
-set role authenticated; set request.jwt.claim.sub = '62626262-6262-6262-6262-626262626262';
+-- ---------- Tablero y novedades (supervisor del taller; desde 064 la supervisora de montacarguistas solo asigna)
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ declare t jsonb; e jsonb; begin
   t := tablero_montacargas();
   select x into e from jsonb_array_elements(t->'equipos') x where x->>'codigo' = 'MC002';
@@ -74,6 +74,7 @@ do $$ begin perform atender_novedad_mc((select it.id from mc_inspeccion_items it
 select atender_novedad_mc((select it.id from mc_inspeccion_items it where it.descripcion = 'Freno de servicio' and it.estado = 'falla'), 'Se purgaron frenos en taller');
 do $$ begin assert jsonb_array_length(tablero_montacargas()->'novedades') = 1, 'queda una novedad'; end $$;
 -- Quitar operador: la asignación se cierra, no se borra
+set request.jwt.claim.sub = '62626262-6262-6262-6262-626262626262';
 select asignar_operador_mc(:'mc', null, 'Vacaciones');
 reset role; reset request.jwt.claim.sub;
 do $$ begin
@@ -82,13 +83,13 @@ do $$ begin
 end $$;
 set role authenticated; set request.jwt.claim.sub = '61616161-6161-6161-6161-616161616161';
 do $$ begin perform anular_inspeccion_mc((select id from mc_inspecciones limit 1), 'x'); raise exception 'debió fallar';
-  exception when others then assert sqlerrm like 'Solo el supervisor%', sqlerrm; end $$;
+  exception when others then assert sqlerrm like 'Las revisiones las anula%', sqlerrm; end $$;
 do $$ begin assert (select count(*) from mc_inspecciones) = 2, 'el operador ve sus revisiones'; end $$;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';  -- técnico
 do $$ begin assert (select count(*) from mc_inspecciones) = 0, 'el técnico no ve revisiones'; end $$;
 do $$ begin perform guardar_item_checklist_mc('{"grupo":"X","descripcion":"Nuevo punto"}'); raise exception 'debió fallar';
   exception when others then assert sqlerrm like 'El checklist lo cambia%', sqlerrm; end $$;
-set request.jwt.claim.sub = '62626262-6262-6262-6262-626262626262';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';  -- desde 064 el checklist lo cambia el maestro
 select guardar_item_checklist_mc('{"grupo":"Cabina y seguridad","descripcion":"Arnés del operador","critico":true}') as item \gset
 select guardar_item_checklist_mc(jsonb_build_object('id', :'item', 'grupo', 'Cabina y seguridad', 'descripcion', 'Arnés del operador', 'activo', false));
 select anular_inspeccion_mc((select id from mc_inspecciones order by fecha limit 1), 'Registrada por error');

@@ -21,7 +21,7 @@ interface Sesion {
 const POR_ROL: Record<Rol, Permiso[]> = {
   maestro: [], supervisor: ['operar_ot', 'gestion_personal', 'actas', 'montacargas'], bodega: ['bodega'], tecnico: [], compras: ['compras'], controlista: ['actas'], proveedor: [], lider_taller: ['operar_ot'],
   gerente: ['operar_ot', 'gestion_personal', 'actas', 'ver_costos', 'aprobar_cambios_bodega', 'ventas', 'cartera', 'bodega', 'compras', 'montacargas'], ventas: ['ventas'], coordinador_flota: [],
-  operador_montacargas: [], supervisor_montacargas: ['montacargas']
+  operador_montacargas: [], supervisor_montacargas: []
 }
 export function tienePermiso(u: Usuario | null, p: Permiso): boolean {
   if (!u || !u.activo) return false

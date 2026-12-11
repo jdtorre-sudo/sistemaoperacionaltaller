@@ -54,7 +54,8 @@ async function ingresar(p, usuario) {
   ok(Number(cal) > 80 && Number(cal) < 100 && (await cel.locator('[data-calificacion]').innerText()).replace(',', '.').startsWith(String(Number(cal)).slice(0, 2)), `calificación ${cal}/100 guardada`)
   await foto(cel, 'resultado_no_apto')
 
-  // ---------------- Supervisora: tablero, responsables y atender
+  // ---------------- Supervisor del taller: tablero, responsables y atender (desde 064 la supervisora de montacarguistas solo asigna)
+  await ingresar(p, 'jefe')
   await p.goto(BASE + '#/montacargas'); await p.waitForSelector('[data-tablero-mc]')
   ok((await p.locator('[data-kpi-noapto]').innerText()) === '1' && (await p.locator('[data-kpi-novedades]').innerText()) === '2', 'tablero: 1 NO APTO y 2 novedades')
   ok((await p.locator('[data-novedad-mc="Freno de servicio"] [data-responsable]').innerText()).includes('Omar Operador'), 'la novedad muestra al responsable')

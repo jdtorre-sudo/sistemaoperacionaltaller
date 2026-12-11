@@ -39,17 +39,20 @@ export default function Montacargas() {
   const { perfil, tiene } = useSesion()
   if (!perfil) return null
   const esOperador = perfil.rol === 'operador_montacargas'
+  // El supervisor de montacarguistas SOLO asigna operadores (064): no ve tablero, revisiones, OT ni checklist
+  const soloAsigna = perfil.rol === 'supervisor_montacargas'
   const sup = tiene('montacargas')
-  if (!esOperador && !sup) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores y el supervisor de montacarguistas.</Aviso>
+  if (!esOperador && !sup && !soloAsigna) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores, el supervisor de montacarguistas y la supervisión del taller.</Aviso>
   const PEST = esOperador
     ? [{ k: 'mis', n: 'Mis equipos', i: 'fa-dolly' }, { k: 'revisiones', n: 'Mis revisiones', i: 'fa-list-check' }]
+    : soloAsigna ? [{ k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }]
     : [{ k: 'tablero', n: 'Tablero', i: 'fa-gauge-high' }, { k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }, { k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' },
        { k: 'ot', n: 'Órdenes de trabajo', i: 'fa-clipboard-list' }, { k: 'checklist', n: 'Checklist', i: 'fa-clipboard-check' }]
   const actual = PEST.find(p => p.k === (pestana || PEST[0].k))
   if (!actual) return <Navigate to="/montacargas" replace />
   return (
     <section className="space-y-5" data-montacargas>
-      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
+      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : soloAsigna ? 'Asigne el operador de cada montacargas. Cada operador hace la revisión 360 del equipo que tiene asignado.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto custom-scrollbar">
         {PEST.map(p => <button key={p.k} onClick={() => nav(p.k === PEST[0].k ? '/montacargas' : `/montacargas/${p.k}`)} data-pestana-mc={p.k}
           className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.i}`} />{p.n}</button>)}
@@ -275,12 +278,12 @@ function Asignar() {
   const { perfil } = useSesion()
   const toast = useToast()
   const puede = ['supervisor_montacargas', 'maestro', 'gerente'].includes(perfil?.rol || '')
-  const [t, setT] = useState<R | null>(null)
+  const [t, setT] = useState<{ equipos: R[] } | null>(null)
   const [ops, setOps] = useState<R[]>([])
   const [hist, setHist] = useState<R[]>([])
   const [sel, setSel] = useState<Record<string, string>>({})
   const cargar = () => Promise.all([
-    supabase.rpc('tablero_montacargas', { p_dias: 7 }).then(r => setT(ok(r) as R)),
+    supabase.rpc('equipos_montacargas_asignar').then(r => setT({ equipos: (ok(r) || []) as R[] })),
     supabase.from('usuarios').select('id, nombre_completo').eq('rol', 'operador_montacargas').eq('activo', true).order('nombre_completo').then(r => setOps(ok(r) as R[])),
     supabase.from('mc_asignaciones').select('id, desde, hasta, motivo, vehiculos(codigo), operador:usuarios!mc_asignaciones_operador_id_fkey(nombre_completo)').order('desde', { ascending: false }).limit(50).then(r => setHist((r.data || []) as R[]))
   ]).catch(e => toast('No se pudo cargar', mensajeError(e), 'alerta'))
@@ -320,13 +323,13 @@ function Asignar() {
 
 // ======================================================================= Revisiones
 function Revisiones() {
-  const { perfil } = useSesion()
   const toast = useToast()
   const [l, setL] = useState<R[] | null>(null)
   const [ver, setVer] = useState<R | null>(null)
   const [det, setDet] = useState<R[] | null>(null)
   const [anular, setAnular] = useState('')
-  const puedeAnular = ['supervisor_montacargas', 'maestro', 'gerente'].includes(perfil?.rol || '')
+  const { tiene } = useSesion()
+  const puedeAnular = tiene('montacargas')
   const cargar = () => supabase.from('mc_inspecciones').select('*, vehiculos(codigo), operador:usuarios!mc_inspecciones_operador_id_fkey(nombre_completo), asignado:usuarios!mc_inspecciones_asignado_id_fkey(nombre_completo)')
     .order('fecha', { ascending: false }).limit(300).then(r => setL(ok(r) as R[]), e => { toast('No se pudo cargar', mensajeError(e), 'alerta'); setL([]) })
   useEffect(() => { void cargar() }, [])
@@ -388,7 +391,7 @@ function OTMontacargas() {
 function Checklist() {
   const { perfil } = useSesion()
   const toast = useToast()
-  const puede = perfil?.rol === 'maestro' || perfil?.rol === 'supervisor_montacargas'
+  const puede = perfil?.rol === 'maestro'
   const [l, setL] = useState<R[] | null>(null)
   const [ed, setEd] = useState<R | null>(null)
   const cargar = () => supabase.from('mc_checklist_items').select('*').order('orden').then(r => setL(ok(r) as R[]))
