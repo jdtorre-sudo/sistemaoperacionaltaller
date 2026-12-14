@@ -3,6 +3,7 @@
 import Fotos from '../components/Fotos'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useFiltroUrl, useVolver } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
@@ -50,8 +51,8 @@ export default function Flota() {
 // ======================================================================= Unidades
 function Unidades() {
   const [cat, setCat] = useState<Catalogos | null>(null)
-  const [ver, setVer] = useState('')
-  const [q, setQ] = useState('')
+  const [ver, setVer] = useFiltroUrl('ver', '')
+  const [q, setQ] = useFiltroUrl('buscar', '')
   useEffect(() => { cargarCatalogos(true).then(setCat) }, [])
   if (!cat) return <Cargando />
   const t = norm(q)
@@ -79,6 +80,7 @@ function Unidades() {
 // ======================================================================= Ficha del vehículo
 function FichaVehiculo({ id }: { id: string }) {
   const [d, setD] = useState<R | null>(null)
+  const volver = useVolver('/flota')
   const [error, setError] = useState('')
   useEffect(() => { rpc('ficha_vehiculo', { p_id: id }).then(setD).catch(e => setError((e as Error).message)) }, [id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
@@ -88,7 +90,7 @@ function FichaVehiculo({ id }: { id: string }) {
   return (
     <section className="space-y-5" data-ficha>
       <TituloSeccion icono="fa-truck" titulo={`${v.codigo}${v.placa ? ' · ' + v.placa : ''}`} subtitulo={[v.marca, v.modelo, v.anio, v.tipo].filter(Boolean).join(' · ')}>
-        <Link to="/flota" className="btn-gris"><i className="fa-solid fa-arrow-left" />Flota</Link>
+        <button type="button" onClick={volver} className="btn-gris"><i className="fa-solid fa-arrow-left" />Flota</button>
         <Link to="/maestros/vehiculos" className="btn-gris"><i className="fa-solid fa-pen" />Editar en Maestros</Link>
       </TituloSeccion>
       <div className="tarjeta p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">

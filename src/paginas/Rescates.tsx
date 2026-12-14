@@ -4,6 +4,7 @@ import Fotos from '../components/Fotos'
 import BuscadorChofer from '../components/BuscadorChofer'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useFiltroUrl, useVolver } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { supabase, ok } from '../lib/supabase'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
@@ -42,7 +43,7 @@ function Lista({ cat }: { cat: Catalogos }) {
   const nav = useNavigate()
   const toast = useToast()
   const [lista, setLista] = useState<R[] | null>(null)
-  const [f, setF] = useState(P.tecnico ? 'mios' : 'abiertos')
+  const [f, setF] = useFiltroUrl('ver', P.tecnico ? 'mios' : 'abiertos')
   const [nuevo, setNuevo] = useState(false)
   useEffect(() => { supabase.from('v_rescates').select('*').eq('anulado', false).order('fecha_reporte', { ascending: false }).limit(500).then(r => setLista((r.data || []) as R[])) }, [])
   const vis = (lista || []).filter(r => f === 'todos' ? true : f === 'mios' ? (r.tecnico_ids || []).includes(P.miTecnico) : f === 'liquidar' ? Number(r.por_liquidar) > 0 : r.estado !== 'cerrado')
@@ -104,6 +105,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
   const toast = useToast()
   const [d, setD] = useState<{ r: R; bit: R[]; rep: R[] } | null>(null)
   const [modal, setModal] = useState<'' | 'editar' | 'despachar' | 'liquidar' | 'cerrar'>('')
+  const volver = useVolver('/rescates')
   const [b, setB] = useState({ tipo: 'salida', texto: '' })
   const cargar = async () => {
     const [r, bit, rep] = await Promise.all([
@@ -126,7 +128,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
   return (
     <section className="space-y-5 max-w-5xl">
       <div className="bg-industrial-navy text-white rounded-2xl p-4 border-b-4 border-industrial-red space-y-1">
-        <div className="flex flex-wrap items-center gap-2"><Link to="/rescates" className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Rescates</Link>
+        <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={volver} className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Rescates</button>
           <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{r.numero}</span><Pildora tipo={t}>{n.toUpperCase()}</Pildora>
           {r.prioridad === 'alta' && abierto && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">URGENTE</span>}
           <span className="flex-1" />{P.supervisor && abierto && <button type="button" className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={() => setModal('editar')}><i className="fa-solid fa-pen mr-1" />Editar</button>}</div>

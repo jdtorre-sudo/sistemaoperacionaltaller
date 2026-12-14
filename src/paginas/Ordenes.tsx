@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useFiltroUrl } from '../lib/navegacion'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { duracion, fecha, nombreEstado } from '../lib/formato'
@@ -13,10 +14,10 @@ export const esMC = (o: { tipo_vehiculo?: string | null; es_montacargas?: boolea
 export default function Ordenes() {
   const { tiene, perfil } = useSesion()
   const nav = useNavigate()
-  const [vista, setVista] = useState('abiertas')
+  const [vista, setVista] = useFiltroUrl('ver', 'abiertas')
   const [ots, setOts] = useState<FilaOT[] | null>(null)
-  const [texto, setTexto] = useState('')
-  const [prop, setProp] = useState<FiltroPropiedad>('')
+  const [texto, setTexto] = useFiltroUrl('buscar', '')
+  const [prop, setProp] = useFiltroUrl('propiedad', '') as [FiltroPropiedad, (v: FiltroPropiedad) => void]
   const [params] = useSearchParams()
   const [equipo, setEquipo] = useState(params.get('equipo') === 'montacargas' ? 'montacargas' : '')
   const [error, setError] = useState('')

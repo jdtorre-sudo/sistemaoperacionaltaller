@@ -1,6 +1,7 @@
 // Pantalla de bodega (sección 5): tablero de OT abiertas y despacho de repuestos a la OT.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useFiltroUrl, useVolver } from '../lib/navegacion'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
@@ -31,7 +32,7 @@ function Tablero() {
   const nav = useNavigate()
   const [ots, setOts] = useState<TarjetaOT[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState(''); const [filtro, setFiltro] = useState(''); const [prop, setProp] = useState<FiltroPropiedad>('')
+  const [q, setQ] = useFiltroUrl('buscar', ''); const [filtro, setFiltro] = useFiltroUrl('ver', ''); const [prop, setProp] = useFiltroUrl('propiedad', '') as [FiltroPropiedad, (v: FiltroPropiedad) => void]
   const [cambios, setCambios] = useState<any[]>([])
   const [rent, setRent] = useState<Map<string, string>>(new Map())
   useEffect(() => { rentados().then(setRent).catch(() => undefined) }, [])
@@ -92,6 +93,7 @@ function DespachoOT({ id }: { id: string }) {
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cerrada, setCerrada] = useState(false)
+  const volver = useVolver('/bodega')
   useEffect(() => {
     (async () => {
       const [b, t, c] = await Promise.all([
@@ -116,7 +118,7 @@ function DespachoOT({ id }: { id: string }) {
 
   return (
     <section className="space-y-5">
-      <div className="flex items-center gap-2 text-xs"><Link to="/bodega" className="font-bold text-industrial-blue"><i className="fa-solid fa-arrow-left mr-1" />OT abiertas</Link></div>
+      <div className="flex items-center gap-2 text-xs"><button type="button" onClick={volver} className="font-bold text-industrial-blue"><i className="fa-solid fa-arrow-left mr-1" />OT abiertas</button></div>
       <div className="bg-industrial-navy text-white rounded-2xl p-4 flex flex-col md:flex-row md:items-center gap-3 border-b-4 border-industrial-red">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">

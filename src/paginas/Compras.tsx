@@ -10,6 +10,7 @@ import { MEDIDAS_COMPRA, PRIORIDADES, TIPOS_COMPRA, medidaCompra, accion, estado
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { supabase } from '../lib/supabase'
+import { useFiltroUrl } from '../lib/navegacion'
 import CajaChica from './CajaChica'
 import AnalisisCompras from './AnalisisCompras'
 import SelectorProveedor from '../components/SelectorProveedor'
@@ -55,8 +56,8 @@ function Lista() {
   const toast = useToast()
   const nav = useNavigate()
   const [lista, setLista] = useState<Compra[] | null>(null)
-  const [f, setF] = useState(() => (P.maestro ? 'por_aprobar' : P.bodega && !P.compras ? 'recibir' : 'abiertas'))
-  const [q, setQ] = useState('')
+  const [f, setF] = useFiltroUrl('ver', P.maestro ? 'por_aprobar' : P.bodega && !P.compras ? 'recibir' : 'abiertas')
+  const [q, setQ] = useFiltroUrl('buscar', '')
   const [nueva, setNueva] = useState(false)
   const cargar = () => leerCompras().then(setLista).catch(e => toast('No se pudo leer', (e as Error).message, 'alerta'))
   useEffect(() => { void cargar() }, [])

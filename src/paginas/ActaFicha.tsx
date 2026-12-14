@@ -3,6 +3,7 @@
 import Fotos from '../components/Fotos'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useVolver } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { supabase, ok } from '../lib/supabase'
@@ -29,6 +30,7 @@ export default function ActaFicha() {
   const { tipo: t, id } = useParams()
   const tipo = t === 'recepcion' ? 'recepcion' : 'entrega'
   const { tiene, perfil } = useSesion()
+  const volver = useVolver('/actas')
   const toast = useToast()
   const [d, setD] = useState<Datos | null>(null)
   const [cat, setCat] = useState<Catalogos | null>(null)
@@ -121,7 +123,7 @@ export default function ActaFicha() {
     <section className="space-y-5 max-w-6xl">
       <TituloSeccion icono={rec ? 'fa-truck-ramp-box' : 'fa-key'} titulo={`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`}
         subtitulo={`${a.codigo}${a.placa ? ' · ' + a.placa : ''} · ${a.conductor} · ${fechaHora(a.fecha_hora)}`}>
-        <div className="flex gap-2"><Link to="/actas" className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</Link>
+        <div className="flex gap-2"><button type="button" onClick={volver} className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</button>
           <button type="button" className="btn-gris" onClick={pdf}><i className="fa-solid fa-print" />Imprimir</button>
           <button type="button" className="btn-gris" disabled={enviando} onClick={() => void bajarPdf()} data-bajar-pdf><i className="fa-solid fa-file-pdf" />Descargar PDF</button>
           {(tiene('actas') || tiene('operar_ot')) && <button type="button" className="btn-rojo" disabled={enviando} onClick={() => void enviarChofer()} data-enviar-chofer

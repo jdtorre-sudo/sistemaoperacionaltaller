@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useFiltrosUrl } from '../lib/navegacion'
 import * as XLSX from 'xlsx'
 import { supabase, ok } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
@@ -14,7 +15,7 @@ export default function Actas() {
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [filas, setFilas] = useState<any[] | null>(null)
   const [abierta, setAbierta] = useState<string | null>(null)
-  const [f, setF] = useState({ tipo: '', texto: '', desde: '', hasta: '', anuladas: false })
+  const [f, setF] = useFiltrosUrl({ tipo: '', texto: '', desde: '', hasta: '', anuladas: false as boolean })
   const [error, setError] = useState('')
 
   async function buscar() {

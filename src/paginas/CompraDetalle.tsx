@@ -5,6 +5,7 @@ import SelectorProveedor, { nombreProveedor, type ProveedorCorto } from '../comp
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useVolver } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { fecha, fechaHora, hoyISO, nombreTaller } from '../lib/formato'
 import { fM, fN, pNum } from '../lib/inventario'
@@ -21,6 +22,7 @@ type Datos = Awaited<ReturnType<typeof leerCompra>>
 export default function CompraDetalle() {
   const { id } = useParams()
   const P = usePermisosCompra()
+  const volver = useVolver('/compras')
   const { perfil } = useSesion()
   const toast = useToast()
   const [d, setD] = useState<Datos | null>(null)
@@ -57,7 +59,7 @@ export default function CompraDetalle() {
       {/* CABECERA */}
       <div className="bg-industrial-navy text-white rounded-2xl p-4 border-b-4 border-industrial-red space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/compras" className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Compras</Link>
+          <button type="button" onClick={volver} className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Compras</button>
           <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{c.numero}</span>
           <Pildora tipo={e.tono}>{e.n.toUpperCase()}</Pildora>
           {c.prioridad === 'alta' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">PRIORIDAD ALTA</span>}
@@ -167,11 +169,12 @@ export default function CompraDetalle() {
       <Bloque n={5} titulo="Recepción" extra={<span className="flex flex-wrap gap-1">
         {(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}
         {P.compras && c.estado === 'recibido_parcial' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => { const m = prompt('¿Por qué no va a llegar lo pendiente? (ej. el proveedor no tiene más stock)'); if (m) void hacer('cerrar_pendiente_compra', { p_id: c.id, p_motivo: m }, 'Pendiente cerrado', 'La compra queda recibida con lo que llegó y el monto baja a eso.') }}><i className="fa-solid fa-ban" />Cerrar lo pendiente</button>}
+        {(P.compras || P.maestro) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" data-ingreso-manual className="btn-gris !py-1 text-xs" onClick={() => { const m = prompt('Bodega ya ingresó esto a mano al kardex (Movimientos). Se cierra la SC como recibida SIN volver a sumar al kardex.\n\nEscriba el motivo o referencia (ej. ingreso manual del 10/12):'); if (m) void hacer('cerrar_compra_ingreso_manual', { p_id: c.id, p_motivo: m }, 'Compra cerrada', 'Quedó recibida. El kardex no se tocó (ya estaba ingresado a mano).') }}><i className="fa-solid fa-box-archive" />Ya ingresó a mano en bodega</button>}
         {(P.compras || P.bodega) && ['recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('devolucion')}><i className="fa-solid fa-rotate-left" />Devolver al proveedor</button>}
       </span>}>
         {!recs.length ? <p className="text-xs text-slate-400 italic">{['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) ? 'Se recibe después de aprobar.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
           <div key={r.id} className={'border border-slate-200 rounded-xl p-3 text-xs space-y-1 ' + (r.anulado ? 'opacity-50' : '')}>
-            <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
+            <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.ingreso_manual && <Pildora tipo="alerta">INGRESO MANUAL EN BODEGA · no movió el kardex</Pildora>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
               <span className="flex-1" />{!r.anulado && (P.compras || P.bodega) && <BotonAnular texto="Anular recepción" onAnular={async m => { await hacer('anular_recepcion_compra', { p_id: r.id, p_motivo: m }, 'Recepción anulada', 'Las entradas del kardex de esa recepción quedaron anuladas.') }} />}</div>
             {ritems.filter(i => i.recepcion_id === r.id).map(i => { const l = lineas.find(x => x.id === i.linea_id); return <p key={i.id}>{fN(i.cantidad)} {l?.unidad} · {l?.descripcion}{i.movimiento_id && <span className="text-emerald-700"> · entrada en el kardex</span>}</p> })}
             {r.observacion && <p className="text-slate-500">{r.observacion}</p>}
