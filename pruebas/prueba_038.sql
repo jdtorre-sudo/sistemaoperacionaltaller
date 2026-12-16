@@ -31,7 +31,7 @@ do $$ declare ok boolean := false; t numeric := (select total from ventas_cotiza
 end $$;
 -- Finalizada: ya no se edita
 select registrar_factura_venta((select id from ventas_cotizaciones), 'FAC-1', current_date, null);
-select finalizar_venta((select id from ventas_cotizaciones), 'GUIA-38', null);
+select finalizar_venta((select id from ventas_cotizaciones), 'GUIA-38', null, 'Venta reportada GUIA-38');
 do $$ declare ok boolean := false; begin
   begin perform guardar_cotizacion_venta(jsonb_build_object('id', (select id from ventas_cotizaciones), 'cliente_id', 'cccccccc-3838-0000-0000-000000000001', 'vehiculo_texto', 'Camión', 'motivo_edicion', 'Otro cambio',
           'lineas', jsonb_build_array(jsonb_build_object('tipo','articulo','articulo_id','aaaaaaaa-3838-0000-0000-000000000001','cantidad',3)))); exception when others then ok := true; end;

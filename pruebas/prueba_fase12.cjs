@@ -60,6 +60,7 @@ let respuesta = ''
   await dlg(pc).locator('label:has-text("Abrir mi correo") input').uncheck(); await dlg(pc).locator('button:has-text("Finalizar venta")').click()
   await pc.waitForSelector('[data-finalizada]:has-text("GR-778899")')
   ok((await pc.locator('[data-finalizada]').innerText()).includes('contabilidad@empresa.com'), 'venta finalizada con la guía de Syscompsa y el correo de descuento')
+  ok((await pc.locator('[data-correo-ref]').innerText()).includes('GR-778899'), 'queda registrado el asunto del correo (se arma solo con la guía)')
   ok(await pc.locator('a:has-text("Reenviar correo de descuento")').getAttribute('href').then(h => h.startsWith('mailto:contabilidad%40empresa.com?subject=')), 'botón para reenviar el correo con el reporte'); await salir(pc)
 
   // ------------------------------------------------ Parados, ficha y cuadrilla (supervisor)

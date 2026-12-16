@@ -262,7 +262,7 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const imprimirCot = () => imprimirDocumento('Cotización de servicios de mantenimiento', c.numero, seccionHtml('Cliente', cliente) + seccionHtml('Detalle', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
     + (c.condiciones ? seccionHtml('Condiciones', `<p>${esc(c.condiciones)}</p><p class="mute">Válida hasta el ${esc(fecha(c.validez_hasta))}.</p>`) : ''), { subtitulo: `Válida hasta el ${fecha(c.validez_hasta)}`, pie: '<div class="firmas"><div>Elaborado por · ' + esc(c.vendedor || '') + '</div><div></div><div>Aceptación del cliente</div></div>' })
   const imprimirFact = () => imprimirDocumento('Solicitud de facturación', c.numero, seccionHtml('Datos para la factura', cliente) + seccionHtml('Detalle a facturar', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
-    + seccionHtml('Control', datosHtml([['Cotización', c.numero], ['Aceptada', c.respuesta_en ? fecha(c.respuesta_en) : ''], ['Descuento aprobado por', c.aprobado_por || (Number(c.descuento) > 0 ? '' : 'sin descuento')], ['OT', c.ot_numero], ['Vendedor', c.vendedor], ['Guía Syscompsa', c.guia_syscompsa], ['Factura Alpwin', c.factura_numero], ['Fecha factura', c.factura_fecha ? fecha(c.factura_fecha) : ''], ['', '']])),
+    + seccionHtml('Control', datosHtml([['Cotización', c.numero], ['Aceptada', c.respuesta_en ? fecha(c.respuesta_en) : ''], ['Descuento aprobado por', c.aprobado_por || (Number(c.descuento) > 0 ? '' : 'sin descuento')], ['OT', c.ot_numero], ['Vendedor', c.vendedor], ['Guía Syscompsa', c.guia_syscompsa], ['Correo del reporte', c.correo_referencia], ['Factura Alpwin', c.factura_numero], ['Fecha factura', c.factura_fecha ? fecha(c.factura_fecha) : ''], ['', '']])),
     { subtitulo: 'Para el área de facturación (emitir en Alpwin)', pie: '<div class="firmas"><div>Ventas</div><div>Aprobación</div><div>Facturación</div></div>' })
   return (
     <Modal titulo={`${c.numero} · ${c.cliente}`} icono="fa-file-invoice-dollar" ancho="max-w-4xl" onCerrar={onCerrar}>
@@ -272,7 +272,8 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
       {c.motivo_rechazo && <Aviso tipo="alerta">El cliente no aceptó: {c.motivo_rechazo}</Aviso>}
       {c.estado === 'finalizada' && <div className="tarjeta p-3 text-xs flex flex-wrap gap-x-6 gap-y-1 border-l-4 border-l-emerald-500" data-finalizada>
         <span><b>Guía Syscompsa:</b> <span className="font-mono">{c.guia_syscompsa}</span></span>{c.factura_numero && <span><b>Factura Alpwin:</b> {c.factura_numero}</span>}
-        <span><b>Reportada para descuento a:</b> {c.correo_descuento || '—'}</span><span className="text-slate-500">Finalizada {c.finalizada_en ? fecha(c.finalizada_en) : ''} · {c.finalizada_por || ''}</span></div>}
+        <span><b>Reportada para descuento a:</b> {c.correo_descuento || '—'}</span>
+        {c.correo_referencia && <span data-correo-ref><b>Correo:</b> {/^https?:\/\//i.test(c.correo_referencia) ? <a className="underline text-industrial-blue" href={c.correo_referencia} target="_blank" rel="noreferrer">abrir el correo</a> : c.correo_referencia}</span>}<span className="text-slate-500">Finalizada {c.finalizada_en ? fecha(c.finalizada_en) : ''} · {c.finalizada_por || ''}</span></div>}
       <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Descripción</th><th className="p-2 text-right">Cant.</th><th className="p-2 text-right">Precio</th><th className="p-2 text-right">Desc.</th><th className="p-2 text-right">P. final</th><th className="p-2 text-right">Subtotal</th>{c.margen_pct != null && <th className="p-2 text-right">Costo</th>}</tr></thead>
         <tbody className="divide-y divide-slate-100">{lineas.map(l => <tr key={l.id}><td className="p-2"><b>{l.descripcion}</b><div className="text-slate-400">{l.linea}{l.horas ? ` · ${fN(l.horas, 2)} h` : ''}</div></td><td className="p-2 text-right">{fN(l.cantidad)}</td><td className="p-2 text-right">{fM(l.precio_lista)}</td>
           <td className="p-2 text-right">{Number(l.descuento_pct) ? `${fN(l.descuento_pct, 1)} %` : ''}</td><td className="p-2 text-right">{fM(l.precio_unitario)}</td><td className="p-2 text-right font-bold">{fM(l.subtotal)}</td>{c.margen_pct != null && <td className="p-2 text-right text-slate-500">{fM(Number(l.costo_unitario) * Number(l.cantidad))}</td>}</tr>)}</tbody></table></div>
@@ -297,32 +298,37 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
       </div>
       {ediciones.length > 0 && <div className="text-xs space-y-1 border-t border-slate-100 pt-2" data-ediciones><p className="text-[10px] font-black uppercase text-slate-400">Historial de cambios (ediciones después de enviada y cambios de IVA)</p>
         {ediciones.map(e => <p key={e.id}><b>{fecha(e.creado_en)}</b> · {e.editado_por} · <span className="text-slate-600">{e.motivo}</span> · total {fM(e.total_antes)} → <b>{fM(e.total_despues)}</b> <span className="text-slate-400">({e.estado})</span></p>)}</div>}
-      {fin && <ModalFinalizar c={c} onCerrar={() => setFin(false)} onListo={async () => { setFin(false); toast('Venta finalizada'); await onCambio() }} />}
+      {fin && <ModalFinalizar c={c} onCerrar={() => setFin(false)} onListo={async aviso => { setFin(false); toast('Venta finalizada', aviso); await onCambio() }} />}
     </Modal>
   )
 }
 
 /** Enlace de correo con el resumen de la venta para que se aplique el descuento. */
+const asuntoVenta = (c: R) => `Venta ${c.numero} · ${c.cliente} · guía ${c.guia_syscompsa || ''}`
 function correoDescuento(c: R, para: string) {
-  const asunto = `Venta ${c.numero} · ${c.cliente} · guía ${c.guia_syscompsa || ''}`
+  const asunto = asuntoVenta(c)
   const cuerpo = [`Buen día,`, ``, `Se reporta la siguiente venta para su descuento:`, ``, `Cotización: ${c.numero}`, `Cliente: ${c.cliente}${c.cliente_ruc ? ` (${c.cliente_ruc})` : ''}`, `Unidad: ${c.vehiculo || ''}`,
     `Guía Syscompsa: ${c.guia_syscompsa || ''}`, ...(c.factura_numero ? [`Factura Alpwin: ${c.factura_numero}`] : []), `Subtotal: ${fM(c.subtotal)}`, c.sin_iva ? `Sin IVA (${c.sin_iva_motivo || ''})` : `IVA: ${fM(c.iva)}`, `Total: ${fM(c.total)}`, ``, `Saludos,`, c.vendedor || ''].join('\n')
   return `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`
 }
 
-function ModalFinalizar({ c, onCerrar, onListo }: { c: R; onCerrar: () => void; onListo: () => Promise<void> }) {
+function ModalFinalizar({ c, onCerrar, onListo }: { c: R; onCerrar: () => void; onListo: (aviso?: string) => Promise<void> }) {
   const msg = useMensaje()
-  const [v, setV] = useState({ guia: '', correo: c.correo_descuento || '', abrir: true })
+  const [v, setV] = useState({ guia: '', correo: c.correo_descuento || '', abrir: true, ref: '' })
+  // el asunto se arma solo con la guía, hasta que la persona lo cambie o pegue el enlace del correo
+  const [refTocado, setRefTocado] = useState(false)
+  const ref = refTocado ? v.ref : asuntoVenta({ ...c, guia_syscompsa: v.guia.trim() })
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => { if (!c.correo_descuento) rpc('parametro_texto', { p_clave: 'venta_correo_descuento', p_defecto: '' }).then(x => setV(z => ({ ...z, correo: z.correo || String(x || '') }))).catch(() => undefined) }, [])
   async function finalizar() {
     msg.limpiar()
     if (!v.guia.trim()) { msg.mal('Escriba el número de guía del Syscompsa.'); return }
+    if (ref.trim().length < 3) { msg.mal('Escriba el asunto del correo con que reportó la venta (o pegue el enlace del correo).'); return }
     setOcupado(true)
     try {
-      await rpc('finalizar_venta', { p_id: c.id, p_guia: v.guia, p_correo: v.correo || null })
+      const r = await rpc('finalizar_venta', { p_id: c.id, p_guia: v.guia, p_correo: v.correo || null, p_correo_ref: ref.trim() }) as R
       if (v.abrir && v.correo.trim()) window.location.href = correoDescuento({ ...c, guia_syscompsa: v.guia.trim() }, v.correo.trim())
-      await onListo()
+      await onListo(r?.otras_con_la_guia ? `La guía ${v.guia.trim()} también está en: ${r.otras_con_la_guia}.` : undefined)
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
   return (
@@ -331,6 +337,8 @@ function ModalFinalizar({ c, onCerrar, onListo }: { c: R; onCerrar: () => void; 
       <p className="text-xs text-slate-500">Con la guía del Syscompsa la venta queda <b>finalizada</b> (cerrada: ya no se edita ni se anula).</p>
       <Campo etiqueta="Número de guía del Syscompsa"><input className="campo-texto" aria-label="Guía Syscompsa" value={v.guia} onChange={e => setV({ ...v, guia: e.target.value })} autoFocus /></Campo>
       <Campo etiqueta="Correo al que se reporta la venta para el descuento"><input type="email" className="campo-texto" aria-label="Correo de descuento" placeholder="ej. contabilidad@empresa.com" value={v.correo} onChange={e => setV({ ...v, correo: e.target.value })} /></Campo>
+      <p className="text-[11px] text-slate-500">La misma guía puede ir en varias ventas.</p>
+      <Campo etiqueta="Asunto del correo con que se reporta (o enlace al correo)"><input className="campo-texto" aria-label="Asunto o enlace del correo" value={ref} onChange={e => { setRefTocado(true); setV({ ...v, ref: e.target.value }) }} placeholder="Asunto del correo, o pegue el enlace del correo enviado" /></Campo>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.abrir} onChange={e => setV({ ...v, abrir: e.target.checked })} />Abrir mi correo con el reporte ya escrito (asunto y detalle de la venta)</label>
       {msg.vista}
     </Modal>
