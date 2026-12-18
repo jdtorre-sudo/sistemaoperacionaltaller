@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import BuscadorChofer from '../components/BuscadorChofer'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { sincronizarSid, tallerFalla, type TurnoSid } from '../lib/sid'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
@@ -41,6 +42,9 @@ export default function NuevaOrden() {
   const [halls, setHalls] = useState<{ descripcion: string; taller: string }[]>([{ descripcion: '', taller: 'mecanica' }])
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // 073: OT abierta desde solicitudes de SID (?sid=id1,id2): vehículo, chofer, prioridad y fallas ya escritas
+  const [params] = useSearchParams()
+  const [turnos, setTurnos] = useState<TurnoSid[]>([])
   // 067: el jefe de montacargas solo abre OT de montacargas; el supervisor, solo de camiones (salvo permiso Montacargas)
   useEffect(() => { cargarCatalogos(true).then(c => {
     const amb = ambienteOT(perfil?.rol, p => tiene(p))
@@ -48,6 +52,24 @@ export default function NuevaOrden() {
     const mc = new Set(c.tipos.filter(t => t.diagrama === 'montacargas').map(t => t.id))
     setCat({ ...c, vehiculos: c.vehiculos.filter(v => mc.has(v.tipo_vehiculo_id) === (amb === 'montacargas')) })
   }).catch(e => setError(mensajeError(e))) }, [])
+  useEffect(() => {
+    const ids = (params.get('sid') || '').split(',').filter(Boolean)
+    if (!cat || !ids.length) return
+    void supabase.from('v_sid_turnos').select('*').in('id', ids).then(({ data, error: e }) => {
+      if (e) return setError(mensajeError(e))
+      const ts = ((data || []) as TurnoSid[]).filter(t => ['nuevo', 'programado'].includes(t.estado))
+      if (!ts.length) return setError('Esas solicitudes de SID ya no están por atender (se abrió la OT, se rechazaron o se cancelaron).')
+      setTurnos(ts)
+      const v = cat.vehiculos.find(x => x.id === ts[0].vehiculo_id)
+      if (v) setVeh(v)
+      const fallas = [...new Set(ts.flatMap(t => t.fallas.map(x => x.trim())).filter(Boolean))]
+      if (fallas.length) setSols(fallas.map(d => ({ descripcion: d, taller_sugerido: tallerFalla(d) })))
+      const pr = ts.some(t => t.prioridad === 'ALTA') ? 'alta' : ts.some(t => t.prioridad === 'MEDIA') ? 'media' : ts.some(t => t.prioridad === 'BAJA') ? 'baja' : ''
+      const acc = ts.map(t => t.accesorios).filter(Boolean)
+      setF(x => ({ ...x, conductor_id: ts.find(t => t.conductor_id)?.conductor_id || x.conductor_id, prioridad: pr || x.prioridad,
+        observaciones: x.observaciones || [`Solicitud de flota (SID) turno ${ts.map(t => t.sid_id).join(', ')}`, acc.length ? `Accesorios faltantes: ${acc.join('; ')}` : ''].filter(Boolean).join('. ') }))
+    })
+  }, [cat])
   useEffect(() => { if (veh?.conductor_asignado_id) setF(x => ({ ...x, conductor_id: x.conductor_id || veh.conductor_asignado_id! })) }, [veh])
 
   if (!tiene('operar_ot')) return <Aviso tipo="alerta">Solo el supervisor (asesor de servicios) o el maestro abren órdenes de trabajo.</Aviso>
@@ -74,9 +96,11 @@ export default function NuevaOrden() {
         fecha_hora: new Date(f.fecha_hora).toISOString(), lectura: veh ? lect : null, combustible: veh ? f.combustible || null : null,
         prioridad: f.prioridad, inmovilizado: f.inmovilizado, observaciones: f.observaciones,
         fabricacion_descripcion: fabricacion ? f.fabricacion_descripcion : null, fabricacion_cantidad: fabricacion ? Number(f.fabricacion_cantidad) || null : null,
-        checklist: veh ? checklist : [], danos: veh ? danos : [], solicitudes: sols.filter(s => s.descripcion.trim()), hallazgos: halls.filter(h => h.descripcion.trim())
+        checklist: veh ? checklist : [], danos: veh ? danos : [], solicitudes: sols.filter(s => s.descripcion.trim()), hallazgos: halls.filter(h => h.descripcion.trim()),
+        sid_turnos: turnos.map(t => t.id)
       } })) as { ot_id: string; ot_numero: string }
       invalidarCatalogos()
+      if (turnos.length) void sincronizarSid({ soloAvisos: true })
       toast('OT abierta', `Se abrió la orden ${r.ot_numero}.`)
       nav(`/ot/${r.ot_id}`)
     } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
@@ -87,6 +111,13 @@ export default function NuevaOrden() {
     <section className="space-y-5">
       <TituloSeccion icono="fa-file-circle-plus" titulo="Nueva orden de trabajo" subtitulo="Segmento 1 (vehículo y recepción) y segmento 2 (solicitud del chofer). Las fotos se agregan en la OT apenas se abre." />
 
+      {turnos.length > 0 && <Aviso tipo="info">
+        <div data-ot-desde-sid><b>Desde la solicitud de flota (SID) {turnos.map(t => `turno ${t.sid_id}`).join(', ')}</b> de {turnos[0].vehiculo_codigo || turnos[0].movil_codigo}.
+          Las fallas del chofer ya están en el segmento 2 (revíselas o quite las que no apliquen). Al abrir, SID queda avisado de que la unidad ingresó.
+          {turnos.some(t => t.km_inspeccion) && <> Km de la inspección: {turnos.map(t => t.km_inspeccion).filter(Boolean).join(', ')} (escriba el del tablero).</>}</div>
+        {turnos.some(t => t.fotos?.length) && <div className="flex flex-wrap gap-1.5 mt-2">{turnos.flatMap(t => t.fotos || []).map((p, i) =>
+          <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.campo || ''}><img src={p.url} alt={p.campo || 'foto'} className="w-16 h-16 object-cover rounded-lg border border-slate-200" /></a>)}</div>}
+      </Aviso>}
       <Bloque n={1} titulo="Vehículo y recepción">
         <Campo etiqueta="Tipo de OT">
           <div className="flex flex-wrap gap-1.5">{TIPOS_OT.map(t => <button type="button" key={t.k} className={chip(f.motivo_ingreso === t.k)} onClick={() => setF({ ...f, motivo_ingreso: t.k })}>{t.n}</button>)}</div>

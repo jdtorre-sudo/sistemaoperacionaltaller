@@ -321,6 +321,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/068_sincronizar_sin_borrado_total.sql` → **Run** (arregla “No se pudo sincronizar · DELETE requires a WHERE clause” en Flota). Para probar: `prueba_068.sql`, y en Flota toque **Sincronizar ahora**.
    Y otra con `base_de_datos/069_compra_ingreso_manual.sql` → **Run** (botón **Ya ingresó a mano en bodega** en la SC para cerrar las que bodega ingresó por Movimientos, sin duplicar el kardex). Para probar: `prueba_069.sql` (después de `preparar_fase9.sql`) y `node pruebas/prueba_069.cjs` (después de `preparar_037.sql`).
    Y otra con `base_de_datos/070_ventas_guia_repetida_correo.sql` → **Run** (la misma guía del Syscompsa en varias ventas, y al finalizar se registra el asunto o enlace del correo). Para probar: `prueba_070.sql`.
+   Y otra con `base_de_datos/071_kardex_saldo_corrido.sql` → **Run** (en Inventarios → Movimientos cada fila muestra el saldo que quedó después de ese movimiento). Para probar: `prueba_071.sql`.
+   Y otra con `base_de_datos/073_sid_turnos.sql` → **Run** (Solicitudes de flota que llegan de SID: inspecciones reprobadas y pedidos del coordinador). Luego configure la conexión (sección *Conexión con SID* más abajo). Para probar: `prueba_073.sql` y `node pruebas/prueba_073_api.mjs`.
    Si ya había corrido 059 o 060 antes, corra también `base_de_datos/060b_permisos_lectura.sql` → **Run** (da permiso de lectura a las tablas nuevas; arregla "permission denied for table planes_mantenimiento" al cargar la receta).
    Y otra con `base_de_datos/047_avisos.sql` → **Run** (campanita de avisos). Para que suene el celular siga `docs/AVISOS_CELULAR.md`. Para probar: `prueba_047.sql`, luego `node pruebas/prueba_047.cjs` y `node pruebas/prueba_avisos_push.mjs`.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
@@ -606,6 +608,25 @@ Para crear usuarios con los roles nuevos (Gerente y Ventas) hay que volver a sub
    - La **retención** sale del tipo de proveedor (Maestros → Proveedores: tipo de contribuyente, bienes o servicios, días de crédito y criticidad A/B/C). **Valide los porcentajes con contabilidad** en *Retenciones*.
    - **Programar pago** → plan de la semana → el maestro o gerente lo **aprueba** → cuando el otro departamento paga, se registra la referencia. *Calendario* con colores por criticidad.
    - El proveedor ve en su portal el estado de sus facturas.
+
+## 3n-b. Conexión con SID (solicitudes de flota, 073)
+
+SID es el sistema de flota de la empresa. Cuando un chofer reprueba la inspección visual, o el coordinador manda una unidad a mantenimiento, SID crea un **turno**. El taller lo recibe en **Flota → Solicitudes de SID**, lo programa o lo rechaza, y abre la OT cuando llega el carro. Cada cambio de la OT se le avisa solo a SID.
+
+1. Corra `base_de_datos/073_sid_turnos.sql` en Supabase (SQL Editor → Run).
+2. En **Cloudflare Pages → su proyecto → Settings → Variables and secrets** agregue (en *Production*):
+   - `SID_URL` = la dirección del servidor de SID, solo el dominio con `https://` (la que le pasó el programador de flota, sin `/taller/api/...`).
+   - `SID_API_KEY` (tipo **Secret**) = la clave de la API de integración que le dé el programador. Si todavía no hay clave, déjela sin poner.
+   - `SID_CRON_CLAVE` (tipo **Secret**) = un texto largo inventado por usted (ej. 30 letras y números al azar).
+   Luego **Deployments → Retry deployment** para que las tome.
+3. En **GitHub → Settings → Secrets and variables → Actions → New repository secret** agregue:
+   - `SITIO_URL` = la dirección de su app (ej. `https://taller-xxx.pages.dev`).
+   - `SID_CRON_CLAVE` = el mismo texto del paso 2.
+   La tarea **Conexion con SID** corre sola cada 10 minutos (también con Actions → Conexion con SID → Run workflow).
+4. Entre como maestro → **Flota y parados → Solicitudes de SID → Conectar SID**. Desde ese momento entran las solicitudes creadas desde hoy (las anteriores no).
+5. Probar: toque **Traer ahora**. Debe decir *Conectado* y la hora de la última consulta. Si sale un error, se ve en el mismo recuadro.
+
+Nunca pegue `SID_API_KEY` ni `SID_CRON_CLAVE` en el chat ni en capturas: van solo en Cloudflare y GitHub.
 
 ## 3o. Manuales
 

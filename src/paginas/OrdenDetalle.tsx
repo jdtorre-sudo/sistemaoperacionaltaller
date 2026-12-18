@@ -1,7 +1,8 @@
 // La OT completa por segmentos (sección 4). Cada segmento es un bloque plegable con su propio estado.
 import { ComprasDeOT } from './Compras'
 import { SegmentoLlantas } from '../components/ot/Llantas'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
@@ -73,6 +74,16 @@ export default function OrdenDetalle() {
     } catch (e) { setError(mensajeError(e)) }
   }
   useEffect(() => { cargar() }, [id])
+  // 073: si la OT viene de una solicitud de SID, cada cambio de estado (o anulación) se avisa a SID enseguida
+  const [sid, setSid] = useState<TurnoSid[]>([])
+  const ultEstado = useRef('')
+  useEffect(() => { void supabase.from('v_sid_turnos').select('*').eq('orden_trabajo_id', id).then(({ data }) => setSid((data || []) as TurnoSid[])) }, [id])
+  useEffect(() => {
+    if (!d) return
+    const e = `${d.ot.id}|${d.ot.estado}|${d.ot.anulado}`
+    if (ultEstado.current && ultEstado.current !== e && sid.length) void sincronizarSid({ soloAvisos: true })
+    ultEstado.current = e
+  }, [d?.ot.estado, d?.ot.anulado, sid.length])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d || !cat) return <Cargando />
   const { ot, trabajos, ctx } = d
@@ -132,6 +143,11 @@ export default function OrdenDetalle() {
         </div>
       </div>
 
+      {sid.length > 0 && <Aviso tipo="info"><div data-ot-sid>
+        <b>Solicitud de flota (SID):</b> {sid.map(t => `turno ${t.sid_id}${t.puntaje != null ? ` · puntaje ${t.puntaje}` : ''}`).join(', ')}. Cada cambio de estado de esta OT se le avisa a SID (el chofer y el coordinador lo ven); al entregarla, el turno se cierra en SID.
+        {sid.some(t => t.fotos?.length) && <div className="flex flex-wrap gap-1.5 mt-2">{sid.flatMap(t => t.fotos || []).map((p, i) =>
+          <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.campo || ''}><img src={p.url} alt={p.campo || 'foto'} loading="lazy" className="w-14 h-14 object-cover rounded-lg border border-slate-200" /></a>)}</div>}
+      </div></Aviso>}
       {/* SEGMENTO 1 */}
       <Segmento n={1} titulo="Recepción: unidad, chofer y hallazgos" icono="fa-truck-front" estado={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? `${sols.filter(x => x.estado === 'pendiente').length + hall.filter(h => h.estado === 'pendiente').length} por atender` : 'Recibido'} tono={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'ok'} abierto={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') || (puede && ot.motivo_ingreso === 'preventivo')}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">

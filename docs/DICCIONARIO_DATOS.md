@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 070. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 073. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -135,6 +135,9 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`respaldos`](#respaldos) — Historial de respaldos semanales y manuales.
 - [`retenciones_config`](#retenciones_config) — Porcentajes de retención en la fuente (renta, sobre la base) y de IVA (sobre el IVA) por tipo de proveedor y concepto. VALIDAR CON CONTABILIDAD.
 - [`saldo_inicial`](#saldo_inicial) — Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo lo escribe la importación.
+- [`sid_config`](#sid_config) — Conexión con SID (073): activo, desde qué fecha entran turnos y resultado de la última consulta.
+- [`sid_eventos`](#sid_eventos) — Cola de avisos del taller a SID (073): vincular, aprobar, rechazar, iniciar, fase, finalizar. Cloudflare (/api/sid) los manda en orden por turno; los errores se reintentan (hasta 8 veces).
+- [`sid_turnos`](#sid_turnos) — Solicitudes de flota (073): turnos del sistema SID (inspección visual reprobada, coordinador). nuevo → programado (SID avisa al chofer) o rechazado → en_ot (OT abierta con las fallas en Solicitud del chofer) → cerrado al entregar.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
 - [`tablero_costo_km`](#tablero_costo_km) — Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
@@ -3078,6 +3081,84 @@ Conteo oficial del 1 de agosto de 2026: línea base del control. Bloqueado; solo
 | `anulado_en` | timestamptz | no |  |
 | `creado_en` | timestamptz | sí |  |
 | `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## sid_config
+
+Conexión con SID (073): activo, desde qué fecha entran turnos y resultado de la última consulta.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | integer | sí |  |
+| `activo` | boolean | sí |  |
+| `desde` | timestamptz | no |  |
+| `ultimo_server_time` | text | no |  |
+| `ultimo_intento` | timestamptz | no |  |
+| `ultimo_ok` | timestamptz | no |  |
+| `ultimo_error` | text | no |  |
+| `ultimo_error_en` | timestamptz | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## sid_eventos
+
+Cola de avisos del taller a SID (073): vincular, aprobar, rechazar, iniciar, fase, finalizar. Cloudflare (/api/sid) los manda en orden por turno; los errores se reintentan (hasta 8 veces).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | bigint | sí |  |
+| `turno_id` | uuid | sí |  |
+| `sid_id` | integer | sí |  |
+| `accion` | text | sí |  |
+| `cuerpo` | jsonb | sí |  |
+| `estado` | text | sí |  |
+| `intentos` | integer | sí |  |
+| `tomado_en` | timestamptz | no |  |
+| `enviado_en` | timestamptz | no |  |
+| `http` | integer | no |  |
+| `respuesta` | text | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+
+## sid_turnos
+
+Solicitudes de flota (073): turnos del sistema SID (inspección visual reprobada, coordinador). nuevo → programado (SID avisa al chofer) o rechazado → en_ot (OT abierta con las fallas en Solicitud del chofer) → cerrado al entregar.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `sid_id` | integer | sí |  |
+| `origen` | text | sí |  |
+| `origen_texto` | text | no |  |
+| `prioridad` | text | no |  |
+| `motivo` | text | no |  |
+| `fecha_solicitud` | timestamptz | no |  |
+| `movil_codigo` | text | no |  |
+| `movil_placa` | text | no |  |
+| `vehiculo_id` | uuid | no |  |
+| `chofer_nombre` | text | no |  |
+| `chofer_telefono` | text | no |  |
+| `conductor_id` | uuid | no |  |
+| `solicitante` | text | no |  |
+| `puntaje` | integer | no |  |
+| `km_inspeccion` | numeric | no |  |
+| `fallas` | text[] | sí |  |
+| `fallas_conductor` | text[] | sí |  |
+| `accesorios` | text | no |  |
+| `fotos` | jsonb | sí |  |
+| `estado_sid` | text | no |  |
+| `fase_sid` | text | no |  |
+| `estado` | text | sí |  |
+| `hora_programada` | timestamptz | no |  |
+| `programado_por` | uuid | no |  |
+| `programado_en` | timestamptz | no |  |
+| `observacion` | text | no |  |
+| `rechazo_motivo` | text | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `datos` | jsonb | no |  |
+| `recibido_en` | timestamptz | sí |  |
+| `actualizado_sid_en` | timestamptz | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 

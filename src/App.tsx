@@ -189,6 +189,7 @@ export default function App() {
             <Route path="/ventas/:pestana" element={<Ventas />} />
             <Route path="/flota" element={<Flota />} />
             <Route path="/flota/v/:pestana" element={<Flota />} />
+            <Route path="/flota/solicitudes" element={<Navigate to="/flota/v/solicitudes" replace />} />
             <Route path="/flota/:id" element={<Flota />} />
             <Route path="/tablero-dia" element={<TableroDia />} />
             <Route path="/manual" element={<Manual />} />
