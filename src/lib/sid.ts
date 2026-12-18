@@ -24,12 +24,12 @@ export const ORIGEN_SID: Record<string, string> = {
 export const tallerFalla = (t: string) => /(soldad|carrocer|compuerta|baranda|plataforma|piso del|furg|chapa)/i.test(t) ? 'soldadura' : 'mecanica'
 
 /** Pide a Cloudflare que mande los avisos pendientes a SID y traiga turnos nuevos. No falla nunca (es de fondo). */
-export async function sincronizarSid(opc: { forzar?: boolean; soloAvisos?: boolean } = {}): Promise<{ ok: boolean; mensaje?: string; turnos?: { nuevos?: number; error?: string } }> {
+export async function sincronizarSid(opc: { forzar?: boolean; soloAvisos?: boolean; forzarFlota?: boolean } = {}): Promise<{ ok: boolean; mensaje?: string; turnos?: { nuevos?: number; error?: string }; flota?: { error?: string; unidades?: number } }> {
   try {
     const { data } = await supabase.auth.getSession()
     if (!data.session) return { ok: false }
     const r = await fetch('/api/sid', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
-      body: JSON.stringify({ forzar: !!opc.forzar, solo_avisos: !!opc.soloAvisos }) })
+      body: JSON.stringify({ forzar: !!opc.forzar, solo_avisos: !!opc.soloAvisos, forzar_flota: !!opc.forzarFlota }) })
     const d = await r.json().catch(() => ({}))
     return { ok: r.ok, ...d }
   } catch { return { ok: false, mensaje: 'Sin conexión con el servidor.' } }

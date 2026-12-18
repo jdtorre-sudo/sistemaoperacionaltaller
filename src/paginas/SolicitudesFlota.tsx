@@ -45,7 +45,13 @@ export default function SolicitudesFlota() {
       if (maestro) setFallidos(ok(await supabase.from('sid_eventos').select('id, sid_id, accion, intentos, http, respuesta, creado_en').eq('estado', 'fallido').order('id').limit(50)) as any[])
     } catch (e) { msg.mal(mensajeError(e)) }
   }
-  async function traer(forzar = false) { await sincronizarSid({ forzar }); await cargar() }
+  async function traer(forzar = false) {
+    const r = await sincronizarSid({ forzar })
+    if (forzar && !r.ok) msg.mal(`No se pudo conectar con SID: ${r.mensaje || 'la función /api/sid no respondió. Revise las variables en Cloudflare (SID_URL) y vuelva a publicar.'}`)
+    else if (forzar && r.turnos?.error) msg.mal(r.turnos.error)
+    else if (forzar) msg.limpiar()
+    await cargar()
+  }
   useEffect(() => {
     void cargar().then(() => traer())
     const i = setInterval(() => { void traer() }, 60000)

@@ -1,6 +1,8 @@
-// Cloudflare Pages Function: conexión con SID (sistema de flota de la empresa), script 073.
+// Cloudflare Pages Function: conexión con SID (sistema de flota de la empresa), scripts 073 y 074.
 //  1) Manda a SID la cola de avisos del taller (sid_eventos): vincular, aprobar, rechazar, iniciar, fase, finalizar.
 //  2) Trae los turnos nuevos o cambiados (inspección visual reprobada, coordinador) y los guarda (sid_recibir_turnos).
+//  3) (074) Trae las unidades (km, chofer) cada 10 min de 06:00 a 23:00 o si alguien tocó "Sincronizar ahora"
+//     y las guarda con sincronizar_flota_nube. Así ya no hace falta la PC de la oficina.
 // La llaman: la app (cualquier usuario con sesión, al abrir Solicitudes de flota y después de cambiar una OT)
 // y la tarea de GitHub cada 10 minutos (encabezado X-Clave-Cron). La base decide si toca traer turnos (máx. cada 40 s).
 // Variables en Cloudflare Pages > Settings > Variables:
@@ -12,6 +14,7 @@
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8' } })
 const clavePublica = env => env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY
 const RUTA = '/taller/api/v1/integracion'
+const RUTA_UNIDADES = '/taller/api/v1/flota/unidades/'
 
 async function rpc(env, funcion, cuerpo = {}) {
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
@@ -26,24 +29,25 @@ async function rpc(env, funcion, cuerpo = {}) {
   return d
 }
 
-function base(env) {
+function dominio(env) {
   const u = String(env.SID_URL || '').trim().replace(/\/+$/, '')
   const i = u.indexOf('/taller/api')
-  return (i > 0 ? u.slice(0, i) : u) + RUTA
+  return i > 0 ? u.slice(0, i) : u
 }
+const base = env => dominio(env) + RUTA
 
-async function llamarSid(env, metodo, ruta, cuerpo) {
+async function llamarSid(env, metodo, ruta, cuerpo, completa = false) {
   const ctl = new AbortController()
   const t = setTimeout(() => ctl.abort(), 20000)
   const h = { Accept: 'application/json', 'User-Agent': 'TallerDistrilogico' }
   if (env.SID_API_KEY) h.Authorization = `Bearer ${env.SID_API_KEY}`
   if (cuerpo) h['Content-Type'] = 'application/json'
   try {
-    const r = await fetch(base(env) + ruta, { method: metodo, headers: h, body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: ctl.signal })
+    const r = await fetch(completa ? ruta : base(env) + ruta, { method: metodo, headers: h, body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: ctl.signal })
     const texto = await r.text()
     let d = null
     try { d = JSON.parse(texto) } catch { /* sin JSON */ }
-    return { ok: r.ok, http: r.status, d, texto: texto.slice(0, 1000) }
+    return { ok: r.ok, http: r.status, d, texto: completa && r.ok ? '' : texto.slice(0, 1000) }
   } catch (e) {
     return { ok: false, http: 0, d: null, texto: e.name === 'AbortError' ? 'SID no respondió en 20 s' : String(e.message || e) }
   } finally { clearTimeout(t) }
@@ -100,6 +104,20 @@ async function traerTurnos(env, forzar) {
   return { activo: true, leidos: turnos.length, ...res }
 }
 
+// 3) Unidades de la flota (074): la misma API que leía la PC de la oficina
+async function traerFlota(env, forzar) {
+  const toca = await rpc(env, 'flota_nube_debe', { p_forzar: !!forzar })
+  if (!toca) return { omitido: 'no toca' }
+  const r = await llamarSid(env, 'GET', dominio(env) + RUTA_UNIDADES, null, true)
+  if (!r.ok || r.d?.status !== 'ok' || !Array.isArray(r.d?.unidades) || !r.d.unidades.length) {
+    const msg = `La API de unidades respondió ${r.http || 'sin conexión'}${r.texto ? ': ' + r.texto.slice(0, 200) : ''}`
+    await rpc(env, 'flota_nube_error', { p_error: msg })
+    return { error: msg }
+  }
+  const res = await rpc(env, 'sincronizar_flota_nube', { p: r.d })
+  return { unidades: r.d.unidades.length, nuevas: res?.nuevas, km: res?.km_actualizados }
+}
+
 export async function onRequestPost({ request, env }) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ mensaje: 'Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Cloudflare.' }, 500)
   if (!env.SID_URL) return json({ mensaje: 'Falta configurar SID_URL (dirección de SID) en Cloudflare.' }, 500)
@@ -109,9 +127,11 @@ export async function onRequestPost({ request, env }) {
   try {
     const avisos = await mandarAvisos(env, 15000)
     const turnos = p.solo_avisos ? { omitido: 'solo avisos' } : await traerTurnos(env, p.forzar)
+    let flota = { omitido: 'solo avisos' }
+    if (!p.solo_avisos) { try { flota = await traerFlota(env, p.forzar_flota) } catch (e) { flota = { error: String(e.message || e) } } }
     // Lo recibido puede dejar avisos nuevos (vincular): se mandan de una vez
     const avisos2 = turnos.nuevos ? await mandarAvisos(env, 8000) : { enviados: 0, errores: 0 }
-    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos })
+    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos, flota })
   } catch (e) {
     try { await rpc(env, 'sid_registrar_error', { p_error: String(e.message || e) }) } catch { /* sin base */ }
     return json({ mensaje: String(e.message || e) }, 500)

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { rpc } from '../lib/personal'
+import { sincronizarSid } from '../lib/sid'
 import { useSesion } from '../lib/sesion'
 import { fechaHora } from '../lib/formato'
 import { Pildora, useToast } from './ui'
@@ -35,11 +36,15 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
   const u = lista[0]
   // La PC pregunta cada minuto: si preguntó hace menos de 3 minutos, está prendida
   const pcConectada = pc?.ultima_consulta && Date.now() - new Date(pc.ultima_consulta).getTime() < 3 * 60000
+  // 074: Cloudflare trae la flota por internet; si lo hizo en los últimos 30 minutos, la PC ya no hace falta
+  const nubeOk = pc?.nube_ultimo_ok && Date.now() - new Date(pc.nube_ultimo_ok).getTime() < 30 * 60000
+  const nubeError = pc?.nube_ultimo_error && (!pc.nube_ultimo_ok || new Date(pc.nube_ultimo_error_en) > new Date(pc.nube_ultimo_ok))
 
-  /** Deja un pedido; la PC de la oficina lo ve en menos de 1 minuto y sincroniza. */
+  /** Deja un pedido y pide a Cloudflare que traiga la flota ya (074); si no puede, la PC lo ve en menos de 1 minuto. */
   async function sincronizarAhora() {
     try { await rpc('pedir_sincronizacion_flota', {}) } catch (e) { toast('No se pudo pedir', (e as Error).message, 'alerta'); return }
-    toast('Pedido enviado', 'La PC de la oficina sincroniza en menos de 1 minuto. Espere aquí.')
+    toast('Sincronizando', 'Trayendo las unidades del sistema de flota. Espere aquí.')
+    void sincronizarSid({ forzarFlota: true })
     setEsperando(true)
     const desde = Date.now(), antes = u?.id
     window.clearInterval(reloj.current)
@@ -51,7 +56,7 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
         toast('Flota sincronizada', `${nueva.total} unidades · ${nueva.km_actualizados} km · ${nueva.cambios_chofer} cambios de chofer`)
       } else if (Date.now() - desde > 150000) {
         window.clearInterval(reloj.current); setEsperando(false); leerPc()
-        toast('La PC no respondió', 'Revise que la PC de la oficina esté prendida, con la sesión de Windows abierta y con internet.', 'alerta')
+        toast('No llegaron los datos', 'Revise el recuadro: si dice un error de la API de unidades, avise a sistemas. Si usa la PC de la oficina, revise que esté prendida y con internet.', 'alerta')
       }
     }, 5000)
   }
@@ -79,15 +84,18 @@ export default function SincronizacionFlota({ onListo }: { onListo?: () => void 
           <i className={`fa-solid fa-rotate ${esperando ? 'fa-spin' : ''}`} />{esperando ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
       </summary>
       <div className="mt-2 space-y-2">
-        {pc && <p data-estado-pc>{pcConectada
+        {pc && (nubeOk || nubeError) && <p data-estado-nube>{nubeOk
+          ? <><Pildora tipo="ok">Por internet (sin PC)</Pildora> <span className="text-slate-500">última vez {fechaHora(pc.nube_ultimo_ok)}</span></>
+          : <><Pildora tipo="mal">Error al traer por internet</Pildora> <span className="text-slate-500">{fechaHora(pc.nube_ultimo_error_en)}: {pc.nube_ultimo_error}</span></>}</p>}
+        {pc && !nubeOk && <p data-estado-pc>{pcConectada
           ? <><Pildora tipo="ok">PC de la oficina conectada</Pildora> <span className="text-slate-500">revisó por última vez {fechaHora(pc.ultima_consulta)}</span></>
           : <><Pildora tipo="alerta">PC de la oficina sin conexión</Pildora> <span className="text-slate-500">{pc.ultima_consulta ? `última señal ${fechaHora(pc.ultima_consulta)}` : 'todavía no ha dado señal'} · fuera de 06:00 a 23:00 es normal</span></>}</p>}
-        <p className="text-slate-500">Cada 10 minutos (6:00 a 23:00) la PC de la oficina trae del sistema de flota: unidades nuevas, placas, datos, <b>kilometraje</b>, <b>chofer asignado</b> y su WhatsApp, y el <b>estado de flota</b> (informativo). El estado del taller (en taller, parada) lo sigue llevando el taller. Nada se borra. Con <b>Sincronizar ahora</b> no hay que esperar: la PC lo hace en menos de 1 minuto.</p>
+        <p className="text-slate-500">Cada 10 minutos (6:00 a 23:00) se trae del sistema de flota (por internet desde el script 074; antes, la PC de la oficina): unidades nuevas, placas, datos, <b>kilometraje</b>, <b>chofer asignado</b> y su WhatsApp, y el <b>estado de flota</b> (informativo). El estado del taller (en taller, parada) lo sigue llevando el taller. Nada se borra. Con <b>Sincronizar ahora</b> no hay que esperar.</p>
         {u?.detalle?.nuevas?.length > 0 && <p><b>Nuevas:</b> {u.detalle.nuevas.join(', ')}</p>}
         {u?.detalle?.cambio_chofer?.length > 0 && <p><b>Cambio de chofer:</b> {u.detalle.cambio_chofer.join(', ')}</p>}
         {u?.detalle?.no_vinieron?.length > 0 && <p className="text-industrial-red"><b>Ya no vienen en el sistema de flota:</b> {u.detalle.no_vinieron.join(', ')} (revise si se vendieron o dieron de baja).</p>}
         <table className="w-full"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="text-left">Fecha</th><th className="text-left">Origen</th><th className="text-right">Unidades</th><th className="text-right">Nuevas</th><th className="text-right">Km</th><th className="text-right">Chofer</th></tr></thead>
-          <tbody>{lista.map(x => <tr key={x.id} className="border-t border-slate-100"><td className="py-1">{fechaHora(x.creado_en)}</td><td>{x.origen === 'archivo' ? 'Archivo' : x.origen === 'pc' ? 'PC de la oficina' : 'Automática'}</td><td className="text-right">{x.total}</td><td className="text-right">{x.nuevas}</td><td className="text-right">{x.km_actualizados}</td><td className="text-right">{x.cambios_chofer}</td></tr>)}</tbody></table>
+          <tbody>{lista.map(x => <tr key={x.id} className="border-t border-slate-100"><td className="py-1">{fechaHora(x.creado_en)}</td><td>{x.origen === 'archivo' ? 'Archivo' : x.origen === 'pc' ? 'PC de la oficina' : 'Por internet'}</td><td className="text-right">{x.total}</td><td className="text-right">{x.nuevas}</td><td className="text-right">{x.km_actualizados}</td><td className="text-right">{x.cambios_chofer}</td></tr>)}</tbody></table>
         {perfil?.rol === 'maestro' && <label className="btn-gris w-fit cursor-pointer"><i className={`fa-solid ${ocupado ? 'fa-spinner fa-spin' : 'fa-file-arrow-up'}`} />Cargar a mano el archivo de la API (.json)
           <input type="file" accept=".json,.txt,application/json" className="hidden" aria-label="Archivo de la API de flota" disabled={ocupado} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void subir(f) }} /></label>}
         {perfil?.rol === 'maestro' && <ClavePc />}
