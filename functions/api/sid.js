@@ -1,10 +1,10 @@
 // Cloudflare Pages Function: conexión con SID (sistema de flota de la empresa), scripts 073 y 074.
 //  1) Manda a SID la cola de avisos del taller (sid_eventos): vincular, aprobar, rechazar, iniciar, fase, finalizar.
 //  2) Trae los turnos nuevos o cambiados (inspección visual reprobada, coordinador) y los guarda (sid_recibir_turnos).
-//  3) (074) Trae las unidades (km, chofer) cada 10 min de 06:00 a 23:00 o si alguien tocó "Sincronizar ahora"
+//  3) (074) Trae las unidades (km, chofer) cada 5 min de 06:00 a 23:00 (075) o si alguien tocó "Sincronizar ahora"
 //     y las guarda con sincronizar_flota_nube. Así ya no hace falta la PC de la oficina.
 // La llaman: la app (cualquier usuario con sesión, al abrir Solicitudes de flota y después de cambiar una OT)
-// y la tarea de GitHub cada 10 minutos (encabezado X-Clave-Cron). La base decide si toca traer turnos (máx. cada 40 s).
+// y la tarea de GitHub cada 5 minutos (encabezado X-Clave-Cron). La base decide si toca traer turnos (máx. cada 40 s).
 // Variables en Cloudflare Pages > Settings > Variables:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (ya existen)
 //   SID_URL        dirección de SID (solo el dominio, ej. https://servidor-de-flota)

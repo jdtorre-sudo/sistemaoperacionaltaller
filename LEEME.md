@@ -324,6 +324,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/071_kardex_saldo_corrido.sql` → **Run** (en Inventarios → Movimientos cada fila muestra el saldo que quedó después de ese movimiento). Para probar: `prueba_071.sql`.
    Y otra con `base_de_datos/073_sid_turnos.sql` → **Run** (Solicitudes de flota que llegan de SID: inspecciones reprobadas y pedidos del coordinador). Luego configure la conexión (sección *Conexión con SID* más abajo). Para probar: `prueba_073.sql` y `node pruebas/prueba_073_api.mjs`.
    Y otra con `base_de_datos/074_flota_desde_la_nube.sql` → **Run** (la flota —unidades, km y choferes— llega por internet con la misma conexión de SID; ya no hace falta la PC de la oficina). Necesita `SID_URL` en Cloudflare (sección *Conexión con SID*). Para probar: `node pruebas/prueba_074.mjs`, y en Flota → Sistema de flota toque **Sincronizar ahora**: debe decir *Por internet (sin PC)*.
+   Y otra con `base_de_datos/075_flota_cada_5_minutos.sql` → **Run** (la flota y las solicitudes de SID se actualizan cada 5 minutos). Suba también `.github/workflows/sid-turnos.yml` (viene en el zip).
    Si ya había corrido 059 o 060 antes, corra también `base_de_datos/060b_permisos_lectura.sql` → **Run** (da permiso de lectura a las tablas nuevas; arregla "permission denied for table planes_mantenimiento" al cargar la receta).
    Y otra con `base_de_datos/047_avisos.sql` → **Run** (campanita de avisos). Para que suene el celular siga `docs/AVISOS_CELULAR.md`. Para probar: `prueba_047.sql`, luego `node pruebas/prueba_047.cjs` y `node pruebas/prueba_avisos_push.mjs`.
 5. Configure las fotos (paso 3b) y vuelva a publicar la app en Cloudflare (**Deployments → Retry deployment**) si no se publicó sola.
@@ -623,10 +624,10 @@ SID es el sistema de flota de la empresa. Cuando un chofer reprueba la inspecci�
 3. En **GitHub → Settings → Secrets and variables → Actions → New repository secret** agregue:
    - `SITIO_URL` = la dirección de su app (ej. `https://taller-xxx.pages.dev`).
    - `SID_CRON_CLAVE` = el mismo texto del paso 2.
-   La tarea **Conexion con SID** corre sola cada 10 minutos (también con Actions → Conexion con SID → Run workflow).
+   La tarea **Conexion con SID** corre sola cada 5 minutos (también con Actions → Conexion con SID → Run workflow).
 4. Entre como maestro → **Flota y parados → Solicitudes de SID → Conectar SID**. Desde ese momento entran las solicitudes creadas desde hoy (las anteriores no).
 5. Probar: toque **Traer ahora**. Debe decir *Conectado* y la hora de la última consulta. Si sale un error, se ve en el mismo recuadro (por ejemplo, si falta `SID_URL` o no se volvió a publicar en Cloudflare).
-6. Con el script 074, la misma conexión trae la flota (unidades, km y choferes) cada 10 minutos: en Flota → Unidades → *Sistema de flota de la empresa* debe salir **Por internet (sin PC)**. Desde ahí la PC de la oficina ya no hace falta.
+6. Con el script 074, la misma conexión trae la flota (unidades, km y choferes) cada 5 minutos (script 075): en Flota → Unidades → *Sistema de flota de la empresa* debe salir **Por internet (sin PC)**. Desde ahí la PC de la oficina ya no hace falta.
 
 Nunca pegue `SID_API_KEY` ni `SID_CRON_CLAVE` en el chat ni en capturas: van solo en Cloudflare y GitHub.
 
