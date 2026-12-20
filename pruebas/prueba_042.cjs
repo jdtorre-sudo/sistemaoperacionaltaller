@@ -45,12 +45,12 @@ async function firmar(p, lienzo) { await lienzo.scrollIntoViewIfNeeded(); const 
   const ot = sql("select id from ordenes_trabajo where id_local = '42420000-0000-0000-0000-0000000000c1'")
   const tec = sql("select id from tecnicos where usuario_id = '22222222-2222-2222-2222-222222222222'")
   sql(`set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111'; set role authenticated; select guardar_trabajo(jsonb_build_object('orden_trabajo_id', '${ot}', 'intervencion_id', (select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = 'mecanica' and i.horas_estandar = 2 limit 1), 'cantidad', 6, 'origen', 'chofer', 'solicitud_id', (select id from ot_solicitudes where orden_trabajo_id = '${ot}' limit 1), 'tecnicos', jsonb_build_array(jsonb_build_object('tecnico_id', '${tec}'))))`)
-  await pc.goto(BASE + '#/ot/' + ot); await pc.waitForSelector('[data-excede]')
+  await pc.goto(BASE + '#/ot/' + ot + '?pestana=MO'); await pc.waitForSelector('[data-excede]')
   ok((await pc.locator('[data-excede]').innerText()).includes('se reconoce 2:00'), 'la OT avisa que pasó el estándar sin novedad y reconoce solo 2:00')
   await pc.screenshot({ path: `${SALIDA}/02_tope.png`, fullPage: true })
 
   // 4. Acta de entrega: sin chofer ni km, solo checklist y la firma de quien entrega → pasa a control de calidad
-  const ae = pc.locator('[data-segmento="AE"]'); if (await ae.getAttribute('open') === null) await ae.locator('summary').click()
+  await pc.click('[data-tab="AE"]'); await pc.waitForSelector('[data-segmento="AE"]'); const ae = pc.locator('[data-segmento="AE"]')
   await ae.locator('button:has-text("Registrar acta de entrega")').click()
   await dlg(pc).locator('button:has-text("Marcar todo OK")').click()
   await dlg(pc).locator('button:has-text("Firmar y guardar")').click(); await pc.waitForSelector('text=Falta la firma'); ok(true, 'sin firma no se guarda')

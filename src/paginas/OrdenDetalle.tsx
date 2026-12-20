@@ -1,13 +1,16 @@
-// La OT completa por segmentos (sección 4). Cada segmento es un bloque plegable con su propio estado.
+// La OT completa (sección 4). 077: es una ventana como la del Innova: cabecera con los datos y totales, y pestañas.
 import { ComprasDeOT } from './Compras'
 import { SegmentoLlantas } from '../components/ot/Llantas'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useFiltroUrl } from '../lib/navegacion'
+import { fM } from '../lib/inventario'
+import { ModalAgregarTrabajo, type Origen } from '../components/ot/AgregarTrabajo'
 import { enlaceWaTexto, sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
-import { ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
+import { COMBUSTIBLE, ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
 import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, TIPOS_OT, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
@@ -21,21 +24,6 @@ import ModalReceta from '../components/ot/Receta'
 import LineasVentas from '../components/ot/LineasVentas'
 import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
 import { ModalEditarTrabajo, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, type ContextoOT } from '../components/ot/Trabajos'
-
-function Segmento({ n, titulo, icono, estado, tono = 'neutro', abierto = true, children }: { n: number | string; titulo: string; icono: string; estado?: string; tono?: TonoInsignia; abierto?: boolean; children: ReactNode }) {
-  return (
-    <details open={abierto} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group" data-segmento={n}>
-      <summary className="px-5 py-3 bg-slate-50/70 flex items-center gap-3 cursor-pointer list-none">
-        <span className="w-7 h-7 rounded-lg bg-industrial-navy text-white text-[11px] font-black flex items-center justify-center shrink-0">{n}</span>
-        <i className={`fa-solid ${icono} text-industrial-red`} />
-        <h3 className="font-bold text-slate-800 text-sm flex-1">{titulo}</h3>
-        {estado && <Pildora tipo={tono}>{estado}</Pildora>}
-        <i className="fa-solid fa-chevron-down text-slate-400 text-xs group-open:rotate-180 transition-transform" />
-      </summary>
-      <div className="p-5 border-t border-slate-200 space-y-4">{children}</div>
-    </details>
-  )
-}
 
 interface Datos {
   ot: FilaOT & Record<string, any>; trabajos: Trabajo[]; imprevistos: Imprevisto[]; ctx: ContextoOT
@@ -84,6 +72,14 @@ export default function OrdenDetalle() {
     if (ultEstado.current && ultEstado.current !== e && sid.length) void sincronizarSid({ soloAvisos: true })
     ultEstado.current = e
   }, [d?.ot.estado, d?.ot.anulado, sid.length])
+  // 077: pestaña abierta (queda en la dirección) y totales de la cabecera
+  const [pestana, setPestana] = useFiltroUrl('pestana', perfil?.rol === 'ventas' ? '$' : tiene('bodega') && !opera ? '6' : '1')
+  const [agregar, setAgregar] = useState<Origen | null>(null)
+  const [costos, setCostos] = useState<Record<string, any> | null>(null)
+  useEffect(() => {
+    if (!d || !tiene('ver_costos')) return
+    void supabase.from('v_ot_costos').select('*').eq('orden_trabajo_id', id).maybeSingle().then(r => setCostos(r.data as any))
+  }, [d, id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d || !cat) return <Cargando />
   const { ot, trabajos, ctx } = d
@@ -108,83 +104,152 @@ export default function OrdenDetalle() {
     return ab ? { t: `${l.length - ab}/${l.length} cerrados`, tono: 'alerta' as TonoInsignia } : { t: `${l.length} cerrados`, tono: 'ok' as TonoInsignia }
   }
 
+  // 077: la OT es una ventana con pestañas (como el Innova). Cada pestaña guarda la clave del antiguo segmento.
+  const pendSol = sols.filter(x => x.estado === 'pendiente').length, pendHall = hall.filter(h => h.estado === 'pendiente').length
+  const pendNov = d.imprevistos.filter(i => !i.anulado && i.estado === 'pendiente').length
+  const conVentas = tiene('ventas') || tiene('lineas_ot') || tiene('operar_ot') || tiene('ver_costos')
+  const PESTANAS: { k: string; n: string; i: string; c?: number | string; alerta?: boolean; si?: boolean }[] = [
+    { k: '1', n: 'Datos', i: 'fa-truck-front' },
+    { k: 'S', n: 'Solicitudes y hallazgos', i: 'fa-comment-dots', c: sols.length + hall.length || undefined, alerta: pendSol + pendHall > 0 },
+    { k: 'MO', n: 'Mano de obra', i: 'fa-screwdriver-wrench', c: activos.length || undefined, alerta: activos.some(t => t.estado === 'pendiente' || t.estado === 'en_proceso') },
+    { k: '6', n: 'Repuestos', i: 'fa-boxes-stacked' },
+    { k: '7', n: 'Terceros', i: 'fa-handshake' },
+    { k: 'FR', n: 'Fricción', i: 'fa-compact-disc' },
+    { k: 'LL', n: 'Llantas', i: 'fa-circle-dot', si: !!ot.vehiculo_id },
+    { k: '!', n: 'Novedades', i: 'fa-triangle-exclamation', c: pendNov || undefined, alerta: pendNov > 0 },
+    { k: '8', n: 'Obs. técnicos', i: 'fa-user-pen', c: d.observaciones.filter(o => !o.anulado).length || undefined },
+    { k: '$', n: 'Ventas', i: 'fa-hand-holding-dollar', si: conVentas },
+    { k: 'AE', n: 'Acta de entrega', i: 'fa-file-signature' },
+    { k: 'QC', n: 'Calidad', i: 'fa-clipboard-check' },
+    { k: '✓', n: 'Cierre y costos', i: 'fa-lock' }
+  ].filter(x => x.si !== false)
+  const actual = PESTANAS.some(x => x.k === pestana) ? pestana : '1'
+  const chofer = cat.conductores.find(c => c.id === ot.conductor_id) as any
+  const telChofer = chofer?.telefono_wa || chofer?.telefono || sid.find(t => t.chofer_telefono)?.chofer_telefono || ''
+  const nivelComb = Math.max(0, COMBUSTIBLE.indexOf(ot.combustible || ''))
+  const Dato = ({ k, children, ancho = '' }: { k: string; children: ReactNode; ancho?: string }) => (
+    <div className={'min-w-0 ' + ancho}><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight">{k}</p>
+      <div className="mt-0.5 bg-white border border-slate-300 rounded-md px-2 py-1 text-xs font-bold text-slate-800 truncate min-h-[26px] flex items-center gap-1">{children}</div></div>
+  )
+  const total = (a: string, b: string) => Number(costos?.[a] || 0) + Number(costos?.[b] || 0)
+
   return (
-    <section className="space-y-5">
-      {/* CABECERA */}
-      <div className="bg-industrial-navy text-white rounded-2xl p-4 flex flex-col md:flex-row md:items-center gap-3 border-b-4 border-industrial-red">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{ot.numero}</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-industrial-red/20 text-red-300 border border-industrial-red/30 uppercase">{nombreTipoOT(ot.motivo_ingreso)}</span>
-            {!cerrada && ['supervisor', 'gerente', 'maestro'].includes(perfil?.rol || '') && ot.motivo_ingreso !== 'fabricacion' && <button type="button" data-cambiar-tipo onClick={() => setModal('tipo')} className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-600 text-slate-300 hover:bg-slate-700"><i className="fa-solid fa-pen mr-1" />Cambiar tipo</button>}
-            {ot.inmovilizado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">INMOVILIZADO</span>}
-            {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
-          </div>
-          <h2 className="text-lg font-bold mt-1 truncate"><i className="fa-solid fa-truck-front mr-2 text-slate-400" />{tituloOT(ot)}</h2>
-          <p className="text-xs text-slate-400">Ingreso {fechaHora(ot.fecha_apertura)} · {cerrada ? (ot.anulado ? 'Anulada' : `Cerrada ${fechaHora(ot.fecha_cierre)}`) : `Vehículo parado ${duracion(ot.horas_parado_actual)}`} · {horasTxt(ot.horas_estandar)} estándar</p>
-        </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          {puede ? (
-            <select aria-label="Estado de la OT" className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold" value={ot.estado}
-              onChange={e => accion(() => supabase.rpc('cambiar_estado_ot', { p_ot: ot.id, p_estado: e.target.value, p_comentario: null }), 'Estado actualizado', `La OT pasó a “${nombreEstado(e.target.value)}”.`)}>
-              {ESTADOS_OT.map(x => <option key={x.k} value={x.k}>{x.n}</option>)}
-            </select>
-          ) : <span className="px-3 py-1.5 rounded-xl font-bold text-xs bg-slate-800 border border-slate-700">{ot.anulado ? 'ANULADA' : nombreEstado(ot.estado).toUpperCase()}</span>}
-          <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-300" title="Fecha prometida de entrega (para OT atrasadas y cumplimiento)">
-            Compromiso
-            {puede ? <input type="date" aria-label="Fecha de compromiso" className="bg-slate-800 border border-slate-700 rounded-xl px-2 py-1.5 text-xs font-bold text-white" value={ot.fecha_compromiso || ''}
-                onChange={e => accion(() => supabase.rpc('fijar_fecha_compromiso', { p_ot: ot.id, p_fecha: e.target.value || null }), 'Fecha de compromiso guardada')} />
-              : <span className="text-white">{ot.fecha_compromiso ? fecha(ot.fecha_compromiso) : '—'}</span>}
-          </label>
-          {puede && <>
-            <Link to={`/ambiente/mecanica?ot=${ot.id}`} className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-xl text-xs font-bold border border-slate-600"><i className="fa-solid fa-screwdriver-wrench mr-1" />Mecánica</Link>
-            <Link to={`/ambiente/soldadura?ot=${ot.id}`} className="bg-industrial-red hover:bg-industrial-darkred px-3 py-2 rounded-xl text-xs font-bold"><i className="fa-solid fa-fire-flame-curved mr-1" />Soldadura</Link>
-          </>}
-        </div>
+    <section className="space-y-0 bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden" data-ventana-ot>
+      {/* BARRA DE TÍTULO DE LA VENTANA */}
+      <div className="bg-industrial-navy text-white px-4 py-2.5 flex flex-wrap items-center gap-2 border-b-4 border-industrial-red">
+        <i className="fa-solid fa-clipboard-list text-industrial-red" />
+        <h2 className="font-bold text-sm">Orden de trabajo <span className="font-mono">{ot.numero}</span> · {tituloOT(ot)}</h2>
+        {ot.inmovilizado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">INMOVILIZADO</span>}
+        {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
+        {sid.length > 0 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40">SID turno {sid.map(t => t.sid_id).join(', ')}</span>}
+        <span className="flex-1" />
+        <span className={'px-2.5 py-1 rounded-lg font-bold text-[11px] ' + (ot.anulado ? 'bg-red-700' : cerrada ? 'bg-emerald-700' : 'bg-amber-500 text-slate-900')}>{ot.anulado ? 'ANULADA' : nombreEstado(ot.estado).toUpperCase()}</span>
       </div>
 
-      {!ot.anulado && ['listo_entrega', 'entregado'].includes(ot.estado) && (() => {
-        // 076: al terminar, se le manda la OT al chofer por WhatsApp (el asesor solo toca Enviar)
-        const ch = cat.conductores.find(c => c.id === ot.conductor_id) as any
-        const tel = ch?.telefono_wa || ch?.telefono || sid.find(t => t.chofer_telefono)?.chofer_telefono
-        const lineas = sols.map(s => `• ${s.descripcion}: ${(ESTADOS_SOLICITUD[s.estado] || s.estado).toLowerCase()}`)
-        const hechos = [...new Set(activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').map(t => [t.sistema_nombre, t.elemento_nombre, t.intervencion_nombre].filter(Boolean).join(' · ')))]
-        const texto = [`Hola ${ch ? nombreConductor(ch) : ''}`.trim() + ',',
-          ot.estado === 'entregado' ? `la unidad ${tituloOT(ot)} fue entregada por el taller Distrilógico (${ot.numero}${ot.fecha_cierre ? ', ' + fechaHora(ot.fecha_cierre) : ''}).` : `la unidad ${tituloOT(ot)} está lista para retirar en el taller Distrilógico (${ot.numero}).`,
-          lineas.length ? 'Lo que usted reportó:\n' + lineas.join('\n') : '',
-          hechos.length ? 'Trabajos realizados:\n' + hechos.map(h => '• ' + h).join('\n') : ''].filter(Boolean).join('\n')
-        const url = enlaceWaTexto(tel, texto)
-        return <div className="flex flex-wrap items-center gap-2 text-xs" data-ot-wa>
-          {url ? <a href={url} target="_blank" rel="noreferrer" className="btn-gris !text-emerald-700"><i className="fa-brands fa-whatsapp" />Enviar la OT al chofer por WhatsApp</a>
-            : <span className="text-slate-500"><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado para enviarle la OT.</span>}
+      {/* CABECERA CON LOS DATOS PRINCIPALES Y LOS TOTALES */}
+      <div className="bg-slate-100 p-3 flex flex-col lg:flex-row gap-3 border-b border-slate-300" data-cabecera-ot>
+        <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-x-3 gap-y-2">
+          <Dato k="Número orden"><span className="font-mono">{ot.numero}</span></Dato>
+          <Dato k="Fecha ingreso">{fechaHora(ot.fecha_apertura)}</Dato>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight">Status</p>
+            {puede ? <select aria-label="Estado de la OT" className="mt-0.5 w-full bg-white border border-slate-300 rounded-md px-1.5 py-1 text-xs font-bold" value={ot.estado}
+              onChange={e => accion(() => supabase.rpc('cambiar_estado_ot', { p_ot: ot.id, p_estado: e.target.value, p_comentario: null }), 'Estado actualizado', `La OT pasó a “${nombreEstado(e.target.value)}”.`)}>
+              {ESTADOS_OT.map(x => <option key={x.k} value={x.k}>{x.n}</option>)}
+            </select> : <div className="mt-0.5 bg-white border border-slate-300 rounded-md px-2 py-1 text-xs font-bold min-h-[26px]">{ot.anulado ? 'Anulada' : nombreEstado(ot.estado)}</div>}</div>
+          <Dato k="Tipo orden"><span className="truncate">{nombreTipoOT(ot.motivo_ingreso)}</span>
+            {!cerrada && ['supervisor', 'gerente', 'maestro'].includes(perfil?.rol || '') && ot.motivo_ingreso !== 'fabricacion' && <button type="button" data-cambiar-tipo onClick={() => setModal('tipo')} title="Cambiar tipo" className="ml-auto text-industrial-blue"><i className="fa-solid fa-pen" /></button>}</Dato>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight" title="Fecha prometida de entrega (para OT atrasadas y cumplimiento)">Compromiso</p>
+            {puede ? <input type="date" aria-label="Fecha de compromiso" className="mt-0.5 w-full bg-white border border-slate-300 rounded-md px-1.5 py-[3px] text-xs font-bold" value={ot.fecha_compromiso || ''}
+              onChange={e => accion(() => supabase.rpc('fijar_fecha_compromiso', { p_ot: ot.id, p_fecha: e.target.value || null }), 'Fecha de compromiso guardada')} />
+              : <div className="mt-0.5 bg-white border border-slate-300 rounded-md px-2 py-1 text-xs font-bold min-h-[26px]">{ot.fecha_compromiso ? fecha(ot.fecha_compromiso) : '—'}</div>}</div>
+          <Dato k="Placa / unidad">{tituloOT(ot)}</Dato>
+          <Dato k="Marca / modelo">{veh ? [veh.marca, veh.modelo].filter(Boolean).join(' ') || '—' : ot.tipo_vehiculo || '—'}</Dato>
+          <Dato k="Chofer" ancho="sm:col-span-1">{nombreConductor(chofer) || '—'}</Dato>
+          <Dato k="Teléfono">{telChofer || '—'}</Dato>
+          <Dato k={ot.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje'}>{ot.lectura != null ? lectura(ot.lectura, ot.unidad_medida || 'km') : '—'}</Dato>
+          <Dato k="Centro de costo">{ot.centro_costo || '—'}</Dato>
+          <Dato k="Prioridad"><span className="capitalize">{ot.prioridad || '—'}</span></Dato>
+          <Dato k={cerrada ? 'Cierre' : 'Tiempo parado'}>{cerrada ? (ot.anulado ? 'Anulada' : fechaHora(ot.fecha_cierre)) : duracion(ot.horas_parado_actual)}</Dato>
+          <Dato k="Horas estándar">{horasTxt(ot.horas_estandar)}</Dato>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight">Combustible</p>
+            <div className="mt-0.5 flex items-center gap-1" title={ot.combustible || 'Sin registrar'} data-combustible>
+              <span className="text-[10px] font-bold text-red-600">E</span>
+              <div className="flex-1 flex gap-0.5">{COMBUSTIBLE.slice(1).map((_, i) => <span key={i} className={'h-3 flex-1 rounded-sm border border-slate-300 ' + (ot.combustible && i < nivelComb ? (nivelComb <= 1 ? 'bg-red-500' : 'bg-emerald-500') : 'bg-white')} />)}</div>
+              <span className="text-[10px] font-bold text-emerald-700">F</span></div></div>
         </div>
-      })()}
-      {sid.length > 0 && <Aviso tipo="info"><div data-ot-sid>
-        <b>Solicitud de flota (SID):</b> {sid.map(t => `turno ${t.sid_id}${t.puntaje != null ? ` · puntaje ${t.puntaje}` : ''}`).join(', ')}. Cada cambio de estado de esta OT se le avisa a SID (el chofer y el coordinador lo ven); al entregarla, el turno se cierra en SID.
-        {sid.some(t => t.fotos?.length) && <div className="flex flex-wrap gap-1.5 mt-2">{sid.flatMap(t => t.fotos || []).map((p, i) =>
-          <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.campo || ''}><img src={p.url} alt={p.campo || 'foto'} loading="lazy" className="w-14 h-14 object-cover rounded-lg border border-slate-200" /></a>)}</div>}
-      </div></Aviso>}
-      {/* SEGMENTO 1 */}
-      <Segmento n={1} titulo="Recepción: unidad, chofer y hallazgos" icono="fa-truck-front" estado={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? `${sols.filter(x => x.estado === 'pendiente').length + hall.filter(h => h.estado === 'pendiente').length} por atender` : 'Recibido'} tono={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') ? 'alerta' : 'ok'} abierto={sols.some(x => x.estado === 'pendiente') || hall.some(h => h.estado === 'pendiente') || (puede && ot.motivo_ingreso === 'preventivo')}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          {[['Vehículo', tituloOT(ot)], ['Tipo', ot.tipo_vehiculo || '—'], ['Marca / modelo', veh ? [veh.marca, veh.modelo].filter(Boolean).join(' ') : '—'], ['Centro de costo', ot.centro_costo || '—'],
-            ['Chofer', nombreConductor(cat.conductores.find(c => c.id === ot.conductor_id)) || '—'], ['Ingreso', fechaHora(ot.fecha_apertura)],
-            [ot.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje', ot.lectura != null ? lectura(ot.lectura, ot.unidad_medida || 'km') : '—'], ['Combustible', ot.combustible || '—']].map(([k, v]) => (
-            <div key={k} className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">{k}</p><p className="font-bold text-slate-800">{v}</p></div>
-          ))}
-        </div>
-        {ot.observaciones_recepcion && <p className="text-xs"><b>Observaciones:</b> {ot.observaciones_recepcion}</p>}
+        {/* TOTALES (como el recuadro del Innova): solo quien ve costos */}
+        {costos ? (
+          <div className="lg:w-56 bg-white border border-slate-300 rounded-lg p-2 text-xs self-start w-full" data-totales-ot>
+            {([['Repuestos', total('repuestos_mecanica', 'repuestos_soldadura') + Number(costos.friccion || 0)], ['Mano de obra', total('mano_obra_mecanica', 'mano_obra_soldadura')], ['Terceros', total('terceros_mecanica', 'terceros_soldadura')]] as [string, number][]).map(([k, v]) =>
+              <div key={k} className="flex justify-between py-0.5"><span className="text-slate-500">{k}</span><b>{fM(v)}</b></div>)}
+            <div className="flex justify-between border-t-2 border-slate-300 mt-1 pt-1 text-sm"><span className="font-black">Total</span><b className="text-industrial-navy">{fM(costos.total)}</b></div>
+            <p className="text-[10px] text-slate-400 mt-0.5">Costo interno (sin IVA)</p>
+          </div>
+        ) : (
+          <div className="lg:w-56 bg-white border border-slate-300 rounded-lg p-2 text-xs self-start w-full" data-resumen-ot>
+            {([['Trabajos', activos.length], ['Terminados', activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').length], ['Del chofer por atender', pendSol], ['Hallazgos por atender', pendHall]] as [string, number][]).map(([k, v]) =>
+              <div key={k} className="flex justify-between py-0.5"><span className="text-slate-500">{k}</span><b>{v}</b></div>)}
+          </div>
+        )}
+      </div>
+
+      {/* PESTAÑAS */}
+      <div className="bg-slate-200/70 px-2 pt-2 flex gap-0.5 overflow-x-auto custom-scrollbar border-b border-slate-300" role="tablist" data-pestanas-ot>
+        {PESTANAS.map(x => (
+          <button key={x.k} type="button" role="tab" data-tab={x.k} aria-selected={actual === x.k} onClick={() => setPestana(x.k)}
+            className={'px-3 py-2 text-xs font-bold whitespace-nowrap rounded-t-lg border border-b-0 flex items-center gap-1.5 ' + (actual === x.k ? 'bg-white text-industrial-navy border-slate-300 -mb-px' : 'bg-slate-100 text-slate-600 border-transparent hover:bg-white/70')}>
+            <i className={`fa-solid ${x.i} ${actual === x.k ? 'text-industrial-red' : 'text-slate-400'}`} />{x.n}
+            {x.c != null && <span className={'px-1.5 rounded-full text-[10px] ' + (x.alerta ? 'bg-amber-400 text-slate-900' : 'bg-slate-300 text-slate-700')}>{x.c}</span>}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-4 space-y-4 min-h-[300px]" data-segmento={actual}>
+      {actual === '1' && <>
+        {!ot.anulado && ['listo_entrega', 'entregado'].includes(ot.estado) && (() => {
+          // 076: al terminar, se le manda la OT al chofer por WhatsApp (el asesor solo toca Enviar)
+          const lineas = sols.map(s => `• ${s.descripcion}: ${(ESTADOS_SOLICITUD[s.estado] || s.estado).toLowerCase()}`)
+          const hechos = [...new Set(activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').map(t => [t.sistema_nombre, t.elemento_nombre, t.intervencion_nombre].filter(Boolean).join(' · ')))]
+          const texto = [`Hola ${chofer ? nombreConductor(chofer) : ''}`.trim() + ',',
+            ot.estado === 'entregado' ? `la unidad ${tituloOT(ot)} fue entregada por el taller Distrilógico (${ot.numero}${ot.fecha_cierre ? ', ' + fechaHora(ot.fecha_cierre) : ''}).` : `la unidad ${tituloOT(ot)} está lista para retirar en el taller Distrilógico (${ot.numero}).`,
+            lineas.length ? 'Lo que usted reportó:\n' + lineas.join('\n') : '',
+            hechos.length ? 'Trabajos realizados:\n' + hechos.map(h => '• ' + h).join('\n') : ''].filter(Boolean).join('\n')
+          const url = enlaceWaTexto(telChofer, texto)
+          return <div className="flex flex-wrap items-center gap-2 text-xs" data-ot-wa>
+            {url ? <a href={url} target="_blank" rel="noreferrer" className="btn-gris !text-emerald-700"><i className="fa-brands fa-whatsapp" />Enviar la OT al chofer por WhatsApp</a>
+              : <span className="text-slate-500"><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado para enviarle la OT.</span>}
+          </div>
+        })()}
+        {sid.length > 0 && <Aviso tipo="info"><div data-ot-sid>
+          <b>Solicitud de flota (SID):</b> {sid.map(t => `turno ${t.sid_id}${t.puntaje != null ? ` · puntaje ${t.puntaje}` : ''}`).join(', ')}. Cada cambio de estado de esta OT se le avisa a SID (el chofer y el coordinador lo ven); al entregarla, el turno se cierra en SID.
+          {sid.some(t => t.fotos?.length) && <div className="flex flex-wrap gap-1.5 mt-2">{sid.flatMap(t => t.fotos || []).map((p, i) =>
+            <a key={i} href={p.url} target="_blank" rel="noreferrer" title={p.campo || ''}><img src={p.url} alt={p.campo || 'foto'} loading="lazy" className="w-14 h-14 object-cover rounded-lg border border-slate-200" /></a>)}</div>}
+        </div></Aviso>}
+        {ot.observaciones_recepcion && <p className="text-xs"><b>Observaciones de recepción:</b> {ot.observaciones_recepcion}</p>}
         {d.checklist.length > 0 && <div className="text-xs"><p className="font-bold text-slate-600 uppercase mb-1">Checklist de recepción</p>
           <div className="flex flex-wrap gap-1">{d.checklist.map(c => { const it = cat.items.find(i => i.id === c.item_checklist_id)
             return <Pildora key={c.item_checklist_id} tipo={c.resultado === 'ok' ? 'ok' : c.resultado === 'falta' ? 'alerta' : 'mal'}>{it?.nombre}: {nombreResultado(c.resultado)}{c.observacion ? ` (${c.observacion})` : ''}</Pildora> })}</div></div>}
-        {d.danos.length > 0 && <div className="text-xs"><p className="font-bold text-slate-600 uppercase mb-1">Daños registrados</p>
+        {d.danos.length > 0 && <div className="text-xs"><p className="font-bold text-slate-600 uppercase mb-1">Daños registrados (inventario de golpes)</p>
           {d.danos.map(x => <p key={x.id}><span className="bg-red-700 text-white rounded-full px-1.5 font-bold mr-1">{x.numero_marca}</span>{nombreDano(x.tipo_dano)} · {x.vista} · {x.descripcion || 'sin descripción'}</p>)}</div>}
         {ot.vehiculo_id && !cerrada && (opera || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) &&
           <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-rojo" onClick={() => setRevision(true)}><i className="fa-solid fa-list-check" />{d.checklist.length ? 'Completar o corregir la revisión' : 'Hacer la revisión (checklist y daños)'}</button>
             {(ot as any).revision_en && <span className="text-[11px] text-slate-500">Última revisión: {fechaHora((ot as any).revision_en)}</span>}</div>}
-        <Fotos titulo="Fotos de la recepción" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')} />
-        {/* Lo que dice el chofer (antes segmento 2) */}
-        <div className="space-y-2 border-t border-slate-100 pt-3" data-chofer><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-comment-dots mr-1" />Lo que dice el chofer</p>
+        <Fotos titulo="Fotos de la recepción (galería)" tabla="ordenes_trabajo" registro={ot.id} categoria="recepcion" carpeta={ot.numero} puedeSubir={puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')} />
+        <details className="bg-slate-50 rounded-xl border border-slate-200 p-3 text-xs">
+          <summary className="cursor-pointer font-bold text-slate-700 uppercase">Historial de estados</summary>
+          <table className="w-full mt-3"><tbody className="divide-y divide-slate-100">{d.historial.map(h => (
+            <tr key={h.id}><td className="py-2 pr-3">{fechaHora(h.fecha_hora)}</td><td className="py-2 pr-3 font-bold">{nombreEstado(h.estado_nuevo)}</td><td className="py-2 pr-3">{cat.usuarios.find(u => u.id === h.usuario_id)?.nombre_completo}</td><td className="py-2 text-slate-500">{h.comentario}</td></tr>))}</tbody></table>
+        </details>
+        {puede && (
+          <div className="flex flex-wrap gap-3 items-center justify-between border-2 border-dashed border-red-200 rounded-2xl p-4 text-xs">
+            <span>Anular esta OT (por ejemplo, si se abrió por error). El vehículo podrá ingresar de nuevo. No se borra nada.</span>
+            <BotonAnular texto="Anular OT" onAnular={async m => { await accion(() => supabase.from('ordenes_trabajo').update({ anulado: true, anulado_motivo: m }).eq('id', ot.id), 'OT anulada', undefined) }} />
+          </div>
+        )}
+      </>}
+
+      {actual === 'S' && <>
+        <div className="space-y-2" data-chofer><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-comment-dots mr-1" />Lo que dice el chofer</p>
         {!sols.length && <p className="text-slate-400 italic text-xs">El chofer no reportó novedades.</p>}
         <div className="space-y-2">
           {sols.map(s => {
@@ -196,7 +261,7 @@ export default function OrdenDetalle() {
                   <p className="text-[11px] text-slate-500">Sugerido: {nombreTaller(s.taller_sugerido)}{trabs.length ? ` · ${trabs.length} trabajo(s): ${trabs.map(t => `#${t.numero_linea} ${t.intervencion_nombre}`).join(', ')}` : ''}{s.motivo ? ` · Motivo: ${s.motivo}` : ''}{s.comentario ? ` — ${s.comentario}` : ''}</p></div>
                 <Pildora tipo={s.estado === 'atendida' ? 'ok' : s.estado === 'pendiente' ? 'alerta' : 'neutro'}>{ESTADOS_SOLICITUD[s.estado]}</Pildora>
                 {puede && s.estado === 'pendiente' && <div className="flex gap-1">
-                  <Link to={`/ambiente/${s.taller_sugerido}?ot=${ot.id}`} className="btn-azul py-1.5 px-2.5">Atender</Link>
+                  <button type="button" className="btn-azul py-1.5 px-2.5" data-atender={s.numero_linea} onClick={() => setAgregar({ taller: s.taller_sugerido as Taller, solicitud_id: s.id, texto: `#${s.numero_linea} ${s.descripcion}` })}>Asignar trabajo</button>
                   <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ cerrarSol: { id: s.id, estado: 'no_realizada' } })}>No realizada</button>
                   <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ cerrarSol: { id: s.id, estado: 'descartada' } })}>Descartar</button>
                 </div>}
@@ -207,14 +272,13 @@ export default function OrdenDetalle() {
         {puede && <button className="btn-gris" onClick={() => setModal('solicitud')}><i className="fa-solid fa-plus" />Agregar línea</button>}
         </div>
 
-        {/* Hallazgos (antes segmento 3): sin aprobación */}
         <div className="space-y-2 border-t border-slate-100 pt-3" data-hallazgos><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-magnifying-glass mr-1" />Hallazgos (del asesor y del técnico)</p>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">Trabajos por solicitud del chofer</p><p className="text-xl font-black text-industrial-navy">{deChofer}</p></div>
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">Trabajos por hallazgos</p><p className="text-xl font-black text-industrial-red">{deHallazgo}</p></div>
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200"><p className="text-[10px] font-bold uppercase text-slate-400">% de hallazgos</p><p className="text-xl font-black text-amber-600">{deChofer + deHallazgo ? Math.round(deHallazgo / (deChofer + deHallazgo) * 100) : 0} %</p></div>
         </div>
-        {!hall.length && <p className="text-slate-400 italic text-xs">Sin hallazgos. El asesor o el técnico los anotan aquí (o desde la cápsula, origen “Hallazgo”).</p>}
+        {!hall.length && <p className="text-slate-400 italic text-xs">Sin hallazgos. El asesor o el técnico los anotan aquí (o al agregar un trabajo con origen “Hallazgo”).</p>}
         <div className="space-y-2">
           {hall.map(h => (
             <div key={h.id} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center gap-2">
@@ -223,75 +287,69 @@ export default function OrdenDetalle() {
                 <p className="text-[11px] text-slate-500">{nombreTaller(h.taller)}{activos.some(t => t.hallazgo_id === h.id) ? ` · trabajo(s): ${activos.filter(t => t.hallazgo_id === h.id).map(t => '#' + t.numero_linea).join(', ')}` : ''}{h.motivo ? ` · Motivo: ${h.motivo}` : ''}</p></div>
               <Pildora tipo={h.estado === 'aprobado' ? 'ok' : h.estado === 'pendiente' ? 'alerta' : 'neutro'}>{ESTADOS_HALLAZGO[h.estado]}</Pildora>
               {puede && h.estado === 'pendiente' && <div className="flex gap-1">
-                <Link to={`/ambiente/${h.taller}?ot=${ot.id}`} className="btn-azul py-1.5 px-2.5" title="Registre su trabajo con origen Hallazgo">Registrar trabajo</Link>
+                <button type="button" className="btn-azul py-1.5 px-2.5" data-registrar-hallazgo={h.numero_linea} onClick={() => setAgregar({ taller: h.taller as Taller, hallazgo_id: h.id, texto: `Hallazgo #${h.numero_linea} ${h.descripcion}` })}>Asignar trabajo</button>
                 <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ descartarH: h.id })}>Descartar</button>
               </div>}
             </div>
           ))}
         </div>
-        {!cerrada && (puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Anotar hallazgo</button>}
-        {puede && !ot.es_montacargas && <button className="btn-azul" data-boton-receta onClick={() => setModal('receta')}><i className="fa-solid fa-list-check" />Cargar receta preventiva</button>}
+        <div className="flex flex-wrap gap-2">
+          {!cerrada && (puede || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')) && <button className="btn-gris" onClick={() => setModal('hallazgo')}><i className="fa-solid fa-plus" />Anotar hallazgo</button>}
+          {puede && !ot.es_montacargas && <button className="btn-azul" data-boton-receta onClick={() => setModal('receta')}><i className="fa-solid fa-list-check" />Cargar receta preventiva</button>}
         </div>
-      </Segmento>
-      {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
+        </div>
+      </>}
 
-      {/* LLANTAS */}
-      {ot.vehiculo_id && <Segmento n="LL" titulo="Llantas" icono="fa-circle-dot" estado="Por posición" tono="info" abierto={false}>
-        <SegmentoLlantas ot={ot} cerrada={cerrada} cat={cat} />
-      </Segmento>}
-
-
-      {/* SEGMENTOS 4 Y 5 */}
-      {(['mecanica', 'soldadura'] as Taller[]).map(tl => {
-        const e = estadoTrab(tl)
-        const campo = tl === 'mecanica' ? 'obs_supervisor_mecanica' : 'obs_supervisor_soldadura'
-        return (
-          <Segmento key={tl} n={tl === 'mecanica' ? 4 : 5} titulo={`Trabajos de ${nombreTaller(tl).toLowerCase()}`} icono={tl === 'mecanica' ? 'fa-screwdriver-wrench' : 'fa-fire-flame-curved'} estado={e.t} tono={e.tono}>
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-              <TablaTrabajos trabajos={trabajos.filter(t => t.taller === tl)} puedeOperar={puede} onEditar={t => setModal({ editar: t })} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
-                onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)}
-                onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} bloque(s).`)} />
-            </div>
-            {puede && <Link to={`/ambiente/${tl}?ot=${ot.id}`} className="btn-azul"><i className="fa-solid fa-cubes" />Abrir ambiente {nombreTaller(tl)}</Link>}
-            {porTaller(tl).length > 0 && (
-              <div className="space-y-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Fotos de antes y después</p>
-                {porTaller(tl).map(t => (
-                  <div key={t.id} className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
-                    <p className="text-xs font-bold text-slate-700">#{t.numero_linea} {t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Fotos titulo="Antes" tabla="ot_trabajos" registro={t.id} categoria="antes" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
-                      <Fotos titulo="Después" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
-                    </div>
+      {actual === 'MO' && <>
+        <div className="flex flex-wrap items-center gap-2">
+          {puede && <button type="button" className="btn-rojo" data-agregar-trabajo onClick={() => setAgregar({ taller: 'mecanica' })}><i className="fa-solid fa-plus" />Agregar trabajo (tempario y técnicos)</button>}
+          <span className="text-[11px] text-slate-500">{(['mecanica', 'soldadura'] as Taller[]).map(tl => `${nombreTaller(tl)}: ${estadoTrab(tl).t.toLowerCase()}`).join(' · ')}</span>
+          <span className="flex-1" />
+          {puede && <span className="text-[11px] text-slate-400">Seguimiento por taller:
+            <Link to={`/ambiente/mecanica?ot=${ot.id}`} className="text-industrial-blue font-bold ml-1">Mecánica</Link> ·
+            <Link to={`/ambiente/soldadura?ot=${ot.id}`} className="text-industrial-blue font-bold ml-1">Soldadura</Link></span>}
+        </div>
+        <div className="bg-white rounded-xl border border-slate-300 overflow-hidden" data-grilla-mano-obra>
+          <TablaTrabajos trabajos={trabajos} mostrarTaller puedeOperar={puede} onEditar={t => setModal({ editar: t })} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
+            onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)}
+            onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} bloque(s).`)} />
+          {puede && <button type="button" onClick={() => setAgregar({ taller: 'mecanica' })} className="w-full text-left px-3 py-2 border-t border-dashed border-slate-300 text-xs font-bold text-industrial-blue hover:bg-blue-50"><i className="fa-solid fa-plus mr-1" />Nueva línea…</button>}
+        </div>
+        {activos.length > 0 && (
+          <details className="bg-slate-50 rounded-xl border border-slate-200 p-3">
+            <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-slate-600">Fotos de antes y después de cada trabajo</summary>
+            <div className="space-y-3 mt-3">
+              {activos.map(t => (
+                <div key={t.id} className="bg-white p-3 rounded-2xl border border-slate-200 space-y-2">
+                  <p className="text-xs font-bold text-slate-700">#{t.numero_linea} {nombreTaller(t.taller as Taller)} · {t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Fotos titulo="Antes" tabla="ot_trabajos" registro={t.id} categoria="antes" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
+                    <Fotos titulo="Después" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={ot.numero} puedeSubir={!cerrada && (opera || asignado || perfil?.rol === 'lider_taller')} />
                   </div>
-                ))}
-              </div>
-            )}
-            <ObservacionSupervisor valor={ot[campo] || ''} editable={puede} etiqueta={`Observación del supervisor (segmento ${tl === 'mecanica' ? 4 : 5})`}
-              onGuardar={v => accion(() => supabase.from('ordenes_trabajo').update({ [campo]: v || null }).eq('id', ot.id), 'Observación guardada')} />
-          </Segmento>
-        )
-      })}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {(['mecanica', 'soldadura'] as Taller[]).map(tl => {
+            const campo = tl === 'mecanica' ? 'obs_supervisor_mecanica' : 'obs_supervisor_soldadura'
+            return <div key={tl} data-obs-sup={tl}><ObservacionSupervisor valor={ot[campo] || ''} editable={puede} etiqueta={`Observación del supervisor · ${nombreTaller(tl).toLowerCase()}`}
+              onGuardar={v => accion(() => supabase.from('ordenes_trabajo').update({ [campo]: v || null }).eq('id', ot.id), 'Observación guardada')} /></div>
+          })}
+        </div>
+      </>}
 
-      <Segmento n="!" titulo="Novedades: imprevistos y no realizados" icono="fa-triangle-exclamation" estado={`${d.imprevistos.filter(i => !i.anulado && i.estado === 'pendiente').length} por validar`} tono={d.imprevistos.some(i => !i.anulado && i.estado === 'pendiente') ? 'alerta' : 'neutro'} abierto={false}>
-        <Novedades trabajos={trabajos} imprevistos={d.imprevistos} ctx={ctx} puedeOperar={puede} onCambio={cargar} />
-      </Segmento>
-
-      {(tiene('ventas') || tiene('lineas_ot') || tiene('operar_ot') || tiene('ver_costos')) && <Segmento n="$" titulo="Líneas libres de ventas" icono="fa-hand-holding-dollar" estado="Para cobrar al cliente" tono="info" abierto={perfil?.rol === 'ventas'}>
-        <LineasVentas ot={ot} esVentas={tiene('lineas_ot')} />
-      </Segmento>}
-      <Segmento n={6} titulo="Repuestos e insumos" icono="fa-boxes-stacked" estado="Bodega" tono="info" abierto={tiene('bodega')}>
+      {actual === '6' && <>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
         <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
-      </Segmento>
-      <Segmento n="FR" titulo="Taller de fricción" icono="fa-compact-disc" estado="Zapatas, tambores, embragues" tono="info" abierto={false}>
-        <FriccionEnOT ot={ot} puedeMandar={!cerrada && (opera || tiene('bodega'))} />
-      </Segmento>
-      <Segmento n={7} titulo="Trabajos de terceros" icono="fa-handshake" estado="Talleres externos" tono="info" abierto={false}>
-        <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />
-      </Segmento>
+      </>}
+      {actual === '7' && <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />}
+      {actual === 'FR' && <FriccionEnOT ot={ot} puedeMandar={!cerrada && (opera || tiene('bodega'))} />}
+      {actual === 'LL' && <SegmentoLlantas ot={ot} cerrada={cerrada} cat={cat} />}
+      {actual === '!' && <Novedades trabajos={trabajos} imprevistos={d.imprevistos} ctx={ctx} puedeOperar={puede} onCambio={cargar} />}
 
-      {/* SEGMENTO 8 */}
-      <Segmento n={8} titulo="Observaciones de técnicos" icono="fa-user-pen" estado={`${d.observaciones.filter(o => !o.anulado).length}`} tono="info">
+      {actual === '8' && <>
         <p className="text-[11px] text-slate-500">Solo escriben los técnicos asignados a la OT. Fecha, hora y código se ponen solos. No se editan ni se borran: para corregir, se agrega otra observación.</p>
         <div className="space-y-2">
           {d.observaciones.filter(o => !o.anulado).map(o => (
@@ -305,32 +363,18 @@ export default function OrdenDetalle() {
         {asignado && !cerrada && <NuevaObservacion codigo={miTecnico!.codigo} onEnviar={t => accion(() => supabase.from('comentarios_ot').insert({ orden_trabajo_id: ot.id, texto: t }), 'Observación guardada', 'Quedó registrada con su código.')} />}
         {!asignado && miTecnico && !cerrada && <Aviso tipo="info">Usted no está asignado a ningún trabajo de esta OT, por eso no puede escribir aquí. Pida al supervisor que lo asigne al trabajo.</Aviso>}
         {!miTecnico && perfil?.rol === 'tecnico' && !cerrada && <Aviso tipo="alerta">Su usuario no está vinculado a su ficha de técnico, por eso no puede escribir observaciones. El maestro lo vincula en <b>Maestros → Técnicos</b>, campo <b>Usuario vinculado</b>.</Aviso>}
-      </Segmento>
+      </>}
 
-      {/* FASE 4: ACTA DE ENTREGA → CONTROL DE CALIDAD → CIERRE */}
-      <Segmento n="AE" titulo="Acta de entrega" icono="fa-file-signature" estado="Checklist y firma" tono="info" abierto={false}>
-        <SegmentoActa ot={ot} cerrada={cerrada} cat={cat} checklistIngreso={d.checklist as any} onCambio={cargar} />
-      </Segmento>
-      <Segmento n="QC" titulo="Control de calidad" icono="fa-clipboard-check" estado="Después del acta" tono="info" abierto={false}>
-        <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />
-      </Segmento>
-      <Segmento n="✓" titulo="Cierre de la OT y costos" icono="fa-lock" estado={cerrada ? 'Cerrada' : 'Abierta'} tono={cerrada ? 'ok' : 'alerta'} abierto={cerrada}>
-        <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} />
-      </Segmento>
+      {actual === '$' && <LineasVentas ot={ot} esVentas={tiene('lineas_ot')} />}
+      {actual === 'AE' && <SegmentoActa ot={ot} cerrada={cerrada} cat={cat} checklistIngreso={d.checklist as any} onCambio={cargar} />}
+      {actual === 'QC' && <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />}
+      {actual === '✓' && <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} />}
 
-      {/* HISTORIAL Y ANULACIÓN */}
-      <details className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 text-xs">
-        <summary className="cursor-pointer font-bold text-slate-700 uppercase">Historial de estados</summary>
-        <table className="w-full mt-3"><tbody className="divide-y divide-slate-100">{d.historial.map(h => (
-          <tr key={h.id}><td className="py-2 pr-3">{fechaHora(h.fecha_hora)}</td><td className="py-2 pr-3 font-bold">{nombreEstado(h.estado_nuevo)}</td><td className="py-2 pr-3">{cat.usuarios.find(u => u.id === h.usuario_id)?.nombre_completo}</td><td className="py-2 text-slate-500">{h.comentario}</td></tr>))}</tbody></table>
-      </details>
-      {puede && (
-        <div className="flex flex-wrap gap-3 items-center justify-between border-2 border-dashed border-red-200 rounded-2xl p-4 text-xs">
-          <span>Anular esta OT (por ejemplo, si se abrió por error). El vehículo podrá ingresar de nuevo. No se borra nada.</span>
-          <BotonAnular texto="Anular OT" onAnular={async m => { await accion(() => supabase.from('ordenes_trabajo').update({ anulado: true, anulado_motivo: m }).eq('id', ot.id), 'OT anulada', undefined) }} />
-        </div>
-      )}
       {cerrada && <Aviso tipo={ot.anulado ? 'mal' : 'ok'}>{ot.anulado ? `OT anulada: ${ot.anulado_motivo}` : 'OT cerrada: ya no se puede modificar.'}</Aviso>}
+      </div>
+      {revision && <ModalRevision ot={ot} cat={cat} checklist={d.checklist} danos={d.danos} onCerrar={() => setRevision(false)} onListo={async () => { setRevision(false); toast('Revisión guardada'); await cargar() }} />}
+      {agregar && <ModalAgregarTrabajo ot={ot} ctx={ctx} origen={agregar} onCerrar={() => setAgregar(null)}
+        onListo={() => { setAgregar(null); if (actual !== 'MO') setPestana('MO'); void cargar() }} />}
 
       {/* VENTANAS */}
       {modal && typeof modal === 'object' && 'editar' in modal && <ModalEditarTrabajo t={modal.editar} ctx={ctx} aplicaComplejidad={!!cat.sistemas.find(s => s.id === modal.editar.sistema_id)?.aplica_complejidad}

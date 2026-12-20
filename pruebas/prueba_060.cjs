@@ -36,6 +36,7 @@ async function ingresar(p, usuario) {
   ok(sql(`select motivo_ingreso from ordenes_trabajo where id = '${ot}'`) === 'preventivo', 'la OT queda como Preventivo')
   await p.click('summary:has-text("Historial de estados")')
   ok(await p.locator('text=Tipo cambiado: Correctivo → Preventivo. Motivo: Venía a su mantenimiento de 48K').count() === 1, 'el cambio aparece en el historial con el motivo')
+  await p.click('[data-tab="$"]'); await p.waitForSelector('[data-segmento="$"]'); await p.waitForSelector('[data-lineas-ventas]')
   ok(await p.locator('[data-lineas-ventas]').count() === 1 && await p.locator('[data-agregar-linea-venta]').count() === 0, 'el supervisor ve las líneas de ventas pero no puede agregarlas')
 
   // ---------------- Ventas: línea libre
@@ -58,7 +59,7 @@ async function ingresar(p, usuario) {
   // ---------------- Técnico: no ve precios
   await ingresar(p, 'tecnico')
   await p.goto(BASE + `#/ot/${ot}`); await p.waitForTimeout(2500)
-  ok(await p.locator('[data-lineas-ventas]').count() === 0, 'el técnico no ve las líneas de ventas')
+  ok(await p.locator('[data-lineas-ventas]').count() === 0 && await p.locator('[data-tab="$"]').count() === 0, 'el técnico no ve las líneas de ventas')
 
   ok(!errores.length, 'sin errores en la página' + (errores.length ? ': ' + errores.join(' | ') : ''))
   await nav.close()

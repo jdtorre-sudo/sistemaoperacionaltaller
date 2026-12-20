@@ -54,12 +54,11 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   ok(await pc.locator('text=GOLPE / SINIESTRO').count() + await pc.locator('text=Golpe / siniestro').count() > 0, 'tipo de OT: golpe / siniestro')
   ok(true, 'OT abierta con segmentos 1 y 2'); await foto(pc, 'ot_abierta')
   // Foto de la recepción
-  if (await pc.locator('[data-segmento="1"]').getAttribute('open') === null) await pc.click('[data-segmento="1"] summary')
   await pc.locator('[data-segmento="1"] input[type=file]').setInputFiles(`${SALIDA}/prueba.png`)
   await pc.waitForSelector('[data-segmento="1"] img'); ok(true, 'foto de la recepción subida y mostrada')
 
   // ---------------------------------------------------------------- Ambiente Soldadura
-  await pc.click('a:has-text("Soldadura") >> nth=-1'); await pc.waitForSelector('text=Panel de cápsulas independientes de inspección')
+  await pc.click('[data-tab="MO"]'); await pc.waitForSelector('[data-segmento="MO"]'); await pc.click('[data-segmento="MO"] a:has-text("Soldadura")'); await pc.waitForSelector('text=Panel de cápsulas independientes de inspección')
   await foto(pc, 'ambiente_soldadura')
   await capsula(pc, 'Compuertas').locator('button:has-text("Inspeccionar")').click()
   await capsula(pc, 'Compuertas').locator('button:has-text("Bisagras")').click()
@@ -125,11 +124,11 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
 
   // ---------------------------------------------------------------- La OT por segmentos
   await pc.click('button:has-text("Ver OT")'); await pc.waitForSelector('[data-segmento="1"]')
-  { const s1 = pc.locator('[data-segmento="1"]'); if (await s1.getAttribute('open') === null) await s1.locator('summary').click() }
-  ok(await pc.locator('[data-segmento="1"] [data-hallazgos] >> text=Válvula del tanque con fuga').count() === 1, 'el hallazgo quedó en la recepción (parte 1)')
-  ok(await pc.locator('[data-segmento="1"] [data-chofer] >> text=Atendida').count() === 2, 'línea 2 del chofer atendida por el trabajo de mecánica')
-  await pc.locator('select[aria-label="Estado del trabajo 1"]').selectOption('terminado'); await pc.waitForSelector('text=Estado actualizado')
-  await pc.fill('[data-segmento="5"] textarea', 'Revisar escuadra de la compuerta'); await pc.click('[data-segmento="5"] button:has-text("Guardar observación")')
+  await pc.click('[data-tab="S"]'); await pc.waitForSelector('[data-segmento="S"]')
+  ok(await pc.locator('[data-segmento="S"] [data-hallazgos] >> text=Válvula del tanque con fuga').count() === 1, 'el hallazgo quedó en la recepción (parte 1)')
+  ok(await pc.locator('[data-segmento="S"] [data-chofer] >> text=Atendida').count() === 2, 'línea 2 del chofer atendida por el trabajo de mecánica')
+  await pc.click('[data-tab="MO"]'); await pc.waitForSelector('[data-segmento="MO"]'); await pc.locator('select[aria-label="Estado del trabajo 1"]').selectOption('terminado'); await pc.waitForSelector('text=Estado actualizado')
+  await pc.fill('[data-obs-sup="soldadura"] textarea', 'Revisar escuadra de la compuerta'); await pc.click('[data-obs-sup="soldadura"] button:has-text("Guardar observación")')
   await pc.waitForSelector('text=Observación guardada'); ok(true, 'supervisor: trabajo terminado y observación del segmento 5')
   await foto(pc, 'ot_segmentos')
   await salir(pc)

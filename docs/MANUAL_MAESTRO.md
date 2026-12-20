@@ -122,15 +122,18 @@ Formato: `PREFIJO-AÑO-00001`. El número lo pone la base (no se puede repetir n
 
 **Elegir el chofer (058):** en Nueva OT, actas (entrega/recepción y reporte por chofer), cierre (“chofer que se lo lleva”), rescates y caja chica se usa el componente `BuscadorChofer`: se escribe parte del apellido, nombre o cédula; compara sin tildes y con todas las palabras en cualquier orden; lista APELLIDOS NOMBRES · cédula ordenado por apellido (solo choferes activos, salvo en el reporte por chofer y caja chica, que incluyen inactivos).
 
-### 5.1 Segmentos
+### 5.1 Segmentos (desde el 077, pestañas de la ventana de la OT)
+
+**Ventana estilo Innova (077):** a pedido del equipo operativo la OT ya no es una lista de bloques uno debajo de otro. Es una ventana: barra de título (número, unidad, insignias INMOVILIZADO / RENTADO / SID, status), **cabecera** con los datos en recuadros (número, fecha de ingreso, status editable, tipo de orden con lápiz para cambiarlo, compromiso, placa, marca/modelo, chofer, teléfono del chofer —de su ficha o de SID—, kilometraje, centro de costo, prioridad, tiempo parado o cierre, horas estándar y medidor de combustible E–F) y un **recuadro de totales** (repuestos + fricción, mano de obra, terceros y total, de `v_ot_costos`, solo con `ver_costos`; sin ese permiso muestra trabajos, terminados y lo pendiente del chofer y de hallazgos). Debajo, **pestañas**: Datos (1), Solicitudes y hallazgos (S), Mano de obra (MO), Repuestos (6), Terceros (7), Fricción (FR), Llantas (LL), Novedades (!), Obs. técnicos (8), Ventas ($), Acta de entrega (AE), Calidad (QC) y Cierre y costos (✓). La pestaña abierta queda en la dirección (`?pestana=`); ventas abre en $, bodega (sin operar OT) en 6, y *Ver OT y observar* del técnico en 8.
+
+**Mano de obra en la OT (077):** una sola grilla con mecánica y soldadura (columna Taller). *Agregar trabajo* (o la fila *Nueva línea…*) abre la ventana `ModalAgregarTrabajo`: taller → buscar en el tempario o sistema → elemento → trabajo → técnicos, origen (chofer/hallazgo/preventivo) y causa → guarda con `guardar_trabajo` (igual que la cápsula: nace sin tiempo). En *Solicitudes y hallazgos* el botón **Asignar trabajo** abre la misma ventana con el taller sugerido y la línea ya elegida. Los ambientes de Mecánica y Soldadura **quedan para el seguimiento** (decisión del dueño): carga por taller, novedades, *Inspeccionado OK* y el trabajo del líder de taller; la OT ya no manda a ellos para asignar.
 
 | N.º | Segmento | Quién | Regla clave |
 |---|---|---|---|
 | 1 | Recepción: unidad, chofer y hallazgos | Asesor de servicio (supervisor); la **revisión** (checklist y daños) también el técnico o el líder | Km no puede ser menor al último; checklist y daños; una unidad no puede tener dos OT abiertas. Botón *Hacer la revisión*: se completa o corrige mientras la OT esté abierta y guarda quién y cuándo (`guardar_revision_ot`) |
 | 1 (cont.) | Lo que dice el chofer (antes segmento 2) | Asesor de servicio (supervisor) | Va en la recepción. Cada línea termina *Atendida* (por un trabajo), *No realizada* o *Descartada* con motivo |
 | 1 (cont.) | Hallazgos (antes segmento 3) | Asesor al recibir; técnico asignado o líder al revisar | Van en la recepción. **Sin aprobación (040):** quedan *Por atender* hasta que se registra su trabajo (*Atendido*) o se descartan; % de hallazgos es indicador |
-| 4 | Trabajos de mecánica | Supervisor / líder mecánica | Desde las cápsulas del ambiente Mecánica |
-| 5 | Trabajos de soldadura | Supervisor / líder soldadura | Desde las cápsulas del ambiente Soldadura |
+| MO | Mano de obra (antes 4 mecánica y 5 soldadura) | Supervisor; líder desde su ambiente | Desde el 077 se asigna en la misma OT (*Agregar trabajo*); también desde las cápsulas del ambiente |
 | 6 | Repuestos | Bodega | Cada línea es la salida del kardex con OT, móvil y km |
 | 7 | Terceros | Supervisor | Cotizaciones, aprobación, seguimiento, factura |
 | 1 (cont.) | Receta preventiva (059) | Supervisor (operar OT) | Botón *Cargar receta preventiva* en la recepción (el bloque se abre solo si la OT es preventiva). Ver 5.6 |
@@ -156,6 +159,8 @@ Tope (042): si bloques × 0:30 > tempario y el trabajo NO tiene un imprevisto ap
 - Un **imprevisto aprobado** suma sus minutos a la producción del **técnico afectado** (no al trabajo), para que la demora no le baje el indicador.
 
 ### 5.3 Ambientes de Mecánica y Soldadura
+
+Desde el 077 la asignación normal se hace en la OT (pestaña Mano de obra); los ambientes quedan para seguir el trabajo por taller y para el líder de taller.
 
 Dos pestañas: **Trabajos** (cápsulas: elemento → intervención → datos → agregar) y **Novedades e indicadores** (imprevistos, no realizados, producción y resumen). “Inspeccionado OK” marca una cápsula revisada sin novedades. El ambiente recuerda la última OT usada.
 
@@ -801,6 +806,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Saldo después de cada movimiento (071) | El usuario veía en Movimientos el mismo saldo en todas las filas y parecía que no bajaba al despachar. Era el saldo de hoy; se agregó el saldo corrido fila por fila (como en un kardex) para ver cómo baja con cada despacho y encontrar dónde empieza una diferencia. |
 | — | Permisos por usuario (líneas libres y montacargas) y ambiente de montacargas separado (067) | El dueño quiere elegir quién agrega líneas libres (antes solo ventas) y quién usa montacargas (antes todos los supervisores). Damián gestiona montacargas y abre sus OT: se pidió separar los ambientes (el supervisor del taller ya no ve esas OT) con tempario propio que empieza vacío; los técnicos son los mismos. Se agregó “Dar un permiso a varios” en Usuarios |
 | — | Cada tarea del plan preventivo es su propio trabajo; en la receta solo se elige el técnico (066) | En la lista del tempario salían actividades que no tenían nada que ver con la tarea (ej. cañerías del turbo para el cambio de aceite). El dueño pidió solo poner el técnico. Se crea un trabajo con el mismo nombre de la tarea, 0,5 h estándar (revisables en Tempario) |
+| — | OT como ventana del Innova con pestañas y asignación en la OT (077) | El equipo operativo no se acomodó a la OT en bloques: pidió la pantalla del Innova (cabecera con datos y totales, pestañas, líneas de trabajo). Decisiones: pestañas en una sola ventana; los trabajos y técnicos se asignan desde la OT (ventana *Agregar trabajo*); Mecánica y Soldadura quedan solo para seguir; la OT sigue naciendo cuando llega el carro. Solo pantalla: no hay SQL 077 |
 | — | Cupo de 25 unidades por día, turno nocturno y WhatsApp al chofer (076) | El taller tiene capacidad para 25 turnos por día: lo demás se planifica en la semana o va al turno nocturno. El aviso al chofer se hace con un botón que abre WhatsApp con el mensaje listo (gratis e inmediato), en vez de un envío automático que exige la API de Meta, con costo y trámite. |
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |

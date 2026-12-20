@@ -200,7 +200,7 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
   const visibles = trabajos.filter(t => !t.anulado)
   if (!visibles.length) return (
     <div className="py-10 text-center"><i className="fa-solid fa-inbox text-slate-300 text-4xl mb-3" /><h4 className="text-slate-600 font-semibold text-sm">No hay trabajos registrados todavía</h4>
-      <p className="text-slate-400 text-xs mt-1">Abra el ambiente del taller y expanda una cápsula para registrar la primera intervención.</p></div>
+      <p className="text-slate-400 text-xs mt-1">En la OT toque Agregar trabajo (o use el ambiente del taller) para registrar la primera intervención.</p></div>
   )
   return (
     <div className="overflow-x-auto custom-scrollbar">

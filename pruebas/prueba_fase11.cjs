@@ -84,7 +84,7 @@ let respuesta = ''
 
   // ------------------------------------------------ Impresión de la OT
   await pc.goto(BASE + '#/ot'); await pc.locator('button:has-text("OT-")').first().click(); await pc.waitForSelector('[data-segmento]')
-  await pc.locator('summary:has-text("Cierre de la OT")').click()
+  await pc.click('[data-tab="✓"]'); await pc.waitForSelector('[data-segmento="✓"]')
   const [ventana] = await Promise.all([ctx.waitForEvent('page'), pc.click('button:has-text("Imprimir OT")')])
   await ventana.waitForLoadState(); await ventana.waitForSelector('.seg')
   const segs = await ventana.locator('.seg h2').allInnerTexts()

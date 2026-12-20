@@ -30,8 +30,7 @@ let respuesta = ''
   // ------------------------------------------------ Supervisor: manda 4 zapatas desde la OT
   await ingresar(pc, 'jefe')
   const otId = require('child_process').execSync(`psql -h /tmp/pgtest -p 55432 -U postgres -d taller -Atc "select id from ordenes_trabajo where id_local = '27272727-0000-0000-0000-000000000001'"`).toString().trim()
-  await pc.goto(BASE + '#/ot/' + otId); await pc.waitForSelector('text=Taller de fricción')
-  await pc.click('[data-segmento="FR"] summary')
+  await pc.goto(BASE + '#/ot/' + otId); await pc.click('[data-tab="FR"]'); await pc.waitForSelector('[data-segmento="FR"]')
   await pc.waitForSelector('[data-friccion-ot]')
   await pc.click('button:has-text("Mandar pieza a fricción")')
   await dlg(pc).locator('select[aria-label="Pieza y trabajo"]').selectOption({ label: 'ZAPATA DE FRENO · REMACHADO DE BANDA' })
@@ -55,10 +54,10 @@ let respuesta = ''
   await dlg(pc).locator('button:has-text("Cerrar")').last().click()
   await salir(pc)
 
-  // ------------------------------------------------ Técnico de fricción: entra directo a su taller y trabaja
-  await ingresar(pc, 'tecnico', '[data-friccion]')
+  // ------------------------------------------------ Técnico de fricción: entra por su cápsula y trabaja
+  await ingresar(pc, 'tecnico', '[data-capsula="friccion"]'); await pc.click('[data-capsula="friccion"]'); await pc.waitForSelector('[data-friccion]')
   const menu = await pc.locator('nav').first().innerText()
-  ok(menu.includes('Taller de fricción'), 'el técnico de fricción entra directo a su taller')
+  ok(menu.includes('Taller de fricción'), 'el técnico de fricción tiene la cápsula de su taller')
   await pc.locator('[data-fr]').first().click()
   ok(await dlg(pc).locator('button:has-text("Despachar")').count() === 0, 'el técnico no saca insumos del kardex')
   await dlg(pc).locator('button:has-text("Iniciar")').click(); await dlg(pc).locator('text=En proceso').first().waitFor()

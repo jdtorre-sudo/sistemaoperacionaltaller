@@ -16,7 +16,7 @@ async function ingresar(p, usuario) {
 }
 async function salir(p) { await p.evaluate(() => { localStorage.clear(); sessionStorage.clear() }); await p.goto(BASE + '#/'); await p.reload(); await p.waitForSelector('#usuario') }
 const dlg = p => p.locator('[role=dialog]').last()
-const abrirSeg = async (p, n) => { const s = p.locator(`[data-segmento="${n}"]`); if (await s.getAttribute('open') === null) await s.locator('summary').click(); return s }
+const abrirSeg = async (p, n) => { await p.click(`[data-tab="${n}"]`); await p.waitForSelector(`[data-segmento="${n}"]`); return p.locator(`[data-segmento="${n}"]`) }
 async function firmar(p, canvas) {
   await canvas.scrollIntoViewIfNeeded(); const b = await canvas.boundingBox(); await p.mouse.move(b.x + 20, b.y + 30); await p.mouse.down()
   for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 20 + i * 15, b.y + 30 + (i % 2 ? 25 : -5))
@@ -30,7 +30,7 @@ async function firmar(p, canvas) {
   pc.on('pageerror', e => errores.push(String(e)))
   await ingresar(pc, 'jefe')
   await pc.click('nav a:has-text("Órdenes de trabajo")'); await pc.waitForTimeout(800)
-  await pc.locator('a, tr, button').filter({ hasText: 'DP176' }).first().click(); await pc.waitForSelector('[data-segmento="7"]')
+  await pc.locator('a, tr, button').filter({ hasText: 'DP176' }).first().click(); await pc.waitForSelector('[data-tab="7"]')
 
   // ------------------------------------------------ Terceros
   const s7 = await abrirSeg(pc, 7)
@@ -85,13 +85,13 @@ async function firmar(p, canvas) {
 
   // ------------------------------------------------ Cierre
   pc.once('dialog', d => d.accept())
-  await cierre.locator('button:has-text("Cerrar OT")').click(); await pc.waitForSelector('text=OT cerrada', { timeout: 15000 })
+  await (await abrirSeg(pc, '✓')).locator('button:has-text("Cerrar OT")').click(); await pc.waitForSelector('text=OT cerrada', { timeout: 15000 })
   await pc.waitForSelector('text=ENTREGADO / CERRADO'); ok(true, 'OT cerrada con todas las condiciones'); await foto(pc, 'ot_cerrada')
 
   // ------------------------------------------------ Maestro: costos; técnico: sin costos
   const urlOT = pc.url()
   await salir(pc); await ingresar(pc, 'admin')
-  await pc.goto(urlOT); await pc.waitForSelector('[data-segmento="✓"]')
+  await pc.goto(urlOT); await pc.click('[data-tab="✓"]'); await pc.waitForSelector('[data-segmento="✓"]')
   await pc.waitForSelector('[data-costos]', { timeout: 15000 }); ok(await pc.locator('[data-costos] >> text=Total de la OT').count() === 1, 'el maestro ve los costos de la OT por taller')
   await pc.locator('[data-costos]').scrollIntoViewIfNeeded(); await foto(pc, 'costos')
 

@@ -34,8 +34,8 @@ async function cotizar(p, proveedor, precios) {
   // ------------------------------------------------ Supervisor pide desde la OT
   await ingresar(pc, 'jefe')
   await pc.click('nav a:has-text("Órdenes de trabajo")'); await pc.waitForTimeout(800)
-  await pc.locator('a, tr, button').filter({ hasText: 'DP176' }).first().click(); await pc.waitForSelector('[data-segmento="6"]')
-  const s6 = pc.locator('[data-segmento="6"]'); if (await s6.getAttribute('open') === null) await s6.locator('summary').click()
+  await pc.locator('a, tr, button').filter({ hasText: 'DP176' }).first().click(); await pc.click('[data-tab="6"]'); await pc.waitForSelector('[data-segmento="6"]')
+  const s6 = pc.locator('[data-segmento="6"]')
   await s6.locator('button:has-text("Pedir compra")').click()
   await dlg(pc).locator('[data-linea="0"] input[aria-label="Artículo o descripción"]').fill('FIL01 · FILTRO DE ACEITE')
   await dlg(pc).locator('[data-linea="0"] input[aria-label="Cantidad"]').fill('4')

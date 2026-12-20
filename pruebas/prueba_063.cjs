@@ -33,7 +33,7 @@ const TAREAS = ['Cambio de aceite de corona', 'Cambio de aceite de motor', 'Camb
   const [ta, tb, tc] = sql(`select nombres from tecnicos where activo and especialidad in ('mecanica', 'ambas') order by nombres limit 3`).split('\n')
 
   await ingresar(p, 'jefe')
-  await p.goto(BASE + `#/ot/${ot}`); await p.waitForSelector('[data-boton-receta]')
+  await p.goto(BASE + `#/ot/${ot}?pestana=S`); await p.waitForSelector('[data-boton-receta]')
   await p.click('[data-boton-receta]'); await p.waitForSelector('[data-receta]')
   await p.locator('[data-receta] select').first().selectOption({ label: 'Plan preventivo de plataformas' })
   ok(await p.locator('[data-intervalo]').inputValue() === '48000', 'sugiere el intervalo 48K')

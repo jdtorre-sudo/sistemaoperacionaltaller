@@ -51,7 +51,7 @@ export default function MisTrabajos() {
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200 gap-2">
                   <span className="flex gap-1 flex-wrap"><span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg font-bold text-[10px]">Prioridad: {t.prioridad.toUpperCase()}</span><Pildora tipo={e.tono}>{e.n}</Pildora></span>
-                  <button onClick={() => nav(`/ot/${t.orden_trabajo_id}`)} className="btn-marino py-1.5"><i className="fa-solid fa-user-pen" />Ver OT y observar</button>
+                  <button onClick={() => nav(`/ot/${t.orden_trabajo_id}?pestana=8`)} className="btn-marino py-1.5"><i className="fa-solid fa-user-pen" />Ver OT y observar</button>
                 </div>
                 <div className="pt-2 border-t border-slate-200" data-foto-trabajo={t.id}>
                   <Fotos titulo="Foto del trabajo (registro fotográfico)" tabla="ot_trabajos" registro={t.id} categoria="despues" carpeta={t.numero} modulo="ot" puedeSubir />
