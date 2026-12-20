@@ -129,9 +129,12 @@ export async function onRequestPost({ request, env }) {
     const turnos = p.solo_avisos ? { omitido: 'solo avisos' } : await traerTurnos(env, p.forzar)
     let flota = { omitido: 'solo avisos' }
     if (!p.solo_avisos) { try { flota = await traerFlota(env, p.forzar_flota) } catch (e) { flota = { error: String(e.message || e) } } }
+    // 079: regla de la cuadrilla (revisada y sin chofer pasados los días → parados)
+    let cuadrilla = null
+    try { cuadrilla = await rpc(env, 'cuadrilla_aplicar_regla_dias') } catch (e) { cuadrilla = { error: String(e.message || e) } }
     // Lo recibido puede dejar avisos nuevos (vincular): se mandan de una vez
     const avisos2 = turnos.nuevos ? await mandarAvisos(env, 8000) : { enviados: 0, errores: 0 }
-    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos, flota })
+    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos, flota, cuadrilla_a_parados: cuadrilla })
   } catch (e) {
     try { await rpc(env, 'sid_registrar_error', { p_error: String(e.message || e) }) } catch { /* sin base */ }
     return json({ mensaje: String(e.message || e) }, 500)

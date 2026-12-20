@@ -405,7 +405,7 @@ Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada 
 |---|---|---|
 | Activo | Con chofer, operando | Al asignar chofer (acta de entrega) |
 | **Disponible para asignación** | Revisada por la cuadrilla, sin chofer | Revisión de cuadrilla “Lista” o “Con observaciones”, o al salir de parados sin chofer |
-| Parado | En la tabla de parados | Al registrarla parada o revisión “No apta” |
+| Parado | En la tabla de parados | Al registrarla parada, revisión “No apta”, o **revisada y sin chofer pasados 4 días** (079) |
 | En venta / En trámite | Fuera de operación | Maestros → Vehículos |
 
 ### 10.2 Tabla de parados
@@ -419,6 +419,7 @@ Lucro cesante = días parado × lucro por día (de la unidad o el parámetro luc
 - Cada cambio de pronóstico y cada novedad quedan en el **seguimiento**. Los repuestos pendientes de compras de la OT aparecen solos.
 - Secciones: paradas, **proyecto de lucro cesante**, entran hoy y salen hoy. Excel con el formato anterior.
 - Al liberar: la unidad queda **activa** (si tiene chofer) o **disponible**.
+- **Origen** del parado: `manual`, `cuadrilla` (revisión no apta), `ot` o `sin_chofer` (079: la regla de los días sin chofer, tipo MISCELÁNEA, categoría «SIN CHOFER»). Las `sin_chofer` salen solas: cuando la cuadrilla las revisa otra vez con resultado lista u observaciones (quedan *disponibles*) o cuando les asignan chofer (quedan *activas*).
 - **Pantalla (063):** barras de *paradas por tipo de daño* (en rojo las que tienen atraso; tocar una filtra la tabla), tabla ordenada por **más atraso primero** (también por días, lucro o fecha), barra de días contra el estándar y atraso resaltado.
 - **Reporte para gerencia (imagen PNG, 063):** botón *Reporte para gerencia*. Se dibuja en el navegador (no guarda nada en la base) con las unidades paradas en ese momento: indicadores (paradas y cuántas sin pronóstico, con atraso y %, días promedio y máximo, lucro cesante acumulado, entran/salen hoy), barras por tipo de daño y por responsable, y la tabla ordenada por atraso (semáforo, unidad, tipo y categoría, desde, días de estándar, atraso, salida prevista o POR DEFINIR, responsable, situación y repuestos, lucro). Botones *Descargar imagen*, *Copiar imagen* y, en el celular, *Compartir* (WhatsApp). Archivo `parados_AAAA-MM-DD.png`, 3000 px de ancho.
 
@@ -429,6 +430,20 @@ Por atacar (sin chofer y no paradas) → el supervisor arma el recorrido → el 
    (accesorios, llantas, daños, resultado) → Lista = Disponible │ No apta = entra a parados
    → listado de listas para asignación (PDF / WhatsApp) → acta de entrega → Activa
 ```
+
+**Tablero de camiones (079).** Es la primera pestaña de Cuadrilla (*Camiones*). Cada unidad propia (sin montacargas, sin las que están en venta o trámite) es un camioncito con su número, pintado así (vista `v_tablero_cuadrilla`, columna `color`, se evalúa en este orden):
+
+| Color | Significa | Regla |
+|---|---|---|
+| 🟥 Rojo | Parada | estado `parado` o con parado abierto. Con «!» naranja si es `sin_chofer` (hay que revisarla otra vez); con «OT» si además tiene OT abierta |
+| 🟦 Azul | En taller | tiene OT abierta (no entregada) |
+| 🟩 Verde | Trabajando | tiene chofer asignado |
+| ⬜ Blanco | Lista, espera chofer | sin chofer y **revisión vigente**: la última revisión es *lista* u *observaciones*, tiene como máximo `cuadrilla_dias_sin_chofer` días (4) y no hubo cambio de chofer después (`vehiculos.conductor_cambio_en`). Debajo dice cuántos días le quedan |
+| 🟧 Naranja | Por revisar | sin chofer y sin revisión vigente (nunca revisada, revisión vieja, no apta anulada o cambió de chofer después) |
+
+Arriba, contadores por color que filtran al tocarlos; búsqueda por número o placa; el supervisor tiene *Armar recorrido con las N por revisar* (naranjas + rojas `sin_chofer`). Al tocar un camión sale su ficha con **qué hacer** en una frase, chofer y teléfono, última revisión, parada, OT y *Revisar ahora* / *Ver ficha* / *Ver OT*.
+
+**Regla de los días sin chofer (079).** Función `cuadrilla_aplicar_regla_dias()`: toda unidad propia (no montacargas), sin chofer, activa o disponible, cuya última revisión fue *lista* u *observaciones* hace **más de** `cuadrilla_dias_sin_chofer` días calendario (hora de Ecuador; revisada el lunes con 4 días → entra el sábado), sin cambio de chofer, sin OT abierta ni entregada después de la revisión y sin otro parado desde la revisión, entra a parados: tipo **MISCELÁNEA**, categoría **SIN CHOFER**, origen `sin_chofer`, con seguimiento automático. La corre el reloj de 5 minutos (`/api/sid`) y también cada vez que alguien abre el tablero. Vuelve a ser objetivo de la cuadrilla (aparece en *Por atacar* como *PARADA SIN CHOFER*). Si se libera a mano sin revisarla, queda naranja y no vuelve a entrar sola hasta una nueva revisión. Parámetro en 0 = regla apagada.
 
 ### 10.4 Tablero de atención del día
 
@@ -808,6 +823,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Saldo después de cada movimiento (071) | El usuario veía en Movimientos el mismo saldo en todas las filas y parecía que no bajaba al despachar. Era el saldo de hoy; se agregó el saldo corrido fila por fila (como en un kardex) para ver cómo baja con cada despacho y encontrar dónde empieza una diferencia. |
 | — | Permisos por usuario (líneas libres y montacargas) y ambiente de montacargas separado (067) | El dueño quiere elegir quién agrega líneas libres (antes solo ventas) y quién usa montacargas (antes todos los supervisores). Damián gestiona montacargas y abre sus OT: se pidió separar los ambientes (el supervisor del taller ya no ve esas OT) con tempario propio que empieza vacío; los técnicos son los mismos. Se agregó “Dar un permiso a varios” en Usuarios |
 | — | Cada tarea del plan preventivo es su propio trabajo; en la receta solo se elige el técnico (066) | En la lista del tempario salían actividades que no tenían nada que ver con la tarea (ej. cañerías del turbo para el cambio de aceite). El dueño pidió solo poner el técnico. Se crea un trabajo con el mismo nombre de la tarea, 0,5 h estándar (revisables en Tempario) |
+| — | Tablero de camiones de la cuadrilla y regla de 4 días sin chofer (079) | Pedido del dueño: «esta gente no es tan fiable con los listados», proceso «for dummies» y visual. Camioncitos con el número y 5 colores (verde con chofer, blanco revisada sin chofer, naranja por revisar, rojo parado, azul en taller). Revisada y sin chofer en 4 días → parados MISCELÁNEA y vuelve a revisión; sale sola al revisarla otra vez o al recibir chofer. Script 079 |
 | — | Fotos en la revisión 360 de montacargas (078) | Pedido del dueño: el operador debe poder mostrar con foto lo que falla. Foto por punto con falla u observación y fotos generales; se suben al guardar; se ven en Revisiones 360 y al atender la novedad. Sin SQL |
 | — | OT como ventana del Innova con pestañas y asignación en la OT (077) | El equipo operativo no se acomodó a la OT en bloques: pidió la pantalla del Innova (cabecera con datos y totales, pestañas, líneas de trabajo). Decisiones: pestañas en una sola ventana; los trabajos y técnicos se asignan desde la OT (ventana *Agregar trabajo*); Mecánica y Soldadura quedan solo para seguir; la OT sigue naciendo cuando llega el carro. Solo pantalla: no hay SQL 077 |
 | — | Cupo de 25 unidades por día, turno nocturno y WhatsApp al chofer (076) | El taller tiene capacidad para 25 turnos por día: lo demás se planifica en la semana o va al turno nocturno. El aviso al chofer se hace con un botón que abre WhatsApp con el mensaje listo (gratis e inmediato), en vez de un envío automático que exige la API de Meta, con costo y trámite. |

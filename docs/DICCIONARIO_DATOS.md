@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 076. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 079. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -2589,7 +2589,7 @@ Tabla de parados: una fila por cada vez que una unidad queda parada, hasta que s
 | `estado` | text | sí |  |
 | `fecha_salida` | date | no |  |
 | `comentario_salida` | text | no |  |
-| `origen` | text | sí |  |
+| `origen` | text | sí | Quién la puso en parados: manual / cuadrilla (revisión no apta) / ot / sin_chofer (revisada y sin chofer pasados los días del parámetro cuadrilla_dias_sin_chofer). |
 | `anulado` | boolean | sí |  |
 | `anulado_motivo` | text | no |  |
 | `anulado_por` | uuid | no |  |

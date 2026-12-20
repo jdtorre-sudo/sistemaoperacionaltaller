@@ -2,8 +2,10 @@
 // Cuadrilla de controlistas: unidades por atacar (sin chofer y no paradas), recorridos, revisión en sitio
 // (la misma del acta: accesorios, llantas, daños) y listado de unidades listas para asignación.
 import Fotos from '../components/Fotos'
+import TableroCamiones from '../components/TableroCamiones'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useFiltroUrl } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
@@ -32,9 +34,10 @@ export default function Cuadrilla() {
   const [recs, setRecs] = useState<R[]>([])
   const [revs, setRevs] = useState<R[]>([])
   const [listas, setListas] = useState<R[]>([])
-  const [ver, setVer] = useState('recorridos')
+  const [ver, setVer] = useFiltroUrl('ver', 'camiones')
+  const [recarga, setRecarga] = useState(0)
   const [sel, setSel] = useState<string[]>([])
-  const [armar, setArmar] = useState(false)
+  const [armar, setArmar] = useState<string[] | null>(null)
   const [revisar, setRevisar] = useState<null | { vehiculo_id: string; codigo: string; recorrido_id?: string }>(null)
   const cargar = async () => {
     const [p, r, v, l] = await Promise.all([supabase.from('v_cuadrilla_pendientes').select('*').order('codigo'),
@@ -53,23 +56,25 @@ export default function Cuadrilla() {
   const textoWhatsApp = () => `*Unidades listas para asignación · ${fecha(hoyISO())}*\n` + listas.map(v => { const r = ultRev(v.id); return `• ${v.codigo}${v.placa ? ' (' + v.placa + ')' : ''}${r?.resultado === 'observaciones' ? ' ⚠ ' + r.observacion : ''}` }).join('\n')
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      {ver !== 'camiones' && <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <Tarjeta k="Por atacar" v={pend.length} s="sin chofer y no paradas" tono="alerta" />
         <Tarjeta k="Recorridos abiertos" v={abiertos.length} tono="azul" />
         <Tarjeta k="Listas para asignación" v={listas.length} s="revisadas, sin chofer" tono="ok" />
         <Tarjeta k="Revisadas hoy" v={revs.filter(r => String(r.fecha_hora).slice(0, 10) === hoyISO()).length} s={`${revs.filter(r => String(r.fecha_hora).slice(0, 10) === hoyISO() && r.resultado === 'no_apta').length} no aptas → parados`} />
-      </div>
-      <ChipsFiltro opciones={[['recorridos', 'Recorridos'], ['atacar', `Por atacar (${pend.length})`], ['listas', `Listas para asignación (${listas.length})`], ['revisiones', 'Revisiones']]} valor={ver} onChange={setVer} />
+      </div>}
+      <ChipsFiltro opciones={[['camiones', 'Camiones'], ['recorridos', 'Recorridos'], ['atacar', `Por atacar (${pend.length})`], ['listas', `Listas para asignación (${listas.length})`], ['revisiones', 'Revisiones']]} valor={ver} onChange={setVer} />
+
+      {ver === 'camiones' && <TableroCamiones jefe={jefe} recarga={recarga} onRevisar={setRevisar} onArmar={ids => setArmar(ids)} />}
 
       {ver === 'atacar' && <div className="space-y-2">
-        <p className="text-xs text-slate-500">Unidades propias sin chofer que no están en la tabla de parados. El supervisor, con los controlistas, elige cuáles revisar y arma el recorrido.</p>
-        {jefe && <button type="button" className="btn-rojo" disabled={!sel.length} onClick={() => setArmar(true)}><i className="fa-solid fa-route" />Armar recorrido con {sel.length} unidad(es)</button>}
+        <p className="text-xs text-slate-500">Unidades propias sin chofer que no están paradas, más las que entraron a parados por pasar los días sin chofer. El supervisor, con los controlistas, elige cuáles revisar y arma el recorrido.</p>
+        {jefe && <button type="button" className="btn-rojo" disabled={!sel.length} onClick={() => setArmar(sel)}><i className="fa-solid fa-route" />Armar recorrido con {sel.length} unidad(es)</button>}
         <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-por-atacar>
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr>{jefe && <th className="p-2 w-6"><input type="checkbox" aria-label="Todas" checked={sel.length === pend.length && pend.length > 0} onChange={e => setSel(e.target.checked ? pend.map(p => p.id) : [])} /></th>}<th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Marca</th><th className="p-2 text-left">Estado</th><th className="p-2 text-left">Última revisión</th><th className="p-2 text-left">En taller / recorrido</th><th /></tr></thead>
           <tbody className="divide-y divide-slate-100">{pend.map(p => <tr key={p.id} data-pendiente={p.codigo}>
             {jefe && <td className="p-2"><input type="checkbox" aria-label={`Elegir ${p.codigo}`} checked={sel.includes(p.id)} onChange={e => setSel(e.target.checked ? [...sel, p.id] : sel.filter(x => x !== p.id))} /></td>}
             <td className="p-2"><Link className="font-bold text-industrial-blue" to={`/flota/${p.id}`}>{p.codigo}</Link> <span className="text-slate-400">{p.placa}</span></td><td className="p-2">{p.marca}</td>
-            <td className="p-2"><Pildora tipo={p.estado === 'disponible' ? 'info' : 'neutro'}>{p.estado === 'disponible' ? 'DISPONIBLE' : 'SIN CHOFER'}</Pildora></td>
+            <td className="p-2"><Pildora tipo={p.parado_sin_chofer ? 'mal' : p.estado === 'disponible' ? 'info' : 'neutro'}>{p.parado_sin_chofer ? 'PARADA SIN CHOFER' : p.estado === 'disponible' ? 'DISPONIBLE' : 'SIN CHOFER'}</Pildora></td>
             <td className="p-2">{p.ultima_revision ? <>{fecha(p.ultima_revision)} · <Pildora tipo={RES[p.ultimo_resultado][1]}>{RES[p.ultimo_resultado][0]}</Pildora></> : <span className="text-slate-400">nunca</span>}</td>
             <td className="p-2">{p.en_taller && <Pildora tipo="alerta">OT ABIERTA</Pildora>}{p.en_recorrido && <span className="text-slate-500"> recorrido {fecha(p.en_recorrido)}</span>}</td>
             <td className="p-2"><button type="button" className="btn-gris !py-0.5" onClick={() => setRevisar({ vehiculo_id: p.id, codigo: p.codigo })}>Revisar</button></td></tr>)}
@@ -108,8 +113,8 @@ export default function Cuadrilla() {
         <tbody className="divide-y divide-slate-100">{revs.map(r => <tr key={r.id}><td className="p-2">{fechaHora(r.fecha_hora)}</td><td className="p-2 font-bold">{r.codigo}</td><td className="p-2"><Pildora tipo={RES[r.resultado][1]}>{RES[r.resultado][0]}</Pildora></td>
           <td className="p-2">{r.observacion}</td><td className="p-2 text-right">{r.accesorios_novedad}</td><td className="p-2 text-right">{r.danos}</td><td className="p-2">{r.revisado_por}</td></tr>)}</tbody></table></div>}
 
-      {armar && <ModalRecorrido ids={sel} pend={pend} onCerrar={() => setArmar(false)} onListo={async () => { toast('Recorrido armado'); setArmar(false); setSel([]); setVer('recorridos'); await cargar() }} />}
-      {revisar && <RevisionCuadrilla {...revisar} onCerrar={() => setRevisar(null)} onListo={async (m, t) => { toast(m, undefined, t); setRevisar(null); invalidarCatalogos(); await cargar() }} />}
+      {armar && <ModalRecorrido ids={armar} pend={pend} onCerrar={() => setArmar(null)} onListo={async () => { toast('Recorrido armado'); setArmar(null); setSel([]); setVer('recorridos'); await cargar() }} />}
+      {revisar && <RevisionCuadrilla {...revisar} onCerrar={() => setRevisar(null)} onListo={async (m, t) => { toast(m, undefined, t); setRevisar(null); invalidarCatalogos(); setRecarga(x => x + 1); await cargar() }} />}
     </div>
   )
 }
