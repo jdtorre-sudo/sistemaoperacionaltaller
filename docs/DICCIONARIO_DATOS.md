@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 079. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 080. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -3416,6 +3416,10 @@ La flota.
 | `proximo_aceite_caja_acta` | text | no | Número del acta donde se anotó el próximo cambio de aceite de caja y corona. |
 | `proximo_aceite_caja_en` | timestamptz | no | Fecha del acta donde se anotó el próximo cambio de aceite de caja y corona. |
 | `conductor_cambio_en` | timestamptz | no |  |
+| `fuera_cuadrilla` | boolean | sí | true = no es de la empresa (o es de prueba): no sale en el tablero de camiones de la cuadrilla ni le aplica la regla de los días sin chofer. |
+| `fuera_cuadrilla_motivo` | text | no | Por qué se sacó del tablero de la cuadrilla. |
+| `fuera_cuadrilla_en` | timestamptz | no | Cuándo se sacó (o se volvió a poner) en el tablero de la cuadrilla. |
+| `fuera_cuadrilla_por` | uuid | no | Quién la sacó (o la volvió a poner) en el tablero de la cuadrilla. |
 
 ## ventas_cotizacion_ediciones
 

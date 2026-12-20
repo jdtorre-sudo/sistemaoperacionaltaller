@@ -69,6 +69,17 @@ const color = (p, c) => p.locator(`[data-camion="${c}"]`).getAttribute('data-col
   ok(/pasa sola a parados/.test(await dlg(p).locator('[data-consejo]').innerText()), 'la blanca avisa cuándo pasa a parados')
   await dlg(p).locator('button[aria-label="Cerrar"]').first().click().catch(async () => { await p.keyboard.press('Escape') })
 
+  // 080: el supervisor saca del tablero una unidad que no es de la empresa y la vuelve a poner
+  await p.click('[data-camion="K793"]'); await p.waitForSelector('[data-ficha-camion="K793"]')
+  await dlg(p).locator('[data-sacar-tablero]').click(); await dlg(p).locator('input[aria-label="Motivo para sacarla del tablero"]').fill('Es de un contratista')
+  await dlg(p).locator('[data-confirmar-sacar]').click()
+  await p.waitForSelector('[data-camion="K793"]', { state: 'detached' })
+  await p.click('[data-ver-fuera]'); await p.waitForSelector('[data-fuera="K793"]')
+  ok((await p.locator('[data-fuera="K793"]').innerText()).includes('contratista'), 'K793 sale del tablero y queda en la lista de las que no son de la empresa')
+  await foto(p, 'fuera_del_tablero')
+  await p.locator('[data-fuera="K793"] button:has-text("Volver a poner")').click(); await p.waitForSelector('[data-camion="K793"]')
+  ok(await color(p, 'K793') === 'naranja', 'se vuelve a poner y sale naranja')
+
   // En el celular: camiones grandes y sin desplazamiento horizontal
   const m = await (await nav.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage()
   m.on('pageerror', e => errores.push(e.message))
@@ -77,6 +88,8 @@ const color = (p, c) => p.locator(`[data-camion="${c}"]`).getAttribute('data-col
   const caja = await m.locator('[data-camion="K793"]').boundingBox()
   ok(ancho <= 390 && caja.width >= 60, `celular: sin desplazamiento lateral (${ancho}px) y camión de ${Math.round(caja.width)}px`)
   ok(await m.locator('[data-armar-naranjas]').count() === 0, 'el controlista no arma recorridos (lo hace el supervisor)')
+  await m.click('[data-camion="K793"]'); await m.waitForSelector('[data-ficha-camion="K793"]')
+  ok(await m.locator('[data-sacar-tablero]').count() === 0, 'el controlista no saca unidades del tablero')
   await foto(m, 'celular')
 
   ok(!errores.length, 'sin errores en la página' + (errores.length ? ': ' + errores.join(' | ') : ''))

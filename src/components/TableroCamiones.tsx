@@ -51,15 +51,18 @@ export default function TableroCamiones({ jefe, onRevisar, onArmar, recarga }: {
   const [filtro, setFiltro] = useState<ColorCamion | ''>('')
   const [q, setQ] = useState('')
   const [abierto, setAbierto] = useState<R | null>(null)
+  const [fuera, setFuera] = useState<R[]>([])
+  const [verFuera, setVerFuera] = useState(false)
+  const [otra, setOtra] = useState(0)
   useEffect(() => {
     let vivo = true
     ;(async () => {
       try { await rpc('cuadrilla_aplicar_regla_dias', {}) } catch { /* la regla también la corre el reloj de 5 minutos */ }
-      const { data } = await supabase.from('v_tablero_cuadrilla').select('*').order('codigo')
-      if (vivo) setFilas((data || []) as R[])
+      const [{ data }, fu] = await Promise.all([supabase.from('v_tablero_cuadrilla').select('*').order('codigo'), supabase.from('v_fuera_cuadrilla').select('*').order('codigo')])
+      if (vivo) { setFilas((data || []) as R[]); setFuera((fu.data || []) as R[]) }
     })()
     return () => { vivo = false }
-  }, [recarga])
+  }, [recarga, otra])
   const cuenta = useMemo(() => { const c: Record<string, number> = {}; (filas || []).forEach(f => { c[f.color] = (c[f.color] || 0) + 1 }); return c }, [filas])
   if (!filas) return <Cargando />
   const t = q.trim().toUpperCase()
@@ -94,12 +97,21 @@ export default function TableroCamiones({ jefe, onRevisar, onArmar, recarga }: {
           </div>
         </section>) })}
       {!vis.length && <p className="text-center text-slate-400 py-6">No hay unidades con ese filtro.</p>}
-      {abierto && <FichaCamion f={abierto} onCerrar={() => setAbierto(null)} onRevisar={() => { setAbierto(null); onRevisar({ vehiculo_id: abierto.id, codigo: abierto.codigo }) }} />}
+      {fuera.length > 0 && <div className="pt-2 border-t border-slate-100">
+        <button type="button" className="text-xs font-bold text-slate-500 underline" data-ver-fuera onClick={() => setVerFuera(!verFuera)}>Unidades que no son de la empresa, fuera del tablero ({fuera.length})</button>
+        {verFuera && <div className="mt-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs" data-lista-fuera>{fuera.map(v => <div key={v.id} className="flex items-center gap-2 border border-slate-200 rounded-lg px-2 py-1" data-fuera={v.codigo}>
+          <b>{v.codigo}</b><span className="flex-1 text-slate-500 truncate" title={v.motivo}>{v.motivo}</span>
+          {jefe && <button type="button" className="btn-gris !py-0.5 !text-[11px]" onClick={async () => { await rpc('marcar_fuera_cuadrilla', { p_vehiculo: v.id, p_fuera: false }); setOtra(x => x + 1) }}>Volver a poner</button>}</div>)}</div>}
+      </div>}
+      {abierto && <FichaCamion f={abierto} jefe={jefe} onSacada={() => { setAbierto(null); setOtra(x => x + 1) }} onCerrar={() => setAbierto(null)} onRevisar={() => { setAbierto(null); onRevisar({ vehiculo_id: abierto.id, codigo: abierto.codigo }) }} />}
     </div>
   )
 }
 
-function FichaCamion({ f, onCerrar, onRevisar }: { f: R; onCerrar: () => void; onRevisar: () => void }) {
+function FichaCamion({ f, jefe, onCerrar, onRevisar, onSacada }: { f: R; jefe: boolean; onCerrar: () => void; onRevisar: () => void; onSacada: () => void }) {
+  const [sacar, setSacar] = useState(false)
+  const [motivo, setMotivo] = useState('No es de la empresa')
+  const [error, setError] = useState('')
   const c = DEF[f.color as ColorCamion]
   const sinChofer = f.color === 'rojo' && f.parado_origen === 'sin_chofer'
   const puedeRevisar = f.color === 'naranja' || f.color === 'blanco' || sinChofer
@@ -128,6 +140,14 @@ function FichaCamion({ f, onCerrar, onRevisar }: { f: R; onCerrar: () => void; o
         {f.ot_id && <><dt className="text-slate-500">OT</dt><dd>{f.ot_numero} · {String(f.ot_estado).replace(/_/g, ' ')}</dd></>}
         {f.en_recorrido && <><dt className="text-slate-500">Recorrido</dt><dd>en el recorrido del {fecha(f.en_recorrido)}</dd></>}
       </dl>
+      {jefe && !sacar && <button type="button" className="text-xs font-bold text-slate-500 underline" data-sacar-tablero onClick={() => setSacar(true)}>¿No es de la empresa? Sacarla del tablero</button>}
+      {jefe && sacar && <div className="border border-slate-200 rounded-xl p-2 space-y-2 bg-slate-50">
+        <label className="text-xs font-bold text-slate-600 block">Por qué la saca del tablero<input aria-label="Motivo para sacarla del tablero" className="campo-texto mt-1" value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+        <p className="text-[11px] text-slate-500">No sale más en el tablero ni le aplica la regla de los días sin chofer. Se puede volver a poner abajo, en «Unidades que no son de la empresa».</p>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex gap-2"><button type="button" className="btn-gris" onClick={() => setSacar(false)}>Cancelar</button>
+          <button type="button" className="btn-rojo" data-confirmar-sacar onClick={async () => { try { await rpc('marcar_fuera_cuadrilla', { p_vehiculo: f.id, p_fuera: true, p_motivo: motivo }); onSacada() } catch (e) { setError((e as Error).message) } }}>Sacar del tablero</button></div>
+      </div>}
     </Modal>
   )
 }
