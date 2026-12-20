@@ -9,6 +9,9 @@ const BASE = 'http://localhost:5173/'
 let n = 0
 const foto = async (p, nombre) => { n++; await p.screenshot({ path: `${SALIDA}/${String(n).padStart(2, '0')}_${nombre}.png`, fullPage: true }) }
 const ok = (c, t) => { if (!c) throw new Error('FALLÓ: ' + t); console.log('✓ ' + t) }
+// 078: una foto PNG pequeña para la revisión 360
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAHUlEQVR4nGP4z8BAEmIY1TCqYVTDqIZRDcNWAwB9W/8B0vX1VQAAAABJRU5ErkJggg==', 'base64')
+fs.writeFileSync(`${SALIDA}/foto.png`, PNG)
 const sql = q => execSync('psql -h /tmp/pgtest -p 55432 -U postgres -d taller -Atq', { input: q }).toString().trim()
 async function ingresar(p, usuario) {
   await p.evaluate(() => { localStorage.clear(); sessionStorage.clear() }).catch(() => undefined)
@@ -48,10 +51,14 @@ async function ingresar(p, usuario) {
   ok(await cel.locator('text=Explique 1 falla(s)').count() === 1 && await cel.locator('[data-guardar-revision]').isDisabled(), 'pide explicar la falla')
   await cel.fill('input[aria-label="Detalle de Freno de servicio"]', 'El pedal se va al fondo')
   ok(await cel.locator('[data-revision-360] >> text=NO APTO').count() > 0, 'antes de guardar ya muestra NO APTO')
+  await cel.locator('[data-punto="Freno de servicio"] input[type=file]').setInputFiles(`${SALIDA}/foto.png`)
+  await cel.locator('[data-revision-360] .sticky input[type=file]').setInputFiles(`${SALIDA}/foto.png`)
+  ok(await cel.locator('[data-fotos-por-subir] img').count() === 2, 'foto del punto con falla y foto del equipo antes de guardar')
   await foto(cel, 'revision_celular')
   await cel.click('[data-guardar-revision]'); await cel.waitForSelector('[data-resultado-revision="no_apto"]')
   const cal = sql(`select calificacion from mc_inspecciones`)
   ok(Number(cal) > 80 && Number(cal) < 100 && (await cel.locator('[data-calificacion]').innerText()).replace(',', '.').startsWith(String(Number(cal)).slice(0, 2)), `calificación ${cal}/100 guardada`)
+  await cel.waitForSelector('[data-fotos-subidas="2"]'); ok(sql(`select count(*) from archivos where tabla_origen in ('mc_inspecciones', 'mc_inspeccion_items')`) === '2', 'las 2 fotos quedaron guardadas con la revisión')
   await foto(cel, 'resultado_no_apto')
 
   // ---------------- Supervisor del taller: tablero, responsables y atender (desde 064 la supervisora de montacarguistas solo asigna)
@@ -65,7 +72,10 @@ async function ingresar(p, usuario) {
   await p.click('[data-guardar-atencion]'); await p.waitForSelector('text=Novedad atendida')
   ok((await p.locator('[data-kpi-novedades]').innerText()) === '1', 'queda una novedad')
   await p.goto(BASE + '#/montacargas/revisiones'); await p.waitForSelector('[data-revision-fila="MC002"]')
+  await p.waitForSelector('[data-revision-fila="MC002"] [data-n-fotos="2"]'); ok(true, 'el historial muestra que la revisión tiene 2 fotos')
   await p.click('[data-revision-fila="MC002"]'); await p.waitForSelector('text=El pedal se va al fondo')
+  await p.waitForSelector('[data-fotos-punto] img'); await p.waitForSelector('[data-fotos-revision] img')
+  ok(true, 'el detalle muestra la foto de la falla y la del equipo'); await foto(p, 'revision_con_fotos')
   ok(await p.locator('text=✔ Se ajustó el espejo').count() === 1, 'el detalle muestra la atención')
 
   // ---------------- OT de montacargas diferenciadas

@@ -10,6 +10,8 @@ import { fN } from '../lib/inventario'
 import { exportarExcel, exportarPDF } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Kpi, Modal, Pildora, TituloSeccion, useToast } from '../components/ui'
 import { BotonesExportar } from '../components/Tableros'
+import Fotos, { Miniatura } from '../components/Fotos'
+import { leerFotos, subirFoto, type Foto } from '../lib/fotos'
 
 type R = any
 export const RESULTADO: Record<string, { n: string; tono: 'ok' | 'alerta' | 'mal' }> = {
@@ -17,6 +19,8 @@ export const RESULTADO: Record<string, { n: string; tono: 'ok' | 'alerta' | 'mal
 }
 const ESTADOS = [{ k: 'bien', n: 'Bien', i: 'fa-check', c: 'bg-emerald-600 text-white border-emerald-600' }, { k: 'observacion', n: 'Observación', i: 'fa-eye', c: 'bg-amber-500 text-white border-amber-500' },
   { k: 'falla', n: 'Falla', i: 'fa-xmark', c: 'bg-industrial-red text-white border-industrial-red' }, { k: 'na', n: 'No aplica', i: 'fa-minus', c: 'bg-slate-500 text-white border-slate-500' }]
+/** En el detalle, primero lo que falló y lo observado. */
+const ORDEN_ESTADO = (e: string) => ({ falla: 0, observacion: 1, bien: 2, na: 3 } as Record<string, number>)[e] ?? 4
 const pNum = (s: string) => { const n = Number(String(s).replace(',', '.')); return Number.isFinite(n) ? n : NaN }
 
 /** Calificación sobre 100: crítico pesa 2, normal 1; observación vale la mitad; "no aplica" no cuenta. */
@@ -96,6 +100,22 @@ function MisEquipos() {
   )
 }
 
+/** 078: fotos que se toman durante la revisión; se suben al guardar (la revisión todavía no existe). */
+function FotosPorSubir({ fotos, onChange, texto, chico }: { fotos: File[]; onChange: (f: File[]) => void; texto: string; chico?: boolean }) {
+  const urls = useMemo(() => fotos.map(f => URL.createObjectURL(f)), [fotos])
+  useEffect(() => () => urls.forEach(u => URL.revokeObjectURL(u)), [urls])
+  const lado = chico ? 'w-14 h-14' : 'w-20 h-20'
+  return (
+    <div className="flex flex-wrap gap-2 items-center" data-fotos-por-subir>
+      {urls.map((u, i) => <div key={u} className={`relative ${lado}`}><img src={u} alt="foto" className={`${lado} object-cover rounded-xl border border-slate-200`} />
+        <button type="button" aria-label="Quitar foto" onClick={() => onChange(fotos.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-industrial-red text-white text-[10px]"><i className="fa-solid fa-xmark" /></button></div>)}
+      <label className={`${lado} rounded-xl border-2 border-dashed border-slate-300 hover:border-industrial-red text-slate-400 hover:text-industrial-red flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold cursor-pointer text-center`}>
+        <i className="fa-solid fa-camera text-base" />{texto}
+        <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={e => { const a = [...(e.target.files || [])]; e.target.value = ''; if (a.length) onChange([...fotos, ...a]) }} />
+      </label>
+    </div>)
+}
+
 /** Formulario de la revisión 360 (pensado para el celular). */
 function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
   const toast = useToast()
@@ -107,6 +127,9 @@ function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
   const [coment, setComent] = useState('')
   const [hecho, setHecho] = useState<R | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [fotosPunto, setFotosPunto] = useState<Record<string, File[]>>({})
+  const [fotosGen, setFotosGen] = useState<File[]>([])
+  const [subidas, setSubidas] = useState<{ ok: number; mal: number } | null>(null)
   useEffect(() => { supabase.from('mc_checklist_items').select('*').eq('activo', true).order('orden').then(r => setItems(ok(r) as R[]), () => setItems([])) }, [])
   const grupos = useMemo(() => { const g: Record<string, R[]> = {}; (items || []).forEach(i => { (g[i.grupo] ||= []).push(i) }); return g }, [items])
   if (!items) return <Cargando />
@@ -119,6 +142,19 @@ function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
       const r = ok(await supabase.rpc('registrar_inspeccion_mc', { p: { vehiculo_id: equipo.id, horometro: pNum(hor), turno, comentario: coment,
         items: items!.map(i => ({ item_id: i.id, estado: resp[i.id], comentario: com[i.id] || '' })) } })) as R
       setHecho(r); toast('Revisión guardada', `${equipo.codigo}: ${r.calificacion}/100`)
+      // 078: sube las fotos (las del equipo a la revisión; las de cada punto a ese punto). Si alguna falla, la revisión ya quedó guardada.
+      const puntos = Object.entries(fotosPunto).filter(([id, f]) => f.length && (resp[id] === 'falla' || resp[id] === 'observacion'))
+      if (fotosGen.length || puntos.length) {
+        let bien = 0, mal = 0
+        const filas = puntos.length ? ok(await supabase.from('mc_inspeccion_items').select('id,item_id').eq('inspeccion_id', r.id)) as R[] : []
+        const sube = async (f: File, tabla: string, registro: string, categoria: string) => {
+          try { await subirFoto(f, { carpeta: `${equipo.codigo}`, categoria, tabla, registro, modulo: 'montacargas' }); bien++ } catch { mal++ }
+        }
+        for (const f of fotosGen) await sube(f, 'mc_inspecciones', r.id, 'revision360')
+        for (const [id, fs] of puntos) { const fila = filas.find(x => x.item_id === id); if (fila) for (const f of fs) await sube(f, 'mc_inspeccion_items', fila.id, 'punto') }
+        setSubidas({ ok: bien, mal })
+        if (mal) toast('Algunas fotos no se subieron', `${mal} foto(s). Agréguelas de nuevo abajo.`, 'alerta')
+      }
     } catch (e) { toast('No se pudo guardar', mensajeError(e), 'alerta') } finally { setOcupado(false) }
   }
   if (hecho) return (
@@ -128,6 +164,8 @@ function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
       <p className="text-lg"><b data-calificacion>{fN(hecho.calificacion, 1)}</b> / 100</p>
       {hecho.resultado === 'no_apto' && <Aviso tipo="mal">No opere el equipo. Ya se avisó a su supervisor y al taller.</Aviso>}
       {hecho.resultado === 'observado' && <Aviso tipo="alerta">Puede operar con cuidado. Su supervisor ya tiene las novedades.</Aviso>}
+      {subidas && <p className="text-xs text-slate-500" data-fotos-subidas={subidas.ok}><i className="fa-solid fa-camera mr-1" />{subidas.ok} foto(s) guardada(s){subidas.mal ? ` · ${subidas.mal} no se subieron` : ''}.</p>}
+      <div className="text-left border-t border-slate-100 pt-3"><Fotos key={subidas ? 'con' : 'sin'} titulo="Fotos del equipo (puede agregar más)" tabla="mc_inspecciones" registro={hecho.id} categoria="revision360" carpeta={equipo.codigo} modulo="montacargas" puedeSubir /></div>
       <button className="btn-marino" onClick={onCerrar}>Volver a mis equipos</button>
     </div>)
   return (
@@ -154,10 +192,13 @@ function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
               </div>
               {(resp[i.id] === 'falla' || resp[i.id] === 'observacion') && <input className="campo-texto" aria-label={`Detalle de ${i.descripcion}`} placeholder={resp[i.id] === 'falla' ? '¿Qué falla? (obligatorio)' : '¿Qué observó?'}
                 value={com[i.id] || ''} onChange={e => setCom(c => ({ ...c, [i.id]: e.target.value }))} />}
+              {(resp[i.id] === 'falla' || resp[i.id] === 'observacion') && <FotosPorSubir chico texto="Foto" fotos={fotosPunto[i.id] || []} onChange={f => setFotosPunto(x => ({ ...x, [i.id]: f }))} />}
             </div>))}
         </div>))}
       <div className="tarjeta p-4 space-y-3 sticky bottom-2 border-2 border-industrial-navy">
         <Campo etiqueta="Comentario general (opcional)"><input className="campo-texto" value={coment} onChange={e => setComent(e.target.value)} /></Campo>
+        <div className="space-y-1"><p className="text-[11px] font-bold uppercase text-slate-500">Fotos del equipo (opcional)</p>
+          <FotosPorSubir texto="Agregar foto" fotos={fotosGen} onChange={setFotosGen} /></div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span>Calificación: <b data-calificacion-previa>{fN(c.cal, 1)}</b>/100</span>
           {!faltan && <Pildora tipo={RESULTADO[c.resultado].tono}>{RESULTADO[c.resultado].n}</Pildora>}
@@ -165,7 +206,7 @@ function Revision({ equipo, onCerrar }: { equipo: R; onCerrar: () => void }) {
           {sinExplicar > 0 && <Pildora tipo="mal">Explique {sinExplicar} falla(s)</Pildora>}
         </div>
         <button className="btn-rojo w-full justify-center !py-3" data-guardar-revision disabled={ocupado || faltan > 0 || sinExplicar > 0 || !(pNum(hor) >= 0) || hor === ''} onClick={guardar}>
-          <i className="fa-solid fa-floppy-disk" />Guardar revisión</button>
+          <i className="fa-solid fa-floppy-disk" />{ocupado && (fotosGen.length || Object.values(fotosPunto).some(f => f.length)) ? 'Guardando y subiendo fotos…' : 'Guardar revisión'}</button>
       </div>
     </div>
   )
@@ -265,6 +306,7 @@ function AtenderNovedad({ n, puedeOT, onCerrar, onListo }: { n: R; puedeOT: bool
     <Modal titulo={`Atender novedad · ${n.codigo}`} icono="fa-wrench" onCerrar={onCerrar}
       pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button><button className="btn-azul" data-guardar-atencion disabled={txt.trim().length < 3} onClick={guardar}>Guardar</button></>}>
       <p><b>{n.descripcion}</b> · {n.comentario}</p>
+      <Fotos tabla="mc_inspeccion_items" registro={n.id} categoria="punto" carpeta={n.codigo} modulo="montacargas" puedeSubir={false} titulo="Fotos del operador" />
       <p className="text-slate-500">Reportó {n.reportado_por} · responsable del equipo: {n.asignado || 'sin operador'}</p>
       <Campo etiqueta="¿Qué se hizo?"><input className="campo-texto" aria-label="Qué se hizo" value={txt} onChange={e => setTxt(e.target.value)} placeholder="Ej. Se ajustó el espejo / se envió al taller" /></Campo>
       {n.ot_abierta_id ? <label className="flex items-center gap-2"><input type="checkbox" checked={conOT} onChange={e => setConOT(e.target.checked)} />Vincular a la OT abierta {n.ot_abierta}</label>
@@ -328,8 +370,26 @@ function Revisiones() {
   const [ver, setVer] = useState<R | null>(null)
   const [det, setDet] = useState<R[] | null>(null)
   const [anular, setAnular] = useState('')
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
   const puedeAnular = tiene('montacargas')
+  // 078: fotos de cada revisión (del equipo y de los puntos con falla u observación)
+  const [nFotos, setNFotos] = useState<Record<string, number>>({})
+  const [conFotos, setConFotos] = useState(false)
+  const [fotosItems, setFotosItems] = useState<Foto[]>([])
+  useEffect(() => {
+    if (!l?.length) return
+    const ids = l.map(i => i.id)
+    void (async () => {
+      const gen = await leerFotos('mc_inspecciones', ids).catch(() => [] as Foto[])
+      const its = (await supabase.from('mc_inspeccion_items').select('id,inspeccion_id').in('inspeccion_id', ids).in('estado', ['falla', 'observacion'])).data || []
+      const fi = await leerFotos('mc_inspeccion_items', its.map((x: R) => x.id)).catch(() => [] as Foto[])
+      const c: Record<string, number> = {}
+      gen.forEach(f => { c[f.registro_origen_id] = (c[f.registro_origen_id] || 0) + 1 })
+      fi.forEach(f => { const i = its.find((x: R) => x.id === f.registro_origen_id); if (i) c[i.inspeccion_id] = (c[i.inspeccion_id] || 0) + 1 })
+      setNFotos(c)
+    })()
+  }, [l])
+  useEffect(() => { setFotosItems([]); if (det?.length) void leerFotos('mc_inspeccion_items', det.map(d => d.id)).then(setFotosItems).catch(() => undefined) }, [det])
   const cargar = () => supabase.from('mc_inspecciones').select('*, vehiculos(codigo), operador:usuarios!mc_inspecciones_operador_id_fkey(nombre_completo), asignado:usuarios!mc_inspecciones_asignado_id_fkey(nombre_completo)')
     .order('fecha', { ascending: false }).limit(300).then(r => setL(ok(r) as R[]), e => { toast('No se pudo cargar', mensajeError(e), 'alerta'); setL([]) })
   useEffect(() => { void cargar() }, [])
@@ -341,23 +401,31 @@ function Revisiones() {
   }
   return (
     <div className="space-y-2">
-      {!l.length ? <p className="text-xs text-slate-400 italic">Sin revisiones.</p> : l.map(i => (
+      <label className="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" data-solo-fotos checked={conFotos} onChange={e => setConFotos(e.target.checked)} />
+        <i className="fa-solid fa-camera" />Solo las revisiones con fotos ({l.filter(i => nFotos[i.id]).length})</label>
+      {!l.length ? <p className="text-xs text-slate-400 italic">Sin revisiones.</p> : l.filter(i => !conFotos || nFotos[i.id]).map(i => (
         <button key={i.id} onClick={() => setVer(i)} data-revision-fila={i.vehiculos?.codigo} className={'w-full text-left tarjeta p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs hover:shadow-md ' + (i.anulado ? 'opacity-50' : '')}>
           <b className="text-sm">{i.vehiculos?.codigo}</b><span className="text-slate-500">{fechaHora(i.fecha)}{i.turno ? ` · ${i.turno}` : ''}</span>
           <Pildora tipo={RESULTADO[i.resultado].tono}>{RESULTADO[i.resultado].n}</Pildora>{i.anulado && <Pildora tipo="neutro">ANULADA</Pildora>}
           <b>{fN(i.calificacion, 1)}/100</b><span>{i.operador?.nombre_completo}</span>
           <span className="text-slate-500 flex-1">Horómetro {fN(i.horometro, 1)}</span>
           {i.fallas + i.observaciones > 0 && <Pildora tipo="alerta">{i.fallas} falla(s) · {i.observaciones} obs.</Pildora>}
+          {nFotos[i.id] > 0 && <Pildora tipo="info"><span data-n-fotos={nFotos[i.id]}><i className="fa-solid fa-camera mr-1" />{nFotos[i.id]}</span></Pildora>}
         </button>))}
       {ver && <Modal titulo={`Revisión 360 · ${ver.vehiculos?.codigo}`} icono="fa-clipboard-check" ancho="max-w-2xl" onCerrar={() => setVer(null)}>
         <p>{fechaHora(ver.fecha)} · <b>{fN(ver.calificacion, 1)}/100</b> · <Pildora tipo={RESULTADO[ver.resultado].tono}>{RESULTADO[ver.resultado].n}</Pildora></p>
         <p>Hizo: <b>{ver.operador?.nombre_completo}</b> · Operador asignado: <b>{ver.asignado?.nombre_completo || '—'}</b> · Horómetro {fN(ver.horometro, 1)}</p>
         {ver.comentario && <p className="italic">“{ver.comentario}”</p>}
         {ver.anulado && <Aviso tipo="alerta">Anulada: {ver.anulado_motivo}</Aviso>}
-        {!det ? <Cargando /> : <table className="w-full text-xs"><tbody>{det.map(d => <tr key={d.id} className="border-t border-slate-100">
+        <div className="border-y border-slate-100 py-3" data-fotos-revision><Fotos titulo="Fotos del equipo" tabla="mc_inspecciones" registro={ver.id} categoria="revision360" carpeta={ver.vehiculos?.codigo || 'montacargas'} modulo="montacargas"
+          puedeSubir={!ver.anulado && (puedeAnular || ver.operador_id === perfil?.id)} /></div>
+        <p className="text-[10px] text-slate-400">Toque una foto para verla en grande.</p>
+        {!det ? <Cargando /> : <table className="w-full text-xs"><tbody>{[...det].sort((x, y) => ORDEN_ESTADO(x.estado) - ORDEN_ESTADO(y.estado)).map(d => <tr key={d.id} className="border-t border-slate-100">
           <td className="p-1.5">{d.critico && <i className="fa-solid fa-triangle-exclamation text-industrial-red mr-1" />}{d.descripcion}<span className="block text-[10px] text-slate-400">{d.grupo}</span></td>
           <td className="p-1.5"><Pildora tipo={d.estado === 'bien' ? 'ok' : d.estado === 'falla' ? 'mal' : d.estado === 'observacion' ? 'alerta' : 'neutro'}>{ESTADOS.find(e => e.k === d.estado)?.n}</Pildora></td>
-          <td className="p-1.5">{d.comentario}{d.atendida && <span className="block text-emerald-700">✔ {d.atencion}</span>}</td></tr>)}</tbody></table>}
+          <td className="p-1.5">{d.comentario}{d.atendida && <span className="block text-emerald-700">✔ {d.atencion}</span>}
+            {fotosItems.some(f => f.registro_origen_id === d.id) && <div className="flex flex-wrap gap-1.5 mt-1" data-fotos-punto>{fotosItems.filter(f => f.registro_origen_id === d.id).map(f => <Miniatura key={f.id} f={f} />)}</div>}</td></tr>)}</tbody></table>}
+
         {puedeAnular && !ver.anulado && <div className="flex gap-2"><input className="campo-texto flex-1" placeholder="Motivo para anular" value={anular} onChange={e => setAnular(e.target.value)} />
           <button className="btn-peligro" disabled={anular.trim().length < 3} onClick={hacerAnular}>Anular</button></div>}
       </Modal>}

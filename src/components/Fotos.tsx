@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { leerFotos, subirFoto, urlFoto, type Foto } from '../lib/fotos'
 import { useToast } from './ui'
 
-function Miniatura({ f }: { f: Foto }) {
+export function Miniatura({ f }: { f: Foto }) {
   const [url, setUrl] = useState<string | null>(null)
   const [mal, setMal] = useState(false)
   useEffect(() => { urlFoto(f.ruta).then(setUrl).catch(() => setMal(true)) }, [f.ruta])
