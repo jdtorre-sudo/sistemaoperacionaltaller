@@ -9,7 +9,7 @@ export type TurnoSid = {
   fotos: { campo?: string; url: string }[]; estado_sid: string | null; fase_sid: string | null; estado: string
   hora_programada: string | null; programado_en: string | null; observacion: string | null; rechazo_motivo: string | null
   orden_trabajo_id: string | null; ot_numero: string | null; ot_estado: string | null; ot_abierta_id: string | null; ot_abierta_numero: string | null
-  avisos_pendientes: number; ultimo_error: string | null; recibido_en: string
+  avisos_pendientes: number; ultimo_error: string | null; recibido_en: string; turno?: 'dia' | 'noche'
 }
 
 export const ESTADOS_SID: Record<string, { n: string; tono: 'info' | 'ok' | 'alerta' | 'mal' | 'neutro' }> = {
@@ -33,4 +33,23 @@ export async function sincronizarSid(opc: { forzar?: boolean; soloAvisos?: boole
     const d = await r.json().catch(() => ({}))
     return { ok: r.ok, ...d }
   } catch { return { ok: false, mensaje: 'Sin conexión con el servidor.' } }
+}
+
+/** Enlace de WhatsApp con el mensaje ya escrito (el asesor solo toca Enviar). */
+export function enlaceWaTexto(telefono: string | null | undefined, texto: string) {
+  const n = String(telefono || '').replace(/\D/g, '')
+  if (!n) return null
+  return `https://wa.me/${n.startsWith('0') ? '593' + n.slice(1) : n}?text=${encodeURIComponent(texto)}`
+}
+const fechaLarga = (t: string) => new Date(t).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** Mensaje al chofer cuando se le aprueba el turno (076). */
+export function mensajeTurno(ts: Pick<TurnoSid, 'chofer_nombre' | 'vehiculo_codigo' | 'movil_codigo' | 'hora_programada' | 'turno' | 'fallas' | 'observacion'>[]) {
+  const t = ts[0]
+  const fallas = [...new Set(ts.flatMap(x => x.fallas))]
+  return [`Hola ${t.chofer_nombre || ''}`.trim() + ',',
+    `la unidad ${t.vehiculo_codigo || t.movil_codigo} tiene turno en el taller Distrilógico el ${t.hora_programada ? fechaLarga(t.hora_programada) : ''}${t.turno === 'noche' ? ' (turno nocturno)' : ''}.`,
+    fallas.length ? `Se revisará: ${fallas.join(', ')}.` : '',
+    t.observacion ? `Nota: ${t.observacion}` : '',
+    'Por favor llegue puntual con la unidad.'].filter(Boolean).join('\n')
 }

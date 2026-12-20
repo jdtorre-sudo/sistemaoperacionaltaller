@@ -8,7 +8,7 @@ import { useSesion } from '../lib/sesion'
 import { useFiltroUrl } from '../lib/navegacion'
 import { fechaHora } from '../lib/formato'
 import { norm } from '../lib/inventario'
-import { ESTADOS_SID, ORIGEN_SID, sincronizarSid, type TurnoSid } from '../lib/sid'
+import { ESTADOS_SID, ORIGEN_SID, enlaceWaTexto, mensajeTurno, sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Aviso, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 
@@ -34,6 +34,10 @@ export default function SolicitudesFlota() {
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [foto, setFoto] = useState<string | null>(null)
+  const [turno, setTurno] = useState<'dia' | 'noche'>('dia')
+  const [cupos, setCupos] = useState<any[]>([])
+  const [avisar, setAvisar] = useState<TurnoSid[] | null>(null)   // 076: después de programar, avisar al chofer por WhatsApp
+  const leerCupos = () => { void supabase.rpc('sid_cupos', { p_desde: null, p_dias: 14 }).then(({ data }) => setCupos((data || []) as any[])) }
 
   async function cargar() {
     try {
@@ -74,7 +78,17 @@ export default function SolicitudesFlota() {
     try { await fn(); toast('Listo', listo); setModal(null); setSel([]); setTexto(''); await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar) }
     catch (e) { msg.mal(mensajeError(e)) } finally { setOcupado(false) }
   }
-  const programar = (ids: string[]) => hacer(async () => ok(await supabase.rpc('sid_programar', { p_ids: ids, p_hora: new Date(hora).toISOString(), p_observacion: texto || null })), 'Turno programado: SID le avisa al chofer.')
+  async function programar(ids: string[]) {
+    setOcupado(true); msg.limpiar()
+    try {
+      ok(await supabase.rpc('sid_programar', { p_ids: ids, p_hora: new Date(hora).toISOString(), p_observacion: texto || null, p_turno: turno }))
+      toast('Turno programado', 'Ahora avísele al chofer por WhatsApp.')
+      setModal(null); setSel([]); setTexto('')
+      const { data } = await supabase.from('v_sid_turnos').select('*').in('id', ids)
+      setAvisar((data || []) as TurnoSid[])
+      await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar)
+    } catch (e) { msg.mal(mensajeError(e)) } finally { setOcupado(false) }
+  }
   const rechazar = (ids: string[]) => hacer(async () => ok(await supabase.rpc('sid_rechazar', { p_ids: ids, p_motivo: texto })), 'Solicitud rechazada y avisada a SID.')
   const agregar = (ids: string[], ot: string, num: string) => hacer(async () => ok(await supabase.rpc('sid_agregar_a_ot', { p_ids: ids, p_ot: ot })), `Las fallas se agregaron a la ${num}.`)
   const activar = (a: boolean) => hacer(async () => { ok(await supabase.rpc('sid_activar', { p_activo: a })); if (a) await sincronizarSid({ forzar: true }) }, a ? 'SID conectado.' : 'SID desconectado.')
@@ -125,7 +139,7 @@ export default function SolicitudesFlota() {
                 {v.ot_abierta_id && <Link to={`/ot/${v.ot_abierta_id}`} className="ml-2"><Pildora tipo="info">OT abierta {v.ot_abierta_numero}</Pildora></Link>}
               </div>
               {puede && abiertos.length > 0 && <div className="flex flex-wrap gap-1.5">
-                <button className="btn-gris" disabled={ocupado} onClick={() => { setHora(ahoraMas(2)); setTexto(''); setModal({ tipo: 'programar', ids }) }}><i className="fa-solid fa-calendar-check" />Programar llegada</button>
+                <button className="btn-gris" disabled={ocupado} onClick={() => { setHora(ahoraMas(2)); setTexto(''); setTurno('dia'); leerCupos(); setModal({ tipo: 'programar', ids }) }}><i className="fa-solid fa-calendar-check" />Programar llegada</button>
                 <button className="btn-gris" disabled={ocupado} onClick={() => { setTexto(''); setModal({ tipo: 'rechazar', ids }) }}><i className="fa-solid fa-ban" />Rechazar</button>
                 {v.ot_abierta_id
                   ? <button className="btn-rojo" disabled={ocupado} onClick={() => agregar(ids, v.ot_abierta_id!, v.ot_abierta_numero || '')}><i className="fa-solid fa-plus" />Agregar a la {v.ot_abierta_numero}</button>
@@ -144,11 +158,31 @@ export default function SolicitudesFlota() {
           <button className="btn-rojo" disabled={ocupado} onClick={() => modal.tipo === 'programar' ? programar(modal.ids) : rechazar(modal.ids)}>{ocupado ? 'Guardando…' : modal.tipo === 'programar' ? 'Programar' : 'Rechazar'}</button></>}>
         <div className="space-y-3">
           {modal.tipo === 'programar' ? <>
+            <Campo etiqueta="Turno">
+              <div className="flex gap-1.5">{([['dia', 'Día'], ['noche', 'Noche']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setTurno(k)}
+                className={'flex-1 py-2 rounded-xl text-xs font-bold border ' + (turno === k ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-slate-50 text-slate-700 border-slate-200')}>
+                <i className={`fa-solid ${k === 'dia' ? 'fa-sun' : 'fa-moon'} mr-1`} />Turno de {n.toLowerCase()}</button>)}</div>
+            </Campo>
+            <Campo etiqueta="Cupos de los próximos días" ayuda="Toque un día para elegirlo. Una unidad ocupa un cupo aunque tenga varias solicitudes.">
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-1" data-cupos>{cupos.map(c => {
+                const u = turno === 'noche' ? c.noche_usados : c.dia_usados, cap = turno === 'noche' ? c.noche_cupo : c.dia_cupo, libre = cap - u
+                const elegido = hora.slice(0, 10) === c.fecha
+                const d = new Date(c.fecha + 'T12:00:00')
+                return <button key={c.fecha} type="button" disabled={libre <= 0} onClick={() => setHora(c.fecha + hora.slice(10))}
+                  className={'rounded-lg border p-1 text-center text-[10px] leading-tight ' + (elegido ? 'border-industrial-blue bg-blue-50 ' : 'border-slate-200 ') + (libre <= 0 ? 'opacity-50 bg-red-50' : '')}>
+                  <div className="font-bold capitalize">{d.toLocaleDateString('es-EC', { weekday: 'short', day: '2-digit', month: '2-digit' })}</div>
+                  <div className={libre <= 0 ? 'text-industrial-red font-bold' : libre <= 3 ? 'text-amber-600 font-bold' : 'text-emerald-700 font-bold'}>{cap === 0 ? 'sin turno' : libre <= 0 ? 'lleno' : `${libre} libres`}</div>
+                  <div className="text-slate-400">{u}/{cap}</div></button>
+              })}</div>
+            </Campo>
             <Campo etiqueta="Fecha y hora en que debe llegar" ayuda="SID le avisa al chofer con esta hora."><input type="datetime-local" className="campo-texto" value={hora} onChange={e => setHora(e.target.value)} /></Campo>
             <Campo etiqueta="Observación para el chofer (opcional)"><textarea className="campo-texto" rows={2} value={texto} onChange={e => setTexto(e.target.value)} /></Campo>
           </> : <Campo etiqueta="Motivo del rechazo *" ayuda="SID se lo muestra al coordinador de flota."><textarea className="campo-texto" rows={3} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ej. La falla ya se reparó en la OT anterior" /></Campo>}
           <p className="text-[11px] text-slate-500">{modal.ids.length} solicitud(es).</p>
         </div>
+      </Modal>}
+      {avisar && <Modal titulo="Avisar al chofer por WhatsApp" icono="fa-comment" onCerrar={() => setAvisar(null)} pie={<button className="btn-gris" onClick={() => setAvisar(null)}>Listo</button>}>
+        <AvisoWhatsApp ts={avisar} />
       </Modal>}
       {foto && <Modal titulo="Foto de la inspección" icono="fa-image" ancho="max-w-3xl" onCerrar={() => setFoto(null)}><img src={foto} alt="Foto de la inspección" className="w-full rounded-xl" /></Modal>}
     </div>
@@ -175,7 +209,8 @@ function Turno({ f, marcable, marcado, onMarcar, onFoto }: { f: TurnoSid; marcab
         {f.motivo && !f.fallas.includes(f.motivo) && <div className="text-slate-500">Motivo: {f.motivo}</div>}
         {f.fotos?.length > 0 && <div className="flex flex-wrap gap-1.5 pt-1">{f.fotos.map((p, i) => <button key={i} type="button" onClick={() => onFoto(p.url)} title={p.campo || ''}>
           <img src={p.url} alt={p.campo || 'foto'} loading="lazy" className="w-16 h-16 object-cover rounded-lg border border-slate-200" /></button>)}</div>}
-        {f.estado === 'programado' && <div className="text-amber-700 font-bold"><i className="fa-solid fa-calendar mr-1" />Debe llegar: {fechaHora(f.hora_programada)}{f.observacion ? ` · ${f.observacion}` : ''}</div>}
+        {f.estado === 'programado' && <div className="text-amber-700 font-bold flex flex-wrap items-center gap-2"><span><i className="fa-solid fa-calendar mr-1" />Debe llegar: {fechaHora(f.hora_programada)}{f.turno === 'noche' ? ' · turno nocturno' : ''}{f.observacion ? ` · ${f.observacion}` : ''}</span>
+          {enlaceWaTexto(f.chofer_telefono, mensajeTurno([f])) && <a className="text-emerald-700 hover:underline" href={enlaceWaTexto(f.chofer_telefono, mensajeTurno([f]))!} target="_blank" rel="noreferrer" data-wa-turno><i className="fa-brands fa-whatsapp mr-1" />Avisar al chofer</a>}</div>}
         {f.estado === 'rechazado' && <div className="text-slate-500">Rechazada: {f.rechazo_motivo}</div>}
         {f.estado === 'cancelado' && f.observacion && <div className="text-slate-500">{f.observacion}</div>}
         {f.orden_trabajo_id && <div><Link className="font-bold text-industrial-blue hover:underline" to={`/ot/${f.orden_trabajo_id}`}>{f.ot_numero}</Link>{f.fase_sid ? <span className="text-slate-400"> · en SID: {f.fase_sid.toLowerCase().replace(/_/g, ' ')}</span> : null}</div>}
@@ -183,4 +218,18 @@ function Turno({ f, marcable, marcado, onMarcar, onFoto }: { f: TurnoSid; marcab
       </div>
     </div>
   )
+}
+
+/** 076: mensaje del turno listo para el chofer (uno por unidad). */
+function AvisoWhatsApp({ ts }: { ts: TurnoSid[] }) {
+  const grupos = [...new Map(ts.map(t => [t.vehiculo_id || t.movil_codigo, ts.filter(x => (x.vehiculo_id || x.movil_codigo) === (t.vehiculo_id || t.movil_codigo))])).values()]
+  return <div className="space-y-3 text-xs" data-aviso-wa>{grupos.map(g => {
+    const texto = mensajeTurno(g), url = enlaceWaTexto(g[0].chofer_telefono, texto)
+    return <div key={g[0].id} className="space-y-2">
+      <p className="font-bold">{g[0].vehiculo_codigo || g[0].movil_codigo} · {g[0].chofer_nombre || 'sin chofer'}</p>
+      <pre className="whitespace-pre-wrap bg-slate-50 border border-slate-200 rounded-xl p-3 font-sans">{texto}</pre>
+      {url ? <a href={url} target="_blank" rel="noreferrer" className="btn-rojo w-fit !bg-emerald-600 hover:!bg-emerald-700"><i className="fa-brands fa-whatsapp" />Abrir WhatsApp y enviar</a>
+        : <p className="text-amber-700">SID no mandó el celular del chofer: copie el mensaje y envíelo a mano.</p>}
+    </div>
+  })}</div>
 }

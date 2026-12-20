@@ -2,7 +2,7 @@
 import { ComprasDeOT } from './Compras'
 import { SegmentoLlantas } from '../components/ot/Llantas'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { sincronizarSid, type TurnoSid } from '../lib/sid'
+import { enlaceWaTexto, sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
@@ -143,6 +143,22 @@ export default function OrdenDetalle() {
         </div>
       </div>
 
+      {!ot.anulado && ['listo_entrega', 'entregado'].includes(ot.estado) && (() => {
+        // 076: al terminar, se le manda la OT al chofer por WhatsApp (el asesor solo toca Enviar)
+        const ch = cat.conductores.find(c => c.id === ot.conductor_id) as any
+        const tel = ch?.telefono_wa || ch?.telefono || sid.find(t => t.chofer_telefono)?.chofer_telefono
+        const lineas = sols.map(s => `• ${s.descripcion}: ${(ESTADOS_SOLICITUD[s.estado] || s.estado).toLowerCase()}`)
+        const hechos = [...new Set(activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').map(t => [t.sistema_nombre, t.elemento_nombre, t.intervencion_nombre].filter(Boolean).join(' · ')))]
+        const texto = [`Hola ${ch ? nombreConductor(ch) : ''}`.trim() + ',',
+          ot.estado === 'entregado' ? `la unidad ${tituloOT(ot)} fue entregada por el taller Distrilógico (${ot.numero}${ot.fecha_cierre ? ', ' + fechaHora(ot.fecha_cierre) : ''}).` : `la unidad ${tituloOT(ot)} está lista para retirar en el taller Distrilógico (${ot.numero}).`,
+          lineas.length ? 'Lo que usted reportó:\n' + lineas.join('\n') : '',
+          hechos.length ? 'Trabajos realizados:\n' + hechos.map(h => '• ' + h).join('\n') : ''].filter(Boolean).join('\n')
+        const url = enlaceWaTexto(tel, texto)
+        return <div className="flex flex-wrap items-center gap-2 text-xs" data-ot-wa>
+          {url ? <a href={url} target="_blank" rel="noreferrer" className="btn-gris !text-emerald-700"><i className="fa-brands fa-whatsapp" />Enviar la OT al chofer por WhatsApp</a>
+            : <span className="text-slate-500"><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado para enviarle la OT.</span>}
+        </div>
+      })()}
       {sid.length > 0 && <Aviso tipo="info"><div data-ot-sid>
         <b>Solicitud de flota (SID):</b> {sid.map(t => `turno ${t.sid_id}${t.puntaje != null ? ` · puntaje ${t.puntaje}` : ''}`).join(', ')}. Cada cambio de estado de esta OT se le avisa a SID (el chofer y el coordinador lo ven); al entregarla, el turno se cierra en SID.
         {sid.some(t => t.fotos?.length) && <div className="flex flex-wrap gap-1.5 mt-2">{sid.flatMap(t => t.fotos || []).map((p, i) =>
