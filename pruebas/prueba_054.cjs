@@ -13,7 +13,7 @@ const ok = (cond, texto) => { if (!cond) throw new Error('FALLÓ: ' + texto); co
   await p.waitForSelector('text=Km (Hunter + sistema de flota) hasta', { timeout: 60000 })
   const hasta = await p.locator('text=Km (Hunter + sistema de flota) hasta').textContent()
   ok(!/sin datos/.test(hasta), 'componentes tiene km sin reporte de Hunter: ' + hasta.trim())
-  await p.click('text=Flota y km (Hunter)'); await p.waitForSelector('text=Días con km cargados')
+  await p.click('text=Flota y km'); await p.waitForSelector('text=Días con km cargados')
   const dias = await p.locator('div:has(> :text("Días con km cargados"))').first().textContent()
   ok(/[3-9]/.test(dias), 'días con km desde el sistema de flota: ' + dias.trim())
   ok(!errores.length, 'sin errores de JavaScript ' + errores.join(' | '))

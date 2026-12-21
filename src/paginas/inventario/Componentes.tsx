@@ -5,7 +5,7 @@ import { useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
-import { addDays, detOpts, diffDays, estPrevTono, kmDesde, norm, parseHunter, pNumX, prevData, promDia, recIdx, SIS, SISN, sisFromName, today, vehInfo, weekStart, type Foto } from '../../lib/motor'
+import { addDays, detOpts, diffDays, estPrevTono, kmDelDia, kmDesde, norm, parseHunter, pNumX, prevData, promDia, recIdx, SIS, SISN, sisFromName, today, vehInfo, weekStart, type Foto } from '../../lib/motor'
 import { fD, fM, fN } from '../../lib/inventario'
 import { repCompExcel, repCompPDF } from '../../lib/reportesKardex'
 import { Aviso, Campo, Modal, Pildora, useMensaje, useToast, type TonoInsignia } from '../../components/ui'
@@ -30,7 +30,7 @@ export default function Componentes() {
   if (!foto) return null
   const D = prevData(foto), R0 = recIdx(foto)
   const poner = (v: string) => { setVista(v); try { sessionStorage.setItem('comp_vista', v) } catch { /* */ } }
-  const vistas: [string, string][] = [['mat', '📋 Matriz y pronóstico'], ['hist', '🗂️ Historial de cambios'], ['sug', `🔎 Por confirmar desde kardex (${D.sug.length})`], ['plan', '🗓️ Plan semanal'], ['flota', '🚛 Flota y km (Hunter)'], ['par', '⚙️ Parámetros']]
+  const vistas: [string, string][] = [['mat', '📋 Matriz y pronóstico'], ['hist', '🗂️ Historial de cambios'], ['sug', `🔎 Por confirmar desde kardex (${D.sug.length})`], ['plan', '🗓️ Plan semanal'], ['flota', '🚛 Flota y km'], ['par', '⚙️ Parámetros']]
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -84,7 +84,7 @@ function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; se
       { k: 'fechaUlt', h: 'Último daño', fecha: true }, { k: 'detUlt', h: 'Tipo último' }, { k: 'avgD', h: 'Días prom. entre daños', num: true, dec: 0 }, { k: 'avgK', h: 'Km prom. entre daños', num: true, dec: 0 },
       { k: 'recorrido', h: 'Km desde el último', num: true, dec: 0 }, { k: 'fechaProy', h: 'Próximo daño esperado', fecha: true }, estCol, ...(costos ? [{ k: 'costo', h: 'Costo (kardex)', dinero: true }] as Col<R>[] : [])]
   }
-  const desc = s.modo === 'km' ? <>Intervalo: <b>{fN(sp.cab)} km</b> cabezal · <b>{fN(sp.pla)} km</b> plataforma. Km actual = km último + recorrido desde la fecha del cambio (Hunter o, si no hay, el km que llega solo del sistema de flota cada hora). Días restantes = km faltantes ÷ promedio km/día de los últimos {D.P.ventana} días con datos. Móviles sin km de Hunter (ej. montacargas) se calculan por tiempo: {fN(sp.dias)} días.</>
+  const desc = s.modo === 'km' ? <>Intervalo: <b>{fN(sp.cab)} km</b> cabezal · <b>{fN(sp.pla)} km</b> plataforma. Km actual = km último + recorrido desde la fecha del cambio (Hunter o, si no hay, el km que llega solo del sistema de flota cada 5 minutos). Días restantes = km faltantes ÷ promedio km/día de los últimos {D.P.ventana} días con datos. Móviles sin km de Hunter (ej. montacargas) se calculan por tiempo: {fN(sp.dias)} días.</>
     : s.modo === 'dias' ? (s.id === 'llantas' ? <>Por tiempo: la fecha del despacho de la llanta es la fecha del cambio; próximo cambio = fecha + <b>{fN(sp.cab)} días</b>. El motivo dice si fue desgaste o falla ({String(sp.falla || '').toLowerCase()}).</> : <>Por tiempo: cada batería despachada a un móvil se registra sola como cambio; próximo cambio = fecha + <b>{fN(sp.cab)} días</b>. Se marca prematuro si se cambia antes del {sp.pre}% de esa vida útil.</>)
       : s.id === 'radiador' ? <>Cada radiador (nuevo o reparado) despachado a un móvil se registra solo como cambio. Mide cuántas veces se cambia el radiador por móvil, cada cuántos días/km y cuándo se esperaría el siguiente si sigue el mismo patrón.</> : <>Mide la frecuencia de daños del sistema de inyección (bomba, inyectores o ambos) por móvil: cuántas veces, cada cuántos días/km y cuándo se esperaría el siguiente si sigue el mismo patrón.</>
   return (
@@ -133,7 +133,7 @@ function FichaMovil({ F, keyMovil, onCerrar }: { F: Foto; keyMovil: string; onCe
       pie={<><button type="button" className="btn-gris" onClick={() => setEditar({ movil: v.codigo + (v.placa ? '-' + v.placa : ''), sis: 'aceite', fecha: today(), origen: 'Manual' })}><i className="fa-solid fa-plus" />Registrar cambio a mano</button>
         <span className="flex-1" /><button type="button" className="btn-gris" onClick={() => repCompExcel(F, p)}><i className="fa-solid fa-file-excel" />Excel</button>
         <button type="button" className="btn-gris" onClick={() => repCompPDF(F, p, perfil?.nombre_completo)}><i className="fa-solid fa-print" />PDF</button></>}>
-      <div className="flex flex-wrap gap-2 items-center"><Pildora tipo="neutro">{v.tipo}</Pildora><Pildora tipo={v.estado === 'Activo' ? 'ok' : 'neutro'}>{v.estado || 'Activo'}</Pildora><span className="text-slate-500">Prom. {fN(prom, 1)} km/día (Hunter)</span></div>
+      <div className="flex flex-wrap gap-2 items-center"><Pildora tipo="neutro">{v.tipo}</Pildora><Pildora tipo={v.estado === 'Activo' ? 'ok' : 'neutro'}>{v.estado || 'Activo'}</Pildora><span className="text-slate-500">Prom. {fN(prom, 1)} km/día</span></div>
       <div className="overflow-x-auto border border-slate-200 rounded-xl"><table className="w-full text-xs">
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Componente</th><th className="p-2 text-right">Cambios</th><th className="p-2 text-left">Último cambio</th><th className="p-2 text-right">Km último</th><th className="p-2 text-left">Detalle</th><th className="p-2 text-right">Días prom.</th><th className="p-2 text-right">Km prom.</th><th className="p-2 text-left">Próximo cambio</th><th className="p-2 text-left">Estado</th><th className="p-2 text-right">Costo</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{filas.map(({ s, r }) => (
@@ -145,7 +145,7 @@ function FichaMovil({ F, keyMovil, onCerrar }: { F: Foto; keyMovil: string; onCe
         <tbody className="divide-y divide-slate-100">{evs.map((e: R) => (
           <tr key={e.id} className={e.stored ? 'cursor-pointer hover:bg-blue-50/50' : ''} onClick={() => e.stored && setEditar(e.rec)}>
             <td className="p-2 whitespace-nowrap">{fD(e.fecha)}</td><td className="p-2 font-bold">{SISN(e.sis)}</td><td className="p-2">{e.det}</td>
-            <td className="p-2 text-right">{e.km ? fN(e.km, 0) : e.kmEst ? <span className="text-slate-400">{fN(e.kmEst, 0)} est.</span> : ''}</td><td className="p-2 text-right">{fN(e.dDias, 0)}</td><td className="p-2 text-right">{fN(e.dKm, 0)}</td>
+            <td className="p-2 text-right">{e.km ? fN(e.km, 0) : e.kmEst ? <span className="text-slate-400" title={e.kmFlota ? 'Lectura del sistema de flota de ese día' : 'Estimado: km del cambio anterior + recorrido'}>{fN(e.kmEst, 0)} {e.kmFlota ? '(flota)' : 'est.'}</span> : ''}</td><td className="p-2 text-right">{fN(e.dDias, 0)}</td><td className="p-2 text-right">{fN(e.dKm, 0)}</td>
             <td className="p-2">{valPill(e)}</td><td className="p-2">{e.items.map((i: R) => fN(i.q) + ' × ' + i.art).join(' | ')}</td><td className="p-2">{e.ots.join(', ')}</td><td className="p-2 text-right">{fM(e.costo)}</td></tr>
         ))}{!evs.length && <tr><td colSpan={10} className="p-4 text-center text-slate-400">Sin cambios registrados</td></tr>}</tbody></table></div>
       {editar && <EditarCambio F={F} rec={editar} onCerrar={() => setEditar(null)} />}
@@ -159,6 +159,7 @@ function EditarCambio({ F, rec, onCerrar }: { F: Foto; rec: R; onCerrar: () => v
   const toast = useToast(); const msg = useMensaje()
   const [v, setV] = useState<R>({ movil: rec.movil || '', sis: rec.sis || 'aceite', fecha: rec.fecha || today(), km: rec.km ?? '', det: rec.det || '', nota: rec.nota || '' })
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value })
+  const sugKm = v.movil.trim() && v.fecha ? kmDelDia(F, v.movil, v.fecha) : null
   async function guardar() {
     try {
       if (!v.movil.trim()) throw new Error('Falta el móvil.')
@@ -180,7 +181,8 @@ function EditarCambio({ F, rec, onCerrar }: { F: Foto; rec: R; onCerrar: () => v
         <Campo etiqueta="Móvil"><input className="campo-texto" value={v.movil} onChange={set('movil')} /></Campo>
         <Campo etiqueta="Sistema"><select className="campo-texto" value={v.sis} onChange={set('sis')}>{SIS.map(s => <option key={s.id} value={s.id}>{s.n}</option>)}</select></Campo>
         <Campo etiqueta="Fecha del cambio"><input type="date" className="campo-texto" value={v.fecha} onChange={set('fecha')} /></Campo>
-        <Campo etiqueta="Km del cambio"><input className="campo-texto" inputMode="decimal" value={v.km} onChange={set('km')} /></Campo>
+        <Campo etiqueta="Km del cambio"><input className="campo-texto" inputMode="decimal" aria-label="Km del cambio" value={v.km} onChange={set('km')} />
+          {sugKm != null && String(sugKm) !== String(v.km).trim() && <p className="text-[11px] text-slate-500 mt-1" data-km-flota>Sistema de flota ese día: <b>{fN(sugKm, 0)} km</b> <button type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setV({ ...v, km: String(sugKm) })}>Usar</button>{!String(v.km).trim() && <span className="block text-slate-400">Si lo deja vacío, se usa este km solo.</span>}</p>}</Campo>
         <Campo etiqueta="Detalle"><input className="campo-texto" list="dlDetE" value={v.det} onChange={set('det')} /><datalist id="dlDetE">{detOpts(F, v.sis).map(d => <option key={d} value={d} />)}</datalist></Campo>
         <Campo etiqueta="Nota"><input className="campo-texto" value={v.nota} onChange={set('nota')} /></Campo>
       </div>
@@ -200,7 +202,7 @@ function Historial({ F, D }: { F: Foto; D: R }) {
     && (!q || norm([e.movil, e.det, e.nota, e.ots.join(' '), e.items.map((i: R) => i.art).join(' ')].join(' ')).includes(norm(q)))).map((e: R) => ({ ...e, sisN: SISN(e.sis) })).sort((a: R, b: R) => b.fecha.localeCompare(a.fecha))
   const cols: Col<R>[] = [
     { k: 'fecha', h: 'Fecha del cambio', fecha: true }, { k: 'movil', h: 'Móvil', render: r => <b>{r.movil}</b> }, { k: 'sisN', h: 'Sistema' }, { k: 'det', h: 'Detalle / motivo' },
-    { k: 'km', h: 'Km del cambio', num: true, render: r => r.km ? fN(r.km, 0) : r.kmEst ? <span className="text-slate-400">{fN(r.kmEst, 0)} (est.)</span> : '' },
+    { k: 'km', h: 'Km del cambio', num: true, render: r => r.km ? fN(r.km, 0) : r.kmEst ? <span className="text-slate-400" title={r.kmFlota ? 'Lectura del sistema de flota de ese día' : 'Estimado: km del cambio anterior + recorrido'}>{fN(r.kmEst, 0)} {r.kmFlota ? '(flota)' : '(est.)'}</span> : '' },
     { k: 'dDias', h: 'Días desde el anterior', num: true, dec: 0 }, { k: 'dKm', h: 'Km desde el anterior', num: true, dec: 0 },
     { k: 'pct', h: '% del intervalo', num: true, render: r => r.pct != null ? <span className={r.prem ? 'text-industrial-red' : ''}>{fN(r.pct, 0)}%</span> : '' },
     { k: 'val', h: 'Validación', v: r => r.prem ? 'PREMATURO' : r.kmErr ? 'KM MENOR' : r.falla ? 'FALLA' : r.dDias == null ? 'PRIMER REGISTRO' : 'OK', render: valPill },
@@ -307,10 +309,11 @@ function Plan({ F, D }: { F: Foto; D: R }) {
 function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'archivo' | 'pegar') => void; onFicha: (k: string) => void }) {
   const [est, setEst] = useState(''); const [q, setQ] = useState('')
   const R0 = recIdx(F)
-  const filas = [...F.flota.values()].map(v => ({ ...v, prom: promDia(F, v.key), tot: kmDesde(F, v.key, '0000'), ult: (() => { const o = R0.per.get(v.key); return o ? o.f[o.f.length - 1] : null })() }))
+  const filas = [...F.flota.values()].map(v => ({ ...v, lect: (() => { const o = F.odo?.get(v.key); return o?.length ? o[o.length - 1] : null })(), prom: promDia(F, v.key), tot: kmDesde(F, v.key, '0000'), ult: (() => { const o = R0.per.get(v.key); return o ? o.f[o.f.length - 1] : null })() }))
     .filter(r => (!est || r.estado === est) && (!q || norm([r.codigo, r.placa, r.nombre].join(' ')).includes(norm(q))))
   const cols: Col<R>[] = [{ k: 'codigo', h: 'Código', render: r => <b>{r.codigo}</b> }, { k: 'placa', h: 'Placa' }, { k: 'nombre', h: 'Nombre en Hunter' }, { k: 'tipo', h: 'Tipo' },
     { k: 'estado', h: 'Estado', render: r => <Pildora tipo={r.estado === 'Activo' ? 'ok' : 'neutro'}>{r.estado}</Pildora> }, { k: 'prom', h: `Prom. km/día (${D.P.ventana} d)`, num: true, dec: 1 },
+    { k: 'lectura', h: 'Km actual (sistema de flota)', num: true, v: r => r.lect?.km ?? '', render: r => r.lect ? <>{fN(r.lect.km, 0)} <span className="text-slate-400 text-[10px]">{fD(r.lect.f)}</span></> : <span className="text-slate-300">—</span> },
     { k: 'ult', h: 'Último dato km', fecha: true }, { k: 'tot', h: `Km cargados desde ${R0.first ? fD(R0.first) : '—'}`, num: true, dec: 0 }]
   return (
     <div className="space-y-3">
@@ -325,7 +328,7 @@ function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'arch
         <Tarjeta k="Días con km cargados" v={fN(R0.nDays, 0)} s={R0.first ? fD(R0.first) + ' – ' + fD(R0.last) : ''} />
         <Tarjeta k="Último día con datos" v={R0.last ? fD(R0.last) : '—'} s={R0.last ? diffDays(R0.last, today()) + ' días atrás' : ''} tono={R0.last && diffDays(R0.last, today()) > 7 ? 'alerta' : undefined} />
       </div>
-      <p className="text-xs text-slate-500">El recorrido diario sale solo del km que manda el sistema de flota cada hora (y del km de actas y OT). El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
+      <p className="text-xs text-slate-500"><b>Los km se actualizan solos:</b> el sistema de flota (SID) manda el km de cada unidad cada 5 minutos, de 6:00 a 23:00, y también cuenta el km de actas y OT. Con eso sale el recorrido diario, el km actual y el km de cada cambio que llega del kardex sin km (dice «(flota)»). Si un día no se actualizó, revise en Flota → Sistema de flota que diga la última sincronización. El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
       <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} />
     </div>
   )

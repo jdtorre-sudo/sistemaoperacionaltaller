@@ -43,6 +43,8 @@ export interface Foto {
   items: Map<string, R>; byCod: Map<string, R>; byName: Map<string, R>; ini: Map<string, number>; iniStatus: Map<string, string>
   movs: R[]; conteos: Map<string, R>; cierres: Map<string, R>; cambios: R[]; flota: Map<string, R>; recorrido: R[]; planes: R[]
   tomas: R[]; tomaLineas: R[]; P: R; listas: Record<string, string[]>; compras: R[]; herr: R[]; perdidas: R[]
+  /** Lecturas de km por día de cada móvil (odometro_diario, 054): llegan solas del sistema de flota, actas y OT. */
+  odo?: Map<string, { f: string; km: number }[]>
   version: number
 }
 
@@ -110,7 +112,7 @@ export async function cargarFoto(): Promise<Foto> {
     cierres: new Map(cierres.map(c => [c.mes, c])),
     cambios: cambios.map(c => ({ id: c.id, movil: c.movil, sis: c.sistema, fecha: c.fecha, km: c.km === null ? null : Number(c.km), det: c.detalle, nota: c.nota, origen: c.origen, estado: c.estado, movIds: c.movimientos || [], by: c.kardex_registro, _rec: c })),
     flota, recorrido: combinarRecorrido(recorrido.map(r => ({ fecha: r.fecha, km: r.km })), odos), planes, tomas, tomaLineas: lineas, P, listas: L,
-    compras, herr, perdidas, version: Date.now()
+    compras, herr, perdidas, odo: lecturasPorMovil(odos), version: Date.now()
   }
 }
 /**
@@ -136,6 +138,27 @@ export function combinarRecorrido(hunter: { fecha: string; km: Record<string, nu
   }
   for (const [f, m] of extra) dias.set(f, { ...(dias.get(f) || {}), ...m })
   return [...dias.entries()].map(([fecha, km]) => ({ fecha, km })).sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+function lecturasPorMovil(odos: { fecha: string; codigo: string; km: number | string }[]) {
+  const m = new Map<string, { f: string; km: number }[]>()
+  for (const o of odos) { const k = vk(o.codigo); if (!k || !(Number(o.km) > 0)) continue; (m.get(k) || m.set(k, []).get(k)!).push({ f: String(o.fecha).slice(0, 10), km: Number(o.km) }) }
+  for (const ls of m.values()) ls.sort((a, b) => a.f.localeCompare(b.f))
+  return m
+}
+/**
+ * Km que tenía un móvil un día, según las lecturas que llegan solas (sistema de flota cada 5 min, actas, OT).
+ * La lectura de ese día; si no hay, se interpola entre la lectura anterior y la siguiente (hasta 15 días de
+ * distancia); si solo hay una cerca (hasta 3 días), esa. Null si no hay lecturas cerca.
+ */
+export function kmDelDia(F: Foto, movil: string, fecha: string): number | null {
+  const ls = F.odo?.get(vk(movil)); if (!ls?.length || !fecha) return null
+  let a: { f: string; km: number } | null = null, b: { f: string; km: number } | null = null
+  for (const l of ls) { if (l.f <= fecha) a = l; else { b = l; break } }
+  if (a && a.f === fecha) return a.km
+  if (a && b && diffDays(a.f, b.f) <= 15 && b.km >= a.km) return Math.round(a.km + (b.km - a.km) * diffDays(a.f, fecha) / diffDays(a.f, b.f))
+  if (a && diffDays(a.f, fecha) <= 3) return a.km
+  if (b && diffDays(fecha, b.f) <= 3) return b.km
+  return null
 }
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? 0 : Number(v))
 
@@ -350,7 +373,7 @@ export function prevData(F: Foto) {
           let pct = null; if (s.modo === 'km' && intv > 0 && e.dKm) pct = e.dKm / intv * 100; else if (+sp.dias > 0) pct = e.dDias / (+sp.dias) * 100
           e.pct = pct; e.prem = (+sp.pre > 0) && pct != null && pct < (+sp.pre)
         }
-        if (!e.km && prev && prev.kmUse && e.rec != null) e.kmEst = prev.kmUse + e.rec
+        if (!e.km) { const o = kmDelDia(F, key, e.fecha); if (o) { e.kmEst = o; e.kmFlota = true } else if (prev && prev.kmUse && e.rec != null) e.kmEst = prev.kmUse + e.rec }
         e.kmUse = e.km || e.kmEst || null; prev = e; allEv.push(e)
       }
       const last = evs[evs.length - 1]
