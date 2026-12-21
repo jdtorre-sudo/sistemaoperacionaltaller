@@ -11,9 +11,10 @@ import { norm } from '../lib/inventario'
 import { ESTADOS_SID, ORIGEN_SID, enlaceWaTexto, mensajeTurno, sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Aviso, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
+import TableroTurnos, { type GrupoTurno } from '../components/TableroTurnos'
 
 const ahoraMas = (h: number) => { const d = new Date(Date.now() + h * 3600e3); d.setMinutes(0 - d.getTimezoneOffset(), 0, 0); return d.toISOString().slice(0, 16) }
-const VISTAS = [{ k: 'atender', n: 'Por atender' }, { k: 'en_ot', n: 'En OT' }, { k: 'historial', n: 'Cerradas y rechazadas' }]
+const VISTAS = [{ k: 'tablero', n: 'Tablero' }, { k: 'atender', n: 'Por atender' }, { k: 'en_ot', n: 'En OT' }, { k: 'historial', n: 'Cerradas y rechazadas' }]
 const TONO_PRIO: Record<string, 'mal' | 'alerta' | 'neutro'> = { ALTA: 'mal', MEDIA: 'alerta', BAJA: 'neutro' }
 
 export default function SolicitudesFlota() {
@@ -23,13 +24,14 @@ export default function SolicitudesFlota() {
   const msg = useMensaje()
   const puede = tiene('operar_ot')
   const maestro = perfil?.rol === 'maestro'
-  const [vista, setVista] = useFiltroUrl('ver', 'atender')
+  const [vista, setVista] = useFiltroUrl('ver', 'tablero')
   const [q, setQ] = useFiltroUrl('buscar', '')
   const [filas, setFilas] = useState<TurnoSid[] | null>(null)
   const [est, setEst] = useState<any>(null)
   const [fallidos, setFallidos] = useState<any[]>([])
   const [sel, setSel] = useState<string[]>([])
-  const [modal, setModal] = useState<null | { tipo: 'programar' | 'rechazar'; ids: string[] }>(null)
+  const [modal, setModal] = useState<null | { tipo: 'programar' | 'rechazar'; ids: string[]; reagendar?: boolean }>(null)
+  const [detalle, setDetalle] = useState<GrupoTurno | null>(null)   // 090: camión tocado en el tablero
   const [hora, setHora] = useState(ahoraMas(2))
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -64,7 +66,7 @@ export default function SolicitudesFlota() {
 
   const t = norm(q)
   const vis = useMemo(() => (filas || []).filter(f =>
-    (vista === 'atender' ? ['nuevo', 'programado'].includes(f.estado) : vista === 'en_ot' ? f.estado === 'en_ot' : ['cerrado', 'rechazado', 'cancelado'].includes(f.estado)) &&
+    (vista === 'tablero' || (vista === 'atender' ? ['nuevo', 'programado'].includes(f.estado) : vista === 'en_ot' ? f.estado === 'en_ot' : ['cerrado', 'rechazado', 'cancelado'].includes(f.estado))) &&
     (!t || norm(`${f.vehiculo_codigo || ''} ${f.movil_codigo || ''} ${f.movil_placa || ''} ${f.chofer_nombre || ''} ${f.fallas.join(' ')} ${f.motivo || ''} ${f.sid_id}`).includes(t))), [filas, vista, t])
   const grupos = useMemo(() => {
     const m = new Map<string, TurnoSid[]>()
@@ -75,15 +77,15 @@ export default function SolicitudesFlota() {
 
   async function hacer(fn: () => Promise<unknown>, listo: string) {
     setOcupado(true); msg.limpiar()
-    try { await fn(); toast('Listo', listo); setModal(null); setSel([]); setTexto(''); await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar) }
+    try { await fn(); toast('Listo', listo); setModal(null); setDetalle(null); setSel([]); setTexto(''); await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar) }
     catch (e) { msg.mal(mensajeError(e)) } finally { setOcupado(false) }
   }
-  async function programar(ids: string[]) {
+  async function programar(ids: string[], iso = new Date(hora).toISOString(), tu = turno, obs: string | null = texto || null) {
     setOcupado(true); msg.limpiar()
     try {
-      ok(await supabase.rpc('sid_programar', { p_ids: ids, p_hora: new Date(hora).toISOString(), p_observacion: texto || null, p_turno: turno }))
+      ok(await supabase.rpc('sid_programar', { p_ids: ids, p_hora: iso, p_observacion: obs, p_turno: tu }))
       toast('Turno programado', 'Ahora avísele al chofer por WhatsApp.')
-      setModal(null); setSel([]); setTexto('')
+      setModal(null); setDetalle(null); setSel([]); setTexto('')
       const { data } = await supabase.from('v_sid_turnos').select('*').in('id', ids)
       setAvisar((data || []) as TurnoSid[])
       await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar)
@@ -94,36 +96,7 @@ export default function SolicitudesFlota() {
   const activar = (a: boolean) => hacer(async () => { ok(await supabase.rpc('sid_activar', { p_activo: a })); if (a) await sincronizarSid({ forzar: true }) }, a ? 'SID conectado.' : 'SID desconectado.')
   const reintentar = (id: number, descartar: boolean) => hacer(async () => ok(await supabase.rpc('sid_reintentar_evento', { p_id: id, p_descartar: descartar })), descartar ? 'Aviso descartado.' : 'Se volverá a mandar.')
 
-  if (!filas) return <Cargando />
-  return (
-    <div className="space-y-3" data-solicitudes-flota>
-      <div className="tarjeta p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-        <div className="text-xs space-y-0.5">
-          <div className="font-bold text-slate-800"><i className="fa-solid fa-satellite-dish mr-1.5 text-industrial-blue" />Conexión con SID: {est?.activo ? <Pildora tipo="ok">Conectado</Pildora> : <Pildora tipo="neutro">Desconectado</Pildora>}</div>
-          {est?.activo && <div className="text-slate-500">Última consulta correcta: {est.ultimo_ok ? fechaHora(est.ultimo_ok) : 'todavía ninguna'} · entran las solicitudes desde {fechaHora(est.desde)}</div>}
-          {est?.activo && Number(est.avisos_pendientes) > 0 && <div className="text-amber-600">{est.avisos_pendientes} aviso(s) por mandar a SID</div>}
-          {est?.ultimo_error && <div className="text-industrial-red">Último error ({fechaHora(est.ultimo_error_en)}): {est.ultimo_error}</div>}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {est?.activo && <button className="btn-gris" disabled={ocupado} onClick={() => traer(true)}><i className="fa-solid fa-rotate" />Traer ahora</button>}
-          {maestro && <button className={est?.activo ? 'btn-gris' : 'btn-rojo'} disabled={ocupado} onClick={() => activar(!est?.activo)}><i className="fa-solid fa-plug" />{est?.activo ? 'Desconectar' : 'Conectar SID'}</button>}
-        </div>
-      </div>
-      {!est?.activo && <Aviso tipo="info">La conexión con SID está apagada. {maestro ? 'Tóquela en «Conectar SID»: entrarán las solicitudes creadas desde hoy.' : 'La enciende el maestro.'}</Aviso>}
-      {maestro && fallidos.length > 0 && <Aviso tipo="mal">
-        <b>SID no aceptó {fallidos.length} aviso(s)</b> después de 8 intentos. Revise el motivo y vuelva a mandarlo o descártelo.
-        <ul className="mt-2 space-y-1">{fallidos.map(e => <li key={e.id} className="flex flex-wrap items-center gap-2">
-          <span>Turno {e.sid_id} · {e.accion} · HTTP {e.http || '—'} · <span className="text-slate-600">{(e.respuesta || '').slice(0, 160)}</span></span>
-          <button className="btn-gris py-1" disabled={ocupado} onClick={() => reintentar(e.id, false)}>Reintentar</button>
-          <button className="btn-gris py-1" disabled={ocupado} onClick={() => reintentar(e.id, true)}>Descartar</button></li>)}</ul>
-      </Aviso>}
-      {msg.vista}
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <ChipsFiltro valor={vista} onChange={v => { setVista(v || 'atender'); setSel([]) }} opciones={VISTAS.map(v => [v.k, `${v.n} (${cuenta(v.k === 'atender' ? ['nuevo', 'programado'] : v.k === 'en_ot' ? ['en_ot'] : ['cerrado', 'rechazado', 'cancelado'])})`] as [string, string])} />
-        <input className="campo-texto max-w-xs" placeholder="Buscar unidad, placa, chofer, falla…" value={q} onChange={e => setQ(e.target.value)} />
-      </div>
-      {!grupos.length && <p className="text-xs text-slate-400 py-8 text-center">No hay solicitudes en esta vista.</p>}
-      {grupos.map(g => {
+  const tarjetaGrupo = (g: TurnoSid[]) => {
         const v = g[0]
         const abiertos = g.filter(f => ['nuevo', 'programado'].includes(f.estado))
         const elegidos = abiertos.filter(f => sel.includes(f.id)).map(f => f.id)
@@ -151,9 +124,45 @@ export default function SolicitudesFlota() {
               marcado={sel.includes(f.id)} onMarcar={m => setSel(m ? [...sel, f.id] : sel.filter(x => x !== f.id))} onFoto={setFoto} />)}</div>
           </div>
         )
-      })}
+  }
 
-      {modal && <Modal titulo={modal.tipo === 'programar' ? 'Programar llegada al taller' : 'Rechazar solicitud'} icono={modal.tipo === 'programar' ? 'fa-calendar-check' : 'fa-ban'} onCerrar={() => setModal(null)}
+  if (!filas) return <Cargando />
+  return (
+    <div className="space-y-3" data-solicitudes-flota>
+      <div className="tarjeta p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+        <div className="text-xs space-y-0.5">
+          <div className="font-bold text-slate-800"><i className="fa-solid fa-satellite-dish mr-1.5 text-industrial-blue" />Conexión con SID: {est?.activo ? <Pildora tipo="ok">Conectado</Pildora> : <Pildora tipo="neutro">Desconectado</Pildora>}</div>
+          {est?.activo && <div className="text-slate-500">Última consulta correcta: {est.ultimo_ok ? fechaHora(est.ultimo_ok) : 'todavía ninguna'} · entran las solicitudes desde {fechaHora(est.desde)}</div>}
+          {est?.activo && Number(est.avisos_pendientes) > 0 && <div className="text-amber-600">{est.avisos_pendientes} aviso(s) por mandar a SID</div>}
+          {est?.ultimo_error && <div className="text-industrial-red">Último error ({fechaHora(est.ultimo_error_en)}): {est.ultimo_error}</div>}
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {est?.activo && <button className="btn-gris" disabled={ocupado} onClick={() => traer(true)}><i className="fa-solid fa-rotate" />Traer ahora</button>}
+          {maestro && <button className={est?.activo ? 'btn-gris' : 'btn-rojo'} disabled={ocupado} onClick={() => activar(!est?.activo)}><i className="fa-solid fa-plug" />{est?.activo ? 'Desconectar' : 'Conectar SID'}</button>}
+        </div>
+      </div>
+      {!est?.activo && <Aviso tipo="info">La conexión con SID está apagada. {maestro ? 'Tóquela en «Conectar SID»: entrarán las solicitudes creadas desde hoy.' : 'La enciende el maestro.'}</Aviso>}
+      {maestro && fallidos.length > 0 && <Aviso tipo="mal">
+        <b>SID no aceptó {fallidos.length} aviso(s)</b> después de 8 intentos. Revise el motivo y vuelva a mandarlo o descártelo.
+        <ul className="mt-2 space-y-1">{fallidos.map(e => <li key={e.id} className="flex flex-wrap items-center gap-2">
+          <span>Turno {e.sid_id} · {e.accion} · HTTP {e.http || '—'} · <span className="text-slate-600">{(e.respuesta || '').slice(0, 160)}</span></span>
+          <button className="btn-gris py-1" disabled={ocupado} onClick={() => reintentar(e.id, false)}>Reintentar</button>
+          <button className="btn-gris py-1" disabled={ocupado} onClick={() => reintentar(e.id, true)}>Descartar</button></li>)}</ul>
+      </Aviso>}
+      {msg.vista}
+      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+        <ChipsFiltro valor={vista} onChange={v => { setVista(v || 'tablero'); setSel([]) }} opciones={VISTAS.map(v => [v.k, `${v.n} (${cuenta(v.k === 'tablero' || v.k === 'atender' ? ['nuevo', 'programado'] : v.k === 'en_ot' ? ['en_ot'] : ['cerrado', 'rechazado', 'cancelado'])})`] as [string, string])} />
+        <input className="campo-texto max-w-xs" placeholder="Buscar unidad, placa, chofer, falla…" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+      {vista === 'tablero' ? <TableroTurnos filas={vis} puede={puede} ocupado={ocupado}
+          onProgramar={x => programar(x.ids, x.iso, x.turno, null)}
+          onReagendar={ids => { const d = new Date(Date.now() + 864e5); d.setHours(8, 0, 0, 0); setHora(new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)); setTexto(''); setTurno('dia'); leerCupos(); setModal({ tipo: 'programar', ids, reagendar: true }) }}
+          onRechazar={ids => { setTexto(''); setModal({ tipo: 'rechazar', ids }) }}
+          onVer={g => setDetalle(g)} />
+        : <>{!grupos.length && <p className="text-xs text-slate-400 py-8 text-center">No hay solicitudes en esta vista.</p>}
+          {grupos.map(g => tarjetaGrupo(g))}</>}
+
+      {modal && <Modal titulo={modal.tipo === 'programar' ? (modal.reagendar ? 'Reagendar a otro día' : 'Programar llegada al taller') : 'Rechazar solicitud'} icono={modal.tipo === 'programar' ? 'fa-calendar-check' : 'fa-ban'} onCerrar={() => setModal(null)}
         pie={<><button className="btn-gris" onClick={() => setModal(null)}>Cancelar</button>
           <button className="btn-rojo" disabled={ocupado} onClick={() => modal.tipo === 'programar' ? programar(modal.ids) : rechazar(modal.ids)}>{ocupado ? 'Guardando…' : modal.tipo === 'programar' ? 'Programar' : 'Rechazar'}</button></>}>
         <div className="space-y-3">
@@ -180,6 +189,9 @@ export default function SolicitudesFlota() {
           </> : <Campo etiqueta="Motivo del rechazo *" ayuda="SID se lo muestra al coordinador de flota."><textarea className="campo-texto" rows={3} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ej. La falla ya se reparó en la OT anterior" /></Campo>}
           <p className="text-[11px] text-slate-500">{modal.ids.length} solicitud(es).</p>
         </div>
+      </Modal>}
+      {detalle && !modal && <Modal titulo={`Turno de ${detalle.ts[0].vehiculo_codigo || detalle.ts[0].movil_codigo}`} icono="fa-truck" ancho="max-w-3xl" onCerrar={() => setDetalle(null)}>
+        <div data-detalle-turno>{tarjetaGrupo((filas || []).filter(f => detalle.ts.some(t => t.id === f.id)))}</div>
       </Modal>}
       {avisar && <Modal titulo="Avisar al chofer por WhatsApp" icono="fa-comment" onCerrar={() => setAvisar(null)} pie={<button className="btn-gris" onClick={() => setAvisar(null)}>Listo</button>}>
         <AvisoWhatsApp ts={avisar} />

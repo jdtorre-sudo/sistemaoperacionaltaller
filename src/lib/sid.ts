@@ -10,6 +10,7 @@ export type TurnoSid = {
   hora_programada: string | null; programado_en: string | null; observacion: string | null; rechazo_motivo: string | null
   orden_trabajo_id: string | null; ot_numero: string | null; ot_estado: string | null; ot_abierta_id: string | null; ot_abierta_numero: string | null
   avisos_pendientes: number; ultimo_error: string | null; recibido_en: string; turno?: 'dia' | 'noche'
+  reagendado_veces?: number; reagendado_en?: string | null; hora_anterior?: string | null; cambiado_en?: string | null   // 090
 }
 
 export const ESTADOS_SID: Record<string, { n: string; tono: 'info' | 'ok' | 'alerta' | 'mal' | 'neutro' }> = {
