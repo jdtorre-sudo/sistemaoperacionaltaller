@@ -3,8 +3,8 @@
 // lo ya pedido y lo que piden los mantenimientos próximos (ficha técnica × pronóstico preventivo).
 import { rpc } from './personal'
 import { hoyISO } from './formato'
-import { norm, sumarDias } from './inventario'
-import { prevData, SIS, type Foto } from './motor'
+import { norm } from './inventario'
+import { addDays, diffDays, prevData, SIS, type Foto } from './motor'
 import type { ItemFicha } from './fichaTecnica'
 
 export interface ParamAnalisis { meses: number; cobertura_dias: number; seguridad_dias: number; dias_entrega: number; dias_entrega_promedio: number | null; horizonte_preventivo: number; costos: boolean; precios: boolean }
@@ -52,17 +52,31 @@ export function calcular(a: ArticuloAnalisis, p: ParamAnalisis, prev = 0): Calcu
 }
 
 export interface Demanda {
-  porArticulo: Map<string, { cantidad: number; unidades: Set<string> }>
+  porArticulo: Map<string, { cantidad: number; unidades: Set<string>; cambios: number; codigo: string | null; nombre: string | null; componente: string }>
   sinArticulo: { componente: string; especificacion: string | null; unidad: string; cantidad: number; unidades: string[] }[]
-  servicios: { codigo: string; sistema: string; fecha: string | null; estado: string; items: string[] }[]
+  servicios: { codigo: string; sistema: string; fecha: string | null; estado: string; items: string[]; veces: number }[]
   sinFicha: string[]
+}
+
+/**
+ * Cuántas veces le toca el cambio a una unidad dentro del horizonte: el primero (vencido = hoy, o en su fecha
+ * proyectada) y los que siguen cada «intervalo ÷ km por día» (o cada tantos días si va por tiempo).
+ */
+export function vecesEnHorizonte(r: any, modo: string, hoy: string, hasta: string): number {
+  const primero = r.estado === 'VENCIDO' ? hoy : r.fechaProy
+  if (!primero || primero > hasta) return 0
+  const periodo = modo === 'km' ? (r.prom >= 1 && r.intv > 0 ? r.intv / r.prom : 0)
+    : r.fechaUlt && r.fechaProy ? diffDays(r.fechaUlt, r.fechaProy) : 0
+  if (periodo < 7) return 1
+  return Math.min(12, 1 + Math.floor(diffDays(primero < hoy ? hoy : primero, hasta) / periodo))
 }
 
 /** Lo que piden los mantenimientos vencidos o que se proyectan dentro del horizonte (días). */
 export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: number): Demanda {
-  const D = prevData(F), hasta = sumarDias(hoyISO(), horizonte)
+  const D = prevData(F), hoy = hoyISO(), hasta = addDays(hoy, horizonte)
   const porVeh = new Map<string, ItemFicha[]>()
-  for (const f of fichas) { const k = norm(f.codigo); const a = porVeh.get(k) || []; a.push(f); porVeh.set(k, a) }
+  for (const f of fichas) { if (f.fuera_cuadrilla) continue; const k = norm(f.codigo); const a = porVeh.get(k) || []; a.push(f); porVeh.set(k, a) }
+  const fuera = new Set(fichas.filter(f => f.fuera_cuadrilla).map(f => norm(f.codigo)))
   const out: Demanda = { porArticulo: new Map(), sinArticulo: [], servicios: [], sinFicha: [] }
   const sinArt = new Map<string, Demanda['sinArticulo'][number] & { set: Set<string> }>()
   const sinFicha = new Set<string>()
@@ -70,24 +84,26 @@ export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: numbe
   for (const s of SIS) {
     if (s.modo === 'falla') continue
     for (const r of D.mat[s.id] || []) {
-      if (r.estadoVeh !== 'Activo') continue
-      if (!(r.estado === 'VENCIDO' || (r.fechaProy && r.fechaProy <= hasta))) continue
+      if (r.estadoVeh !== 'Activo' || fuera.has(norm(r.codigo))) continue
+      const veces = vecesEnHorizonte(r, s.modo, hoy, hasta)
+      if (!veces) continue
       const items = (porVeh.get(norm(r.codigo)) || []).filter(i => i.sistema === s.id && Number(i.cantidad) !== 0)
       if (!items.length) { if (sistemas.has(s.id) || s.id === 'aceite') sinFicha.add(r.codigo); continue }
-      out.servicios.push({ codigo: r.codigo, sistema: s.n, fecha: r.fechaProy || null, estado: r.estado, items: items.map(i => i.componente) })
+      out.servicios.push({ codigo: r.codigo, sistema: s.n, fecha: r.estado === 'VENCIDO' ? null : r.fechaProy || null, estado: r.estado, items: items.map(i => i.componente), veces })
       for (const i of items) {
         if (i.articulo_id) {
-          const q = Number(i.cantidad_articulo ?? i.cantidad ?? 0), e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>() }
-          e.cantidad += q; e.unidades.add(r.codigo); out.porArticulo.set(i.articulo_id, e)
+          const q = Number(i.cantidad_articulo ?? i.cantidad ?? 0) * veces
+          const e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>(), cambios: 0, codigo: i.articulo_codigo, nombre: i.articulo_nombre, componente: i.componente }
+          e.cantidad += q; e.cambios += veces; e.unidades.add(r.codigo); out.porArticulo.set(i.articulo_id, e)
         } else {
           const k = i.componente + '|' + (i.especificacion || ''), e = sinArt.get(k) || { componente: i.componente, especificacion: i.especificacion, unidad: i.unidad, cantidad: 0, unidades: [], set: new Set<string>() }
-          e.cantidad += Number(i.cantidad || 0); e.set.add(r.codigo); sinArt.set(k, e)
+          e.cantidad += Number(i.cantidad || 0) * veces; e.set.add(r.codigo); sinArt.set(k, e)
         }
       }
     }
   }
   out.sinArticulo = [...sinArt.values()].map(({ set, ...x }) => ({ ...x, unidades: [...set].sort() })).sort((a, b) => a.componente.localeCompare(b.componente))
-  out.servicios.sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))
+  out.servicios.sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || a.codigo.localeCompare(b.codigo))
   out.sinFicha = [...sinFicha].sort()
   return out
 }

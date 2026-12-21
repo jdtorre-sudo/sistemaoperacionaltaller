@@ -124,7 +124,7 @@ const dlg = p => p.locator('[role=dialog]').last()
   await dlg(pc).locator('button:has-text("Enviar a compras")').click()
   await pc.waitForURL(/compras\/sc\//)
   ok(true, 'solicitud creada desde el análisis')
-  await pc.goto(BASE + '#/compras/analisis'); await pc.waitForSelector('[data-tabla-analisis]'); await pc.click('button:has-text("Todos (")')
+  await pc.goto(BASE + '#/compras/analisis'); await pc.waitForSelector('[data-tabla-analisis]'); await pc.waitForSelector('[data-mantenimientos]', { timeout: 30000 }); await pc.click('button:has-text("Todos (")')
   ok(Number((await pc.locator('[data-art="AC1540"] td').nth(3).innerText()).replace(/\./g, '').replace(',', '.')) === sug, 'el aceite ahora figura como “Ya pedido” y no se vuelve a sugerir')
   await salir(pc)
 

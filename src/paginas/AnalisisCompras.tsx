@@ -30,6 +30,8 @@ export default function AnalisisCompras() {
   const [error, setError] = useState('')
   const [dem, setDem] = useState<Demanda | null>(null)
   const [demEstado, setDemEstado] = useState<'cargando' | 'listo' | 'error'>('cargando')
+  const [base, setBase] = useState<{ F: Awaited<ReturnType<typeof cargarFoto>>; fichas: Awaited<ReturnType<typeof leerFichasTodas>> } | null>(null)
+  const [horiz, setHoriz] = useState<number | null>(null)
   const [f, setF] = useState('pedir')
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<Set<string>>(new Set())
@@ -41,10 +43,14 @@ export default function AnalisisCompras() {
   const cargar = (m?: number | null) => { setD(null); leerAnalisis(m || undefined).then(r => { setD(r); if (!m) setMeses(r.parametros.meses) }).catch(e => setError((e as Error).message)) }
   useEffect(() => { cargar() }, [])
   useEffect(() => {
-    if (!d || dem || demEstado === 'error') return
-    Promise.all([cargarFoto(), leerFichasTodas()]).then(([F, fichas]) => { setDem(demandaPreventiva(F, fichas, d.parametros.horizonte_preventivo)); setDemEstado('listo') })
-      .catch(() => setDemEstado('error'))
+    if (!d || base || demEstado === 'error') return
+    Promise.all([cargarFoto(), leerFichasTodas()]).then(([F, fichas]) => setBase({ F, fichas })).catch(() => setDemEstado('error'))
   }, [d])
+  const dias = horiz ?? d?.parametros.horizonte_preventivo ?? 30
+  useEffect(() => {
+    if (!base) return
+    try { setDem(demandaPreventiva(base.F, base.fichas, dias)); setDemEstado('listo') } catch { setDemEstado('error') }
+  }, [base, dias])
 
   const filas: Fila[] = useMemo(() => !d ? [] : d.articulos.map(a => ({ ...a, k: calcular(a, d.parametros, dem?.porArticulo.get(a.id)?.cantidad || 0) })), [d, dem])
   // Al cargar, se marcan los que hay que pedir
@@ -65,6 +71,10 @@ export default function AnalisisCompras() {
   const flecha = (x: Fila) => x.tendencia == null ? null : x.tendencia >= 30 ? <span className="text-industrial-red font-bold" title="Últimos 3 meses contra los 3 anteriores">▲ {fN(x.tendencia, 0)}%</span>
     : x.tendencia <= -30 ? <span className="text-emerald-600 font-bold" title="Últimos 3 meses contra los 3 anteriores">▼ {fN(Math.abs(x.tendencia), 0)}%</span> : <span className="text-slate-400">≈</span>
 
+  function pedirMant(ls: { id: string; texto: string; falta: number; necesita: number }[]) {
+    if (!ls.length) { toast('Nada que pedir', 'Con el saldo y lo ya pedido alcanza para los mantenimientos.', 'alerta'); return }
+    setPedir(ls.map(x => ({ articulo_id: x.id, texto: x.texto, cantidad: x.falta, observacion: `Cambios programados próximos ${dias} días: se necesitan ${fN(x.necesita, 2)}` })))
+  }
   function pedirSeleccion() {
     const ls = marcados.filter(x => x.k.sugerido > 0)
     if (!ls.length) { toast('Nada que pedir', 'Marque artículos con cantidad sugerida.', 'alerta'); return }
@@ -93,11 +103,14 @@ export default function AnalisisCompras() {
         {(p.precios || p.costos) ? <Tarjeta k="Valor de lo sugerido" v={aPedir.some(x => precioDe(x)) ? fM(valorSug) : '—'} s={`con el último precio (sin IVA)${aPedir.filter(x => !precioDe(x)).length ? ` · ${aPedir.filter(x => !precioDe(x)).length} sin precio` : ''}`} /> : <Tarjeta k="Clase A" v={filas.filter(x => x.abc === 'A').length} s="80 % de la plata" />}
       </div>
 
+      {dem && <Mantenimientos dem={dem} horizonte={dias} filas={filas} pide={P.pide} onPedir={pedirMant} />}
+
       <div className="tarjeta p-3 text-xs text-slate-600 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span>Promedio de los últimos</span>
           <select className="campo-texto w-auto !py-1" value={meses || p.meses} onChange={e => { const m = Number(e.target.value); setMeses(m); cargar(m) }}>{[3, 6, 12].map(m => <option key={m} value={m}>{m} meses</option>)}</select>
-          <span>· compra para <b>{p.cobertura_dias} días</b> · seguridad <b>{p.seguridad_dias} días</b> · mantenimientos de los próximos <b>{p.horizonte_preventivo} días</b></span>
+          <span>· compra para <b>{p.cobertura_dias} días</b> · seguridad <b>{p.seguridad_dias} días</b> · mantenimientos de los próximos</span>
+          <select className="campo-texto w-auto !py-1" aria-label="Días de mantenimientos" value={dias} onChange={e => setHoriz(Number(e.target.value))}>{[...new Set([15, 30, 60, 90, p.horizonte_preventivo])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n} días</option>)}</select>
           <button type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setAyuda(!ayuda)}>{ayuda ? 'Ocultar' : '¿Cómo se calcula?'}</button>
           {P.maestro && <button type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => nav('/maestros/parametros')}>Cambiar parámetros</button>}
         </div>
@@ -106,7 +119,7 @@ export default function AnalisisCompras() {
           <p><b>Tiempo de entrega</b> = días reales desde la solicitud hasta la recepción de ese artículo. Si nunca se compró, el promedio de todas las compras; si no hay compras, {p.dias_entrega} días.</p>
           <p><b>Punto de pedido</b> = consumo diario × (días de entrega + {p.seguridad_dias} de seguridad). Cuando <b>saldo + ya pedido</b> llega ahí, toca comprar.</p>
           <p><b>Cuánto pedir</b> = lo que se consume en (entrega + {p.cobertura_dias} días) — o lo que piden los mantenimientos próximos si es más — + la seguridad − saldo − ya pedido.</p>
-          <p><b>Mantenimientos próximos</b> = unidades con el preventivo vencido o proyectado en {p.horizonte_preventivo} días × lo que dice su <b>ficha técnica</b> (litros de aceite, filtros).</p>
+          <p><b>Mantenimientos próximos</b> = unidades con el preventivo vencido o proyectado en los próximos {dias} días × lo que dice su <b>ficha técnica</b> (litros de aceite, filtros). Si a un carro le toca dos veces en ese tiempo (anda mucho), cuenta dos.</p>
           <p><b>ABC</b> = A: los artículos donde se va el 80 % de la plata del año; B: el siguiente 15 %; C: el resto. Cuide más los A.</p>
           <p><b>Mín/máx sugerido</b>: mínimo = punto de pedido; máximo = punto de pedido + {p.cobertura_dias} días de consumo.</p>
         </div>}
@@ -153,7 +166,6 @@ export default function AnalisisCompras() {
       </div>
       <p className="text-[10px] text-slate-400">* Entrega sin historial propio del artículo (se usa el promedio o el valor por defecto). Pase el mouse sobre “Ya pedido” para ver las solicitudes.</p>
 
-      {dem && <Mantenimientos dem={dem} horizonte={p.horizonte_preventivo} />}
       {p.precios && <Gasto />}
 
       {pedir && <ModalSolicitud sugeridas={pedir} onCerrar={() => setPedir(null)} onGuardado={id => { toast('Solicitud registrada'); nav(`/compras/sc/${id}`) }} />}
@@ -162,15 +174,39 @@ export default function AnalisisCompras() {
   )
 }
 
-function Mantenimientos({ dem, horizonte }: { dem: Demanda; horizonte: number }) {
+function Mantenimientos({ dem, horizonte, filas, pide, onPedir }: { dem: Demanda; horizonte: number; filas: Fila[]; pide: boolean; onPedir: (ls: { id: string; texto: string; falta: number; necesita: number }[]) => void }) {
   const [ver, setVer] = useState(false)
+  const porId = new Map(filas.map(x => [x.id, x]))
+  const lista = [...dem.porArticulo.entries()].map(([id, e]) => {
+    const a = porId.get(id), hay = a?.saldo ?? 0, camino = a?.en_camino ?? 0, necesita = Math.round(e.cantidad * 100) / 100
+    return { id, componente: e.componente, codigo: a?.codigo ?? e.codigo, nombre: a?.nombre ?? e.nombre ?? '', cambios: e.cambios, carros: e.unidades.size, necesita, hay, camino,
+      falta: Math.max(0, Math.ceil(Math.round((necesita - Math.max(hay, 0) - camino) * 1000) / 1000)), unidades: [...e.unidades].sort() }
+  }).sort((x, y) => (y.falta > 0 ? 1 : 0) - (x.falta > 0 ? 1 : 0) || x.componente.localeCompare(y.componente) || x.nombre.localeCompare(y.nombre))
+  const faltan = lista.filter(x => x.falta > 0)
+  const carros = new Set(dem.servicios.map(s => s.codigo)).size
   return (
     <div className="tarjeta p-4 space-y-3" data-mantenimientos>
-      <div className="flex flex-wrap items-center gap-2"><h3 className="font-extrabold text-industrial-navy text-sm"><i className="fa-solid fa-oil-can mr-1.5" />Lo que piden los mantenimientos de los próximos {horizonte} días</h3>
-        <span className="flex-1" /><button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : `Ver ${dem.servicios.length} mantenimientos`}</button></div>
-      <p className="text-xs text-slate-500">Unidades con el preventivo <b>vencido</b> o proyectado hasta el {fD(sumarDias(hoyISO(), horizonte))}, multiplicado por su ficha técnica. Ya está sumado en la columna “Mant. próx.” de cada artículo.</p>
+      <div className="flex flex-wrap items-center gap-2"><h3 className="font-extrabold text-industrial-navy text-sm"><i className="fa-solid fa-oil-can mr-1.5" />Cuánto comprar para los cambios programados de los próximos {horizonte} días</h3>
+        <span className="flex-1" />
+        {pide && <button type="button" className="btn-rojo" data-pedir-mant disabled={!faltan.length} onClick={() => onPedir(faltan.map(x => ({ id: x.id, texto: `${x.codigo || ''} · ${x.nombre}`, falta: x.falta, necesita: x.necesita })))}><i className="fa-solid fa-cart-plus" />Pedir lo que falta ({faltan.length})</button>}</div>
+      <p className="text-xs text-slate-500">{carros} carro(s) con el cambio <b>vencido</b> o que les toca hasta el {fD(sumarDias(hoyISO(), horizonte))} (según los km que andan), por lo que dice su <b>ficha técnica</b>.
+        <b> Falta comprar</b> = lo que se necesita − lo que hay en bodega − lo que ya está pedido. Solo cuenta los mantenimientos: la tabla de abajo suma además el consumo de reparaciones.</p>
+      {lista.length > 0 && <div className="overflow-x-auto"><table className="w-full text-xs" data-tabla-mant>
+        <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Qué</th><th className="p-2 text-left">Artículo</th><th className="p-2 text-right">Cambios</th><th className="p-2 text-right">Se necesita</th>
+          <th className="p-2 text-right">Hay</th><th className="p-2 text-right">Ya pedido</th><th className="p-2 text-right">Falta comprar</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{lista.map(x => <tr key={x.id} data-mant-art={x.codigo || x.nombre} className={x.falta ? 'bg-red-50/40' : ''}>
+          <td className="p-2 text-slate-500">{x.componente}</td>
+          <td className="p-2"><b className="font-mono text-industrial-navy">{x.codigo}</b> {x.nombre}</td>
+          <td className="p-2 text-right" title={x.unidades.join(', ')}>{x.cambios}{x.cambios !== x.carros && <span className="text-slate-400"> ({x.carros} carros)</span>}</td>
+          <td className="p-2 text-right font-bold">{fN(x.necesita, 2)}</td>
+          <td className={'p-2 text-right ' + (x.hay <= 0 ? 'text-industrial-red font-bold' : '')}>{fN(x.hay, 2)}</td>
+          <td className="p-2 text-right">{x.camino ? <b className="text-industrial-blue">{fN(x.camino, 2)}</b> : '—'}</td>
+          <td className="p-2 text-right text-sm" data-falta>{x.falta ? <b className="text-industrial-red">{fN(x.falta, 0)}</b> : <span className="text-emerald-600 font-bold">alcanza ✓</span>}</td>
+        </tr>)}</tbody></table></div>}
+      {!lista.length && <p className="text-xs text-slate-400 font-semibold">No hay cambios programados con ficha técnica en estos días.</p>}
+      <button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : `Ver ${dem.servicios.length} mantenimientos`}</button>
       {ver && <div className="max-h-64 overflow-y-auto text-xs divide-y divide-slate-100">{dem.servicios.map((s, i) => <div key={i} className="flex flex-wrap gap-2 py-1"><b className="font-mono w-16">{s.codigo}</b><span className="w-32">{s.sistema}</span>
-        <Pildora tipo={s.estado === 'VENCIDO' ? 'mal' : 'alerta'}>{s.estado === 'VENCIDO' ? 'Vencido' : fD(s.fecha)}</Pildora><span className="text-slate-500">{s.items.join(', ')}</span></div>)}</div>}
+        <Pildora tipo={s.estado === 'VENCIDO' ? 'mal' : 'alerta'}>{s.estado === 'VENCIDO' ? 'Vencido' : fD(s.fecha)}</Pildora>{s.veces > 1 && <Pildora tipo="neutro">{s.veces} veces</Pildora>}<span className="text-slate-500">{s.items.join(', ')}</span></div>)}</div>}
       {dem.sinArticulo.length > 0 && <div className="space-y-1"><p className="text-xs font-bold text-amber-700"><i className="fa-solid fa-link-slash mr-1" />Sin artículo del kardex en la ficha (no se pueden cruzar con el saldo):</p>
         <table className="w-full text-xs"><tbody className="divide-y divide-slate-100">{dem.sinArticulo.map((x, i) => <tr key={i}><td className="py-1">{x.componente}{x.especificacion ? ` · ${x.especificacion}` : ''}</td><td className="py-1 text-right font-bold">{fN(x.cantidad, 2)} {x.unidad}</td><td className="py-1 pl-3 text-slate-400">{x.unidades.join(', ')}</td></tr>)}</tbody></table></div>}
       {dem.sinFicha.length > 0 && <Aviso tipo="alerta">{dem.sinFicha.length} unidad(es) con mantenimiento próximo no tienen ficha técnica, así que no se sabe cuánto piden: {dem.sinFicha.slice(0, 25).join(', ')}{dem.sinFicha.length > 25 ? '…' : ''}. Llénela en Flota → Fichas técnicas.</Aviso>}
