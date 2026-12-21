@@ -7,10 +7,10 @@ import { norm } from './inventario'
 import { addDays, diffDays, prevData, SIS, type Foto } from './motor'
 import type { ItemFicha } from './fichaTecnica'
 
-export interface ParamAnalisis { meses: number; cobertura_dias: number; seguridad_dias: number; dias_entrega: number; dias_entrega_promedio: number | null; horizonte_preventivo: number; costos: boolean; precios: boolean }
+export interface ParamAnalisis { meses: number; cobertura_dias: number; seguridad_dias: number; dias_entrega: number; dias_entrega_promedio: number | null; horizonte_preventivo: number; meses_frecuente?: number; costos: boolean; precios: boolean }
 export interface ArticuloAnalisis {
   id: string; codigo: string | null; nombre: string; tipo: string; linea: string | null; saldo: number; minimo: number | null; maximo: number | null
-  c3: number; c6: number; c12: number; c3_ant: number; mensual: number; diario: number; tendencia: number | null; meses_con_consumo: number; ultima_salida: string | null
+  c3: number; c6: number; c12: number; c3_ant: number; mensual: number; diario: number; tendencia: number | null; meses_con_consumo: number; ultima_salida: string | null; meses_12?: number; en_ficha?: boolean; frecuente?: boolean
   dias_entrega: number; dias_entrega_fuente: 'articulo' | 'promedio' | 'parametro'; compras_12m: number; en_camino: number; solicitudes: string | null
   abc: 'A' | 'B' | 'C' | null; costo: number | null; valor_12m: number | null; precio: number | null; proveedor: string | null; precio_fecha: string | null
 }

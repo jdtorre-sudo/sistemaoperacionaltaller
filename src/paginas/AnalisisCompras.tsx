@@ -38,6 +38,7 @@ export default function AnalisisCompras() {
   const [pedir, setPedir] = useState<R[] | null>(null)
   const [hist, setHist] = useState<Fila | null>(null)
   const [ayuda, setAyuda] = useState(false)
+  const [ocasionales, setOcasionales] = useState(false)
   const cambiaMinMax = P.bodega || ['maestro', 'gerente'].includes(perfil?.rol || '')
 
   const cargar = (m?: number | null) => { setD(null); leerAnalisis(m || undefined).then(r => { setD(r); if (!m) setMeses(r.parametros.meses) }).catch(e => setError((e as Error).message)) }
@@ -52,7 +53,10 @@ export default function AnalisisCompras() {
     try { setDem(demandaPreventiva(base.F, base.fichas, dias)); setDemEstado('listo') } catch { setDemEstado('error') }
   }, [base, dias])
 
-  const filas: Fila[] = useMemo(() => !d ? [] : d.articulos.map(a => ({ ...a, k: calcular(a, d.parametros, dem?.porArticulo.get(a.id)?.cantidad || 0) })), [d, dem])
+  const todas: Fila[] = useMemo(() => !d ? [] : d.articulos.map(a => ({ ...a, k: calcular(a, d.parametros, dem?.porArticulo.get(a.id)?.cantidad || 0) })), [d, dem])
+  // Uso frecuente = salió en varios meses, tiene mínimo, ya está pedido o está en una ficha técnica (084). Los de una sola vez se ven con un botón.
+  const filas = useMemo(() => ocasionales ? todas : todas.filter(x => x.frecuente !== false), [todas, ocasionales])
+  const nOcasionales = todas.filter(x => x.frecuente === false).length
   // Al cargar, se marcan los que hay que pedir
   useEffect(() => { setSel(new Set(filas.filter(x => x.k.pedir).map(x => x.id))) }, [filas])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
@@ -103,7 +107,7 @@ export default function AnalisisCompras() {
         {(p.precios || p.costos) ? <Tarjeta k="Valor de lo sugerido" v={aPedir.some(x => precioDe(x)) ? fM(valorSug) : '—'} s={`con el último precio (sin IVA)${aPedir.filter(x => !precioDe(x)).length ? ` · ${aPedir.filter(x => !precioDe(x)).length} sin precio` : ''}`} /> : <Tarjeta k="Clase A" v={filas.filter(x => x.abc === 'A').length} s="80 % de la plata" />}
       </div>
 
-      {dem && <Mantenimientos dem={dem} horizonte={dias} filas={filas} pide={P.pide} onPedir={pedirMant} />}
+      {dem && <Mantenimientos dem={dem} horizonte={dias} filas={todas} pide={P.pide} onPedir={pedirMant} />}
 
       <div className="tarjeta p-3 text-xs text-slate-600 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -120,9 +124,14 @@ export default function AnalisisCompras() {
           <p><b>Punto de pedido</b> = consumo diario × (días de entrega + {p.seguridad_dias} de seguridad). Cuando <b>saldo + ya pedido</b> llega ahí, toca comprar.</p>
           <p><b>Cuánto pedir</b> = lo que se consume en (entrega + {p.cobertura_dias} días) — o lo que piden los mantenimientos próximos si es más — + la seguridad − saldo − ya pedido.</p>
           <p><b>Mantenimientos próximos</b> = unidades con el preventivo vencido o proyectado en los próximos {dias} días × lo que dice su <b>ficha técnica</b> (litros de aceite, filtros). Si a un carro le toca dos veces en ese tiempo (anda mucho), cuenta dos.</p>
+          <p><b>Uso frecuente</b> = salió de bodega en {p.meses_frecuente ?? 2} meses distintos o más del último año, o tiene mínimo, o ya está pedido, o está en una ficha técnica. Lo que salió una sola vez (reparados, de segunda, cosas sueltas) queda como <b>ocasional</b> y no se muestra salvo que toque «Ver también los ocasionales».</p>
           <p><b>ABC</b> = A: los artículos donde se va el 80 % de la plata del año; B: el siguiente 15 %; C: el resto. Cuide más los A.</p>
           <p><b>Mín/máx sugerido</b>: mínimo = punto de pedido; máximo = punto de pedido + {p.cobertura_dias} días de consumo.</p>
         </div>}
+        {nOcasionales > 0 && <p data-ocasionales>{ocasionales
+          ? <>Se ven <b>todos</b> los artículos, también los {fN(nOcasionales, 0)} de uso ocasional. </>
+          : <>Se ven solo los <b>{fN(filas.length, 0)} de uso frecuente</b> (salieron de bodega en {p.meses_frecuente ?? 2} meses distintos o más del último año, tienen mínimo, ya están pedidos o están en una ficha técnica). Hay {fN(nOcasionales, 0)} de uso ocasional (salieron una sola vez). </>}
+          <button type="button" className="text-industrial-blue font-bold hover:underline" data-ver-ocasionales onClick={() => setOcasionales(!ocasionales)}>{ocasionales ? 'Ver solo los de uso frecuente' : 'Ver también los ocasionales'}</button></p>}
         {demEstado === 'cargando' && <p className="text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-1" />Calculando lo que piden los mantenimientos próximos…</p>}
         {demEstado === 'error' && <p className="text-amber-700"><i className="fa-solid fa-triangle-exclamation mr-1" />No se pudo calcular la demanda de los mantenimientos; el análisis usa solo el consumo.</p>}
       </div>
@@ -168,7 +177,7 @@ export default function AnalisisCompras() {
 
       {p.precios && <Gasto />}
 
-      {pedir && <ModalSolicitud sugeridas={pedir} onCerrar={() => setPedir(null)} onGuardado={id => { toast('Solicitud registrada'); nav(`/compras/sc/${id}`) }} />}
+      {pedir && <ModalSolicitud sugeridas={pedir} onCerrar={() => setPedir(null)} onGuardado={id => { toast('Solicitud registrada'); cargar(meses); nav(`/compras/sc/${id}`) }} />}
       {hist && <Historial a={hist} onCerrar={() => setHist(null)} />}
     </div>
   )

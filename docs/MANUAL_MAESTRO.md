@@ -352,7 +352,7 @@ El proveedor tiene usuario propio (rol Proveedor, ligado a su ficha). Solo puede
 
 ### 7.4 Análisis de compras: cuánto y cuándo comprar
 
-Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada artículo que se consume, tiene mínimo o está pedido:
+Compras → **Análisis: cuánto comprar** (compras, bodega y jefes). Para cada artículo que se consume, tiene mínimo o está pedido. **Desde el 084 solo se muestran los de uso frecuente**: salieron de bodega en `compras_meses_frecuente` (2) meses distintos o más del último año, o tienen mínimo, o ya están pedidos, o están en una ficha técnica. Los demás (contables o extracontables que salieron una sola vez: reparados, de segunda, cosas sueltas) son **ocasionales** y se ven con «Ver también los ocasionales». En el kardex real eran ~1.900 artículos con salidas y quedan ~500 frecuentes:
 
 | Dato | Cómo sale |
 |---|---|
@@ -675,6 +675,7 @@ Todo exporta a **Excel y PDF**.
 | `compras_seguridad_dias` | 7 | Stock de seguridad en días |
 | `compras_dias_entrega` | 7 | Días de entrega cuando no hay historial de compras |
 | `compras_horizonte_preventivo` | 30 | Días hacia adelante de mantenimientos que se suman a la compra |
+| `compras_meses_frecuente` | 2 | Meses distintos del último año con salidas para que un artículo sea de uso frecuente en el análisis de compras (084) |
 
 ---
 
@@ -829,6 +830,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Saldo después de cada movimiento (071) | El usuario veía en Movimientos el mismo saldo en todas las filas y parecía que no bajaba al despachar. Era el saldo de hoy; se agregó el saldo corrido fila por fila (como en un kardex) para ver cómo baja con cada despacho y encontrar dónde empieza una diferencia. |
 | — | Permisos por usuario (líneas libres y montacargas) y ambiente de montacargas separado (067) | El dueño quiere elegir quién agrega líneas libres (antes solo ventas) y quién usa montacargas (antes todos los supervisores). Damián gestiona montacargas y abre sus OT: se pidió separar los ambientes (el supervisor del taller ya no ve esas OT) con tempario propio que empieza vacío; los técnicos son los mismos. Se agregó “Dar un permiso a varios” en Usuarios |
 | — | Cada tarea del plan preventivo es su propio trabajo; en la receta solo se elige el técnico (066) | En la lista del tempario salían actividades que no tenían nada que ver con la tarea (ej. cañerías del turbo para el cambio de aceite). El dueño pidió solo poner el técnico. Se crea un trabajo con el mismo nombre de la tarea, 0,5 h estándar (revisables en Tempario) |
+| — | Análisis de compras solo con artículos de uso frecuente (084) | El dueño: «hay demasiados productos, algunos no deberían considerarse; quizás solo los de movimientos del kardex». Casi todos ya tenían movimientos; lo que sobraba eran los que salieron una sola vez (1.196 de 1.591 extracontables). Se muestran solo los que salen en 2 meses o más (o tienen mínimo, están pedidos o en una ficha); los ocasionales quedan a un botón. Contables y extracontables siguen juntos. De paso: después de «Pedir lo sugerido» el análisis se vuelve a calcular (antes, al regresar, podía mostrar lo ya pedido como pendiente hasta recargar) |
 | — | Cuánto comprar para los cambios de aceite programados (083) | Pregunta del dueño: «en base a los cambios de aceite programados, cuánto comprar de cada filtro, aceite…». Ya se sumaba en la columna Mant. próx., pero escondido y contando un solo cambio por carro. Ahora hay una tarjeta propia con lo que falta comprar, días a elegir (15–90), cambios repetidos de los carros que andan mucho, sin las unidades que no son de la empresa, y botón Pedir lo que falta |
 | — | Marcas y modelos unificados desde el Excel y ficha por modelo desde el kardex (082) | Pedido del dueño: «hay diferentes formas de escribir los modelos, agrúpalos». Se unificó la escritura y se separó FOTON AUMARK en 5 camiones (cabezal y camiones de 2,8 a 3,8 L no comparten filtros). Las fichas del kardex pasan del carro al modelo; en el carro solo quedan las diferencias |
 | — | Fichas técnicas de cada carro desde el kardex (081, PRIVADO) + vista «Por carro» | Pedido del dueño: llenar las fichas con lo que ya dice el kardex. Como SID no trae marca ni modelo, se llenan por carro (excepción del vehículo): para cada componente, el artículo que más se le despachó entre agosto y diciembre de 2026 y la cantidad típica de un cambio (aceite de motor: mediana de los despachos junto con filtro de aceite). Aceites en litros (el kardex los cobra a precio de litro aunque el código diga GL). Sin refrigerante (casi todo son rellenos). No pisa lo llenado a mano; cada línea dice «Del kardex: N despacho(s), último …». Script de datos reales: no va a GitHub |
