@@ -130,6 +130,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'jefe_montacargas', n: 'Jefe de montacargas', d: 'Maneja el ambiente de montacargas aparte: abre, opera y cierra SOLO las OT de montacargas, con su propio tempario y los mismos técnicos del taller; tablero, revisiones 360, novedades y operadores por equipo. No ve las OT de camiones.' },
   { k: 'supervisor_montacargas', n: 'Supervisor de montacarguistas', d: 'Solo asigna el operador de cada montacargas (y ve el historial de asignaciones). No ve OT, tablero, revisiones ni costos, y no hace nada más en el sistema.' },
   { k: 'operador_montacargas', n: 'Operador de montacargas', d: 'Hace la revisión 360 (checklist) del montacargas que tiene asignado, desde el celular, y ve sus revisiones. No ve nada más del taller.' },
+  { k: 'analista', n: 'Analista de información', d: 'Solo consulta el tablero Costo de mantenimiento vs km (no lo cambia ni carga archivos) y descarga en Excel las OC y S3 del período que elija. No ve OT, bodega, compras ni nada más del taller.' },
   { k: 'compras', n: 'Compras', d: 'Solicitudes de compra: cotiza, aprueba hasta $500 (más, el maestro), registra la OC de Alpwin, recepciones y facturas.' }
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [

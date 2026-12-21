@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 085. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 086. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -3352,7 +3352,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / gerente (gerente de mantenimiento: todo menos cambiar Maestros, usuarios y parámetros) / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller / ventas. |
+| `rol` | text | sí | maestro / gerente (todo menos Maestros, usuarios y parámetros) / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller / ventas / coordinador_flota (solo consulta) / operador_montacargas / supervisor_montacargas / jefe_montacargas / analista (analista de información: solo el tablero de costo por km y su reporte de OC y S3). |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |

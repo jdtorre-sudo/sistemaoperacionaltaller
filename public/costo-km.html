@@ -155,6 +155,8 @@ const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const LS_KEY = 'costo_mnto_km_v1';
 /* Dentro del sistema del taller: la página que lo abre (solo el maestro) lee y guarda los datos en la base */
 const SRV = (()=>{ try{ return (window.parent!==window && window.parent.costoKm) ? window.parent.costoKm : null; }catch(e){ return null; } })();
+// Solo lectura (analista de información, 086): se ve todo, pero no se cargan archivos ni se guarda nada.
+const RO = !!(SRV && SRV.soloLectura);
 
 /* ---------- estado ---------- */
 let S = null;
@@ -228,6 +230,7 @@ function mezclarLocal(emb, loc){
   return out;
 }
 function persist(){
+  if(RO){ _vix=new WeakMap(); setSaveStatus('mut','Solo consulta: lo que cambie aquí no se guarda'); return; }
   S.updated = new Date().toISOString(); _vix=new WeakMap();
   savePending=true; setSaveStatus('wait','Guardando…');
   clearTimeout(saveT); saveT=setTimeout(saveNow, SRV ? 1500 : 300);
@@ -437,7 +440,7 @@ function mergeKM(km){
   return {days,mn,mx};
 }
 const dmy = d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
-async function handleFiles(files){
+async function handleFiles(files){ if(RO) return;
   const log=$('#log'); log.innerHTML='';
   const add=(cls,msg)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=msg;log.appendChild(d);};
   let lastDate=null;
@@ -563,11 +566,12 @@ function buildMonthSelect(prefer){
 $('#selMes').onchange=e=>{curMes=e.target.value;render();};
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;curTab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render();};
 $('#btnCargar').onclick=()=>$('#fileIn').click();
+if(RO){ $('#btnCargar').style.display='none'; $('#btnGuardar').style.display='none'; }
 $('#fileIn').onchange=e=>{handleFiles([...e.target.files]);e.target.value='';};
 const drop=$('#drop');
-['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(!RO)drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'||e.target===drop)drop.classList.remove('over');}));
-document.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
+document.addEventListener('drop',e=>{if(RO)return;if(e.dataTransfer&&e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
 $('#btnGuardar').onclick=saveHTML;
 
 function saveHTML(){

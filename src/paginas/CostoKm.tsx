@@ -1,11 +1,13 @@
-// Tablero "Costo de mantenimiento vs km" (048): solo el maestro.
+// Tablero "Costo de mantenimiento vs km" (048): el maestro; el analista de información solo lo consulta (086).
 // El tablero es el mismo HTML que se usaba suelto (public/costo-km.html), con los mismos cálculos.
 // Esta pantalla lo muestra y le da dónde leer y guardar los datos: la base (comprimidos, solo el maestro).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
-import { fechaHora } from '../lib/formato'
-import { Aviso, TituloSeccion, useToast } from '../components/ui'
+import { fechaHora, hoyISO } from '../lib/formato'
+import { useSesion } from '../lib/sesion'
+import { Aviso, Campo, Modal, TituloSeccion, useToast } from '../components/ui'
 
 async function comprimir(texto: string): Promise<string> {
   const flujo = new Blob([texto]).stream().pipeThrough(new CompressionStream('gzip'))
@@ -37,6 +39,60 @@ export async function codigosInventario(): Promise<string[]> {
   return (data as string[]) || []
 }
 
+const COLS_OC = ['Fecha', 'N° OC', 'Centro de costo', 'Código', 'Descripción', 'Proveedor', 'Partida', 'Monto', 'Comentario', 'Cantidad', 'Código proveedor', 'Descripción del ítem', 'Precio unitario', 'Usuario']
+const COLS_S3 = ['Fecha', 'N° S3', 'Consumo (unidad / centro)', 'Código', 'Descripción', 'Costo total', 'Concepto', 'Cantidad']
+const aFecha = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? '')); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : v }
+/** Filas de OC y S3 del tablero entre dos fechas (AAAA-MM-DD, las dos incluidas). */
+export function filasPeriodo(datos: any, desde: string, hasta: string) {
+  const en = (x: unknown) => Array.isArray(x) && String(x[0] ?? '') >= desde && String(x[0] ?? '').slice(0, 10) <= hasta
+  const ord = (a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1]))
+  return { oc: ((datos?.oc || []) as any[][]).filter(en).sort(ord), s3: ((datos?.s3 || []) as any[][]).filter(en).sort(ord) }
+}
+/** Excel con una hoja de OC, una de S3 y un resumen. */
+export function excelOcS3(datos: any, desde: string, hasta: string) {
+  const { oc, s3 } = filasPeriodo(datos, desde, hasta)
+  const num = (v: unknown) => Number(v) || 0
+  const totOc = oc.reduce((a, x) => a + num(x[7]), 0), totS3 = s3.reduce((a, x) => a + num(x[5]), 0)
+  const wb = XLSX.utils.book_new()
+  const hoja = (cab: string[], filas: any[][]) => { const ws = XLSX.utils.aoa_to_sheet([cab, ...filas.map(x => cab.map((_, i) => i === 0 ? aFecha(x[i]) : x[i] ?? ''))], { cellDates: true, dateNF: 'dd/mm/yyyy' }); ws['!cols'] = cab.map(c => ({ wch: Math.max(10, c.length + 2) })); return ws }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Reporte de OC y S3'], ['Desde', aFecha(desde)], ['Hasta', aFecha(hasta)], [], ['', 'Líneas', 'Total'],
+    ['OC', oc.length, Math.round(totOc * 100) / 100], ['S3', s3.length, Math.round(totS3 * 100) / 100], [], ['Datos del tablero Costo de mantenimiento vs km.']], { cellDates: true, dateNF: 'dd/mm/yyyy' }), 'Resumen')
+  XLSX.utils.book_append_sheet(wb, hoja(COLS_OC, oc), 'OC')
+  XLSX.utils.book_append_sheet(wb, hoja(COLS_S3, s3), 'S3')
+  XLSX.writeFile(wb, `OC_y_S3_${desde}_a_${hasta}.xlsx`)
+  return { oc: oc.length, s3: s3.length }
+}
+
+function ModalReporte({ datos, onCerrar }: { datos: () => Promise<any>; onCerrar: () => void }) {
+  const toast = useToast()
+  const hoy = hoyISO()
+  const [desde, setDesde] = useState(hoy.slice(0, 8) + '01'); const [hasta, setHasta] = useState(hoy)
+  const [ocupado, setOcupado] = useState(false); const [error, setError] = useState('')
+  async function descargar() {
+    setError('')
+    if (!desde || !hasta || desde > hasta) { setError('Revise las fechas: «Desde» debe ser antes de «Hasta».'); return }
+    setOcupado(true)
+    try {
+      const d = await datos()
+      if (!d) throw new Error('El tablero todavía no tiene datos.')
+      const n = excelOcS3(d, desde, hasta)
+      if (!n.oc && !n.s3) toast('Sin datos en esas fechas', 'El Excel salió vacío: no hay OC ni S3 cargados en ese período.', 'alerta')
+      else { toast('Reporte descargado', `${n.oc} línea(s) de OC y ${n.s3} de S3`); onCerrar() }
+    } catch (e) { setError((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo="Reporte de OC y S3" icono="fa-file-excel" onCerrar={onCerrar}
+      pie={<><span className="flex-1" /><button type="button" className="btn-rojo" data-descargar-oc-s3 disabled={ocupado} onClick={() => void descargar()}><i className="fa-solid fa-download" />Descargar Excel</button></>}>
+      <p className="text-xs text-slate-500">Elija el período. Se descarga un Excel con las <b>OC</b> y los <b>S3</b> que tiene cargados el tablero en esas fechas (una hoja cada uno, más un resumen con los totales).</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="Desde"><input type="date" className="campo-texto" aria-label="Desde" value={desde} onChange={e => setDesde(e.target.value)} /></Campo>
+        <Campo etiqueta="Hasta"><input type="date" className="campo-texto" aria-label="Hasta" value={hasta} onChange={e => setHasta(e.target.value)} /></Campo>
+      </div>
+      {error && <Aviso tipo="mal">{error}</Aviso>}
+    </Modal>
+  )
+}
+
 export function datosDeArchivo(texto: string): any {
   const m = /<script type="application\/json" id="db">([\s\S]*?)<\/script>/.exec(texto)
   const json = (m ? m[1] : texto).trim()
@@ -48,6 +104,11 @@ export function datosDeArchivo(texto: string): any {
 
 export default function CostoKm() {
   const toast = useToast()
+  const { perfil } = useSesion()
+  const soloLectura = perfil?.rol !== 'maestro'
+  const [reporte, setReporte] = useState(false)
+  const ultimos = useRef<any>(null)
+  const datosReporte = async () => { const r = await leerCostoKm(); ultimos.current = r?.datos || null; return ultimos.current }
   const [info, setInfo] = useState<{ en: string | null; por: string | null } | null | 'vacio'>(null)
   const [error, setError] = useState('')
   const [clave, setClave] = useState(0)
@@ -68,12 +129,13 @@ export default function CostoKm() {
   useEffect(() => {
     // El tablero (en el iframe) llama a estas dos funciones de la página que lo contiene
     ;(window as any).costoKm = {
-      leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
-      guardar: async (d: unknown) => { await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) },
-      codigosInventario
+      leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); ultimos.current = r?.datos || null; return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
+      guardar: async (d: unknown) => { if (soloLectura) throw new Error('Solo lectura'); await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) },
+      codigosInventario,
+      soloLectura
     }
     return () => { delete (window as any).costoKm }
-  }, [])
+  }, [soloLectura])
 
   const cargarArchivo = async (f?: File) => {
     if (!f) return
@@ -90,15 +152,17 @@ export default function CostoKm() {
   const botones = (
     <span className="flex flex-wrap items-center gap-2">
       {info && info !== 'vacio' && <span className={'text-[11px] ' + (grande ? 'text-slate-300' : 'text-slate-500')} data-costo-km-guardado>Guardado: {fechaHora(info.en)}{info.por ? ` · ${info.por}` : ''}</span>}
-      <button type="button" className="btn-gris !py-1.5" disabled={ocupado} onClick={() => archivo.current?.click()} title="Use el HTML que guardaba con “Guardar HTML con datos” o un respaldo .json">
-        <i className="fa-solid fa-file-import" />Cargar datos desde un HTML</button>
+      <button type="button" className="btn-gris !py-1.5" data-reporte-oc-s3 onClick={() => setReporte(true)} title="Excel con las OC y S3 del período que elija"><i className="fa-solid fa-file-excel" />Reporte OC y S3</button>
+      {!soloLectura && <button type="button" className="btn-gris !py-1.5" disabled={ocupado} onClick={() => archivo.current?.click()} title="Use el HTML que guardaba con “Guardar HTML con datos” o un respaldo .json">
+        <i className="fa-solid fa-file-import" />Cargar datos desde un HTML</button>}
       <input ref={archivo} type="file" accept=".html,.htm,.json" className="hidden" aria-label="Archivo del tablero" onChange={e => void cargarArchivo(e.target.files?.[0])} />
       {grande && <button type="button" className="btn-gris !py-1.5" onClick={monitor} title="Ocupa todo el monitor, como una presentación (Esc para salir)"><i className="fa-solid fa-display" />Todo el monitor</button>}
       <button type="button" className={(grande ? 'btn-rojo' : 'btn-marino') + ' !py-1.5'} data-pantalla-completa={grande ? 'si' : 'no'} onClick={() => cambiarGrande(!grande)}>
         <i className={`fa-solid ${grande ? 'fa-compress' : 'fa-expand'}`} />{grande ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>
     </span>)
   const avisos = <>
-    {info === 'vacio' && <Aviso tipo="info">El tablero todavía no tiene datos. Toque <b>Cargar datos desde un HTML</b> y elija el archivo <i>Costo_Mnto_vs_Km.html</i> que usaba (una sola vez). Desde ahí, lo que cargue o cambie en el tablero se guarda solo.</Aviso>}
+    {info === 'vacio' && soloLectura && <Aviso tipo="info">El tablero todavía no tiene datos: los carga el maestro.</Aviso>}
+    {info === 'vacio' && !soloLectura && <Aviso tipo="info">El tablero todavía no tiene datos. Toque <b>Cargar datos desde un HTML</b> y elija el archivo <i>Costo_Mnto_vs_Km.html</i> que usaba (una sola vez). Desde ahí, lo que cargue o cambie en el tablero se guarda solo.</Aviso>}
     {error && <Aviso tipo="mal">{error}</Aviso>}
   </>
   const tablero = <iframe key={clave} src="/costo-km.html" title="Tablero de costo de mantenimiento vs km" data-costo-km className={'w-full bg-white ' + (grande ? 'flex-1 border-0' : 'rounded-2xl border border-slate-200')}
@@ -113,15 +177,17 @@ export default function CostoKm() {
       </div>
       {(info === 'vacio' || error) && <div className="p-3 shrink-0">{avisos}</div>}
       {tablero}
+      {reporte && <ModalReporte datos={datosReporte} onCerrar={() => setReporte(false)} />}
     </div>)
 
   return (
     <section className="space-y-3">
-      <TituloSeccion icono="fa-chart-line" titulo="Costo de mantenimiento vs km" subtitulo="Solo el maestro. El mismo tablero de siempre; los datos quedan guardados en el sistema (ya no hace falta guardar el HTML).">
+      <TituloSeccion icono="fa-chart-line" titulo="Costo de mantenimiento vs km" subtitulo={soloLectura ? 'Solo consulta: lo que cambie aquí no se guarda. Los datos los carga el maestro.' : 'El mismo tablero de siempre; los datos quedan guardados en el sistema (ya no hace falta guardar el HTML). El analista de información lo ve sin poder cambiarlo.'}>
         {botones}
       </TituloSeccion>
       {avisos}
       {tablero}
+      {reporte && <ModalReporte datos={datosReporte} onCerrar={() => setReporte(false)} />}
     </section>
   )
 }

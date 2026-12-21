@@ -361,11 +361,16 @@ export const MANUAL: Grupo[] = [
   ] },
 
   { titulo: 'Costo por kilómetro', icono: 'fa-chart-line', fichas: [
+    { id: 'analista', titulo: 'Analista de información: tablero y reporte de OC y S3', icono: 'fa-chart-line', roles: ['analista', 'maestro'], ruta: '/costo-km',
+      para: 'Consultar el tablero de costo de mantenimiento por km y descargar las OC y S3 de un período.',
+      flujo: ['Ingresar', 'Se abre el tablero', 'Reporte OC y S3', 'Elegir fechas', 'Descargar Excel'],
+      pasos: ['Al ingresar se abre solo el tablero Costo de mantenimiento vs km.', 'Recorra los ambientes, pestañas y meses como quiera.', 'Para el reporte: arriba toque Reporte OC y S3.', 'Elija Desde y Hasta (viene puesto el mes actual) y toque Descargar Excel.', 'El Excel trae tres hojas: Resumen (cuántas líneas y el total), OC y S3.'],
+      ojo: ['Es solo consulta: puede mover filtros y parámetros para mirar, pero nada se guarda. Los datos los carga el maestro.', 'El reporte trae lo que el tablero tiene cargado: si un mes no tiene OC o S3 cargados, saldrá vacío.', 'No ve OT, bodega, compras ni nada más del taller.'] },
     { id: 'costo_km', titulo: 'Costo de mantenimiento vs km', icono: 'fa-chart-line', roles: ['maestro'], ruta: '/costo-km',
       para: 'El mismo tablero de costo por km que usaba como archivo HTML, ahora dentro del sistema y solo para el maestro.',
       flujo: ['Primera vez: Cargar datos desde un HTML', 'Cargar archivos (OC, S3, E2, Hunter)', 'Se guarda solo', 'Ver resumen, carros, sistemas, gerencia'],
       pasos: ['Inicio → Gestión → Costo mnto. vs km.', 'Solo la primera vez: toque Cargar datos desde un HTML y elija su archivo Costo_Mnto_vs_Km.html (el último que guardó). Sus datos pasan al sistema.', 'Desde ahí use el tablero como siempre: Cargar archivos, los dos ambientes (1 · Costo por km por edad, 2 · Análisis del gasto diario), las pestañas, premisas y parámetros.', 'Todo lo que cargue o cambie se guarda solo en el sistema (arriba dice “✓ Guardado en el sistema”).', 'Se abre en pantalla completa (ocupa toda la ventana, sin el menú). “Todo el monitor” lo pone como presentación. Para volver al menú: la casita, “Salir de pantalla completa” o la tecla Esc.'],
-      ojo: ['Nadie más lo ve: ni la cápsula ni los datos (la base solo se los entrega al maestro).', 'Ya no hace falta “Guardar HTML con datos”; el botón sigue ahí por si quiere una copia para enviar.', 'Los cálculos son los mismos del archivo original, con una diferencia: inventario recibido es solo lo que tiene código contable en el kardex del sistema. Una compra para stock sin código de inventario (por ejemplo, materiales de GERONETO) cuenta como gasto (correctivo, preventivo o lavado según su código). Aplica a los meses con regla por partida.', 'Necesita internet: las gráficas y la lectura de Excel se cargan desde internet, igual que el archivo.'] }
+      ojo: ['Solo usted lo cambia. El analista de información (rol aparte) lo ve sin poder cambiarlo; nadie más lo ve.', 'Reporte OC y S3 (arriba): Excel con las OC y S3 del período que elija.', 'Ya no hace falta “Guardar HTML con datos”; el botón sigue ahí por si quiere una copia para enviar.', 'Los cálculos son los mismos del archivo original, con una diferencia: inventario recibido es solo lo que tiene código contable en el kardex del sistema. Una compra para stock sin código de inventario (por ejemplo, materiales de GERONETO) cuenta como gasto (correctivo, preventivo o lavado según su código). Aplica a los meses con regla por partida.', 'Necesita internet: las gráficas y la lectura de Excel se cargan desde internet, igual que el archivo.'] }
   ] },
 
   { titulo: 'Proveedores externos', icono: 'fa-handshake', fichas: [
@@ -395,6 +400,6 @@ export const MANUAL: Grupo[] = [
 
 export const NOMBRE_ROL_MANUAL: Record<string, string> = {
   maestro: 'Maestro', gerente: 'Gerente de mantenimiento', supervisor: 'Supervisor', lider_taller: 'Líder de taller', tecnico: 'Técnico', bodega: 'Bodega',
-  compras: 'Compras', controlista: 'Controlista', ventas: 'Ventas', proveedor: 'Proveedor', coordinador_flota: 'Coordinador de flota', operador_montacargas: 'Operador de montacargas', supervisor_montacargas: 'Supervisor de montacarguistas'
+  compras: 'Compras', controlista: 'Controlista', ventas: 'Ventas', proveedor: 'Proveedor', coordinador_flota: 'Coordinador de flota', operador_montacargas: 'Operador de montacargas', supervisor_montacargas: 'Supervisor de montacarguistas', analista: 'Analista de información'
 }
 export const ve = (f: Ficha, rol: string) => f.roles === 'todos' || (f.roles as string[]).includes(rol)
