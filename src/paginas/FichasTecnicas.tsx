@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { leerSaldos, norm, type SaldoArticulo } from '../lib/inventario'
-import { anularFichaModelo, cargarFichas, descargarPlantillaFichas, guardarFichaModelo, guardarFichaVehiculo, leerComponentes, leerFichaVehiculo, leerItemsModelo, leerModelos,
+import { anularFichaModelo, cargarFichas, leerFichasTodas, descargarPlantillaFichas, guardarFichaModelo, guardarFichaVehiculo, leerComponentes, leerFichaVehiculo, leerItemsModelo, leerModelos,
   leerPlantillaFichas, nombreSistemaFicha, textoItem, type Componente, type ItemFicha, type ModeloFicha } from '../lib/fichaTecnica'
 import { Aviso, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
@@ -26,6 +26,67 @@ function useArticulos() {
 }
 
 export default function FichasTecnicas() {
+  const [vista, setVista] = useState<'' | 'modelos' | 'carros'>('')
+  const [hayModelos, setHayModelos] = useState<boolean | null>(null)
+  useEffect(() => { leerModelos().then(l => setHayModelos(l.length > 0)).catch(() => setHayModelos(false)) }, [])
+  if (hayModelos === null) return <Cargando />
+  // Si la flota no tiene marca ni modelo (SID no los manda), se abre directo en la vista por carro
+  const v = vista || (hayModelos ? 'modelos' : 'carros')
+  return (
+    <div className="space-y-3">
+      <ChipsFiltro opciones={[['carros', 'Por carro'], ['modelos', 'Por marca y modelo']]} valor={v} onChange={x => setVista(x as 'modelos' | 'carros')} />
+      {v === 'carros' ? <FichasPorCarro /> : <FichasPorModelo />}
+    </div>
+  )
+}
+
+// Columnas principales de la vista por carro (el resto se ve en la ficha del carro)
+const COLS: [string, string][] = [['ACEITE DE MOTOR', 'Aceite motor'], ['FILTRO DE ACEITE', 'Filtro aceite'], ['FILTRO DE COMBUSTIBLE PRIMARIO', 'Comb. 1'],
+  ['FILTRO DE COMBUSTIBLE SECUNDARIO', 'Comb. 2'], ['SEPARADOR DE AGUA', 'Separador'], ['FILTRO DE AIRE PRIMARIO', 'Aire ext.'], ['FILTRO DE AIRE SECUNDARIO', 'Aire int.'],
+  ['ACEITE DE CAJA', 'Caja'], ['ACEITE DE DIFERENCIAL', 'Corona']]
+const nombreCorto = (n: string | null) => (n || '').replace(/^(FILTRO|FLT)( DE)?( ACEITE| COMBUSTIBLE| AIRE)?[ -]*/i, '').trim()
+
+function FichasPorCarro() {
+  const toast = useToast()
+  const [items, setItems] = useState<ItemFicha[] | null>(null)
+  const [q, setQ] = useState('')
+  useEffect(() => { leerFichasTodas().then(setItems).catch(e => { toast('No se pudo leer', (e as Error).message, 'alerta'); setItems([]) }) }, [])
+  const carros = useMemo(() => {
+    const m = new Map<string, { id: string; codigo: string; placa: string | null; c: Record<string, ItemFicha>; n: number; kardex: number }>()
+    for (const i of items || []) {
+      const x = m.get(i.vehiculo_id) || { id: i.vehiculo_id, codigo: i.codigo, placa: i.placa, c: {}, n: 0, kardex: 0 }
+      x.c[i.componente] = i; x.n++; if ((i.especificacion || '').includes('Del kardex')) x.kardex++
+      m.set(i.vehiculo_id, x)
+    }
+    return [...m.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
+  }, [items])
+  if (!items) return <Cargando />
+  const t = norm(q)
+  const vis = carros.filter(c => !t || norm(`${c.codigo} ${c.placa || ''} ${Object.values(c.c).map(i => `${i.articulo_codigo || ''} ${i.articulo_nombre || ''} ${i.especificacion || ''}`).join(' ')}`).includes(t))
+  const celda = (i?: ItemFicha) => !i ? <span className="text-slate-300">—</span>
+    : i.tipo === 'liquido' ? <span title={i.articulo_nombre || i.especificacion || ''}><b>{i.cantidad != null ? String(i.cantidad).replace('.', ',') : '?'}</b> {i.unidad}</span>
+    : <span title={`${i.articulo_codigo || ''} ${i.articulo_nombre || i.especificacion || ''}`}>{nombreCorto(i.articulo_nombre) || i.articulo_codigo || nombreCorto((i.especificacion || '').split(' · ')[0])}</span>
+  return (
+    <div className="space-y-3" data-fichas-carros>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+        <Tarjeta k="Carros con ficha técnica" v={carros.length} tono="ok" />
+        <Tarjeta k="Llenadas desde el kardex" v={carros.filter(c => c.kardex > 0).length} s="revise las de 1 despacho" />
+        <Tarjeta k="Líneas en total" v={items.length} />
+      </div>
+      <p className="text-xs text-slate-500">La ficha de cada carro: aceites en litros y los filtros que lleva. Las que dicen «Del kardex» se llenaron con lo que bodega le despachó a ese carro; toque el código para ver o corregir su ficha (Ficha técnica → Editar). Pase el mouse sobre un filtro para ver el artículo completo.</p>
+      <input className="campo-texto w-full sm:w-80" aria-label="Buscar carro o filtro" placeholder="Buscar carro, placa o filtro (ej. 1509)…" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
+        <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Unidad</th>{COLS.map(([, n]) => <th key={n} className="p-2 text-left whitespace-nowrap">{n}</th>)}<th className="p-2 text-right">Líneas</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{vis.map(c => <tr key={c.id} data-ficha-carro={c.codigo}>
+          <td className="p-2 whitespace-nowrap"><Link className="font-bold text-industrial-blue" to={`/flota/${c.id}`}>{c.codigo}</Link> <span className="text-slate-400">{c.placa}</span></td>
+          {COLS.map(([k]) => <td key={k} className="p-2 whitespace-nowrap max-w-[140px] truncate">{celda(c.c[k])}</td>)}
+          <td className="p-2 text-right">{c.n}</td></tr>)}</tbody></table>
+        {!vis.length && <p className="p-4 text-xs text-slate-400">{carros.length ? 'Nada con esa búsqueda.' : 'Todavía no hay fichas por carro.'}</p>}</div>
+    </div>
+  )
+}
+
+function FichasPorModelo() {
   const toast = useToast()
   const puede = usePuedeFichas()
   const [lista, setLista] = useState<ModeloFicha[] | null>(null)
