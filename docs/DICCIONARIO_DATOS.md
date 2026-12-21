@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 086. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 089. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -9,6 +9,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 ## Tablas
 
 - [`actas_alertas`](#actas_alertas) — Alertas de actas faltantes. Se crean y se resuelven solas (revisar_alertas_actas); nunca se borran.
+- [`actas_ediciones`](#actas_ediciones) — Cada corrección de un acta de entrega o recepción: quién, cuándo, por qué (observación) y los datos antes y después.
 - [`actas_entrega`](#actas_entrega) — Acta de entrega: la empresa entrega (asigna) el vehículo a un conductor. Documento independiente.
 - [`actas_novedades`](#actas_novedades) — Diferencias de la recepción frente a la última entrega: accesorios perdidos o dañados (descuento al chofer), daños nuevos y llantas que empeoraron (pasan como hallazgos a la OT).
 - [`actas_recepcion`](#actas_recepcion) — Acta de recepción: la empresa recibe el vehículo de un conductor (cambio de conductor, vacaciones, fin de relación, ingreso a taller…). Documento independiente.
@@ -170,6 +171,23 @@ Alertas de actas faltantes. Se crean y se resuelven solas (revisar_alertas_actas
 | `orden_trabajo_id` | uuid | no |  |
 | `creada_en` | timestamptz | sí |  |
 | `resuelta_en` | timestamptz | no |  |
+
+## actas_ediciones
+
+Cada corrección de un acta de entrega o recepción: quién, cuándo, por qué (observación) y los datos antes y después.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `tipo` | text | sí |  |
+| `acta_id` | uuid | sí |  |
+| `observacion` | text | sí |  |
+| `antes` | jsonb | sí |  |
+| `despues` | jsonb | sí |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## actas_entrega
 
@@ -1932,6 +1950,9 @@ Revisiones 360 de montacargas: quién la hizo, a quién estaba asignado el equip
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `revisada_en` | timestamptz | no | Cuándo la revisó el administrativo de Solumar (o la supervisión de montacargas). |
+| `revisada_por` | uuid | no |  |
+| `revision_comentario` | text | no | Comentario de quien revisó la revisión 360. |
 
 ## movimientos_inventario
 
@@ -3352,7 +3373,7 @@ Personas que ingresan al sistema (unas 15).
 | `id` | uuid | sí | El mismo identificador que tiene en el sistema de inicio de sesión. |
 | `nombre_completo` | text | sí | Nombre y apellido. |
 | `correo` | text | sí | Correo con el que ingresa. |
-| `rol` | text | sí | maestro / gerente (todo menos Maestros, usuarios y parámetros) / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller / ventas / coordinador_flota (solo consulta) / operador_montacargas / supervisor_montacargas / jefe_montacargas / analista (analista de información: solo el tablero de costo por km y su reporte de OC y S3). |
+| `rol` | text | sí | maestro / gerente (todo menos Maestros, usuarios y parámetros) / supervisor / bodega / tecnico / compras / controlista / proveedor / lider_taller / ventas / coordinador_flota (solo consulta) / operador_montacargas / supervisor_montacargas / jefe_montacargas / analista (analista de información: solo el tablero de costo por km y su reporte de OC y S3) / solumar (administrativo Solumar: ve y revisa las revisiones 360 de montacargas). |
 | `telefono` | text | no | Celular. |
 | `activo` | boolean | sí | Si está en no, no puede ingresar. Nunca se borra. |
 | `creado_en` | timestamptz | sí | Fecha y hora de creación. |

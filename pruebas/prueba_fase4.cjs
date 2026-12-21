@@ -68,7 +68,7 @@ async function firmar(p, canvas) {
 
   // ------------------------------------------------ Cierre sin acta
   const cierre = await abrirSeg(pc, '✓')
-  ok(await cierre.locator('button:has-text("Cerrar OT")').isDisabled(), 'no se puede cerrar sin el acta de entrega')
+  ok(!(await cierre.locator('button:has-text("Cerrar OT")').isDisabled()), 'desde 089 el acta es opcional: ya se podría cerrar sin ella')
   await foto(pc, 'condiciones_cierre')
 
   // ------------------------------------------------ Acta de entrega con firmas

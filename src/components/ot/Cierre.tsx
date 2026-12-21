@@ -378,13 +378,14 @@ function imprimirActa(ot: R, acta: R, cat: Catalogos, ingreso: FilaChecklist[]) 
 }
 
 // ======================================================================= Cierre, costos y PDF de la OT
-export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco }: { ot: R; cerrada: boolean; trabajos: Trabajo[]; onCambio: () => void; refresco?: unknown }) {
+export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }: { ot: R; cerrada: boolean; trabajos: Trabajo[]; onCambio: () => void; refresco?: unknown; urlWa?: string | null }) {
   const { tiene } = useSesion()
   const toast = useToast()
   const [cond, setCond] = useState<R[]>([])
   const [costos, setCostos] = useState<R | null>(null)
   const [tiempos, setTiempos] = useState<R[]>([])
   const [ocupado, setOcupado] = useState(false)
+  const [recien, setRecien] = useState(false)
   const cargar = async () => {
     const [c, k, t] = await Promise.all([rpc('condiciones_cierre_ot', { p_ot: ot.id }), tiene('ver_costos') ? supabase.from('v_ot_costos').select('*').eq('orden_trabajo_id', ot.id).maybeSingle().then(r => r.data) : null, rpc('tiempos_estado_ot', { p_ot: ot.id })])
     setCond((c || []) as R[]); setCostos(k); setTiempos((t || []) as R[])
@@ -395,7 +396,7 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco }: { ot:
   async function cerrar() {
     if (!window.confirm(`¿Cerrar la ${ot.numero}? Después ya no se puede modificar.`)) return
     setOcupado(true)
-    try { await rpc('cambiar_estado_ot', { p_ot: ot.id, p_estado: 'entregado', p_comentario: 'Cierre de la OT' }); toast('OT cerrada', ot.numero); onCambio() }
+    try { await rpc('cambiar_estado_ot', { p_ot: ot.id, p_estado: 'entregado', p_comentario: 'Cierre de la OT' }); toast('OT cerrada', ot.numero); setRecien(true); onCambio() }
     catch (e) { toast('No se pudo cerrar', (e as Error).message, 'alerta') } finally { setOcupado(false) }
   }
   return (
@@ -406,6 +407,12 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco }: { ot:
           {cond.filter(c => c.aplica !== false).map(c => <div key={c.k} className="flex items-center gap-2 text-xs"><i className={`fa-solid ${c.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-industrial-red'}`} />{c.n}</div>)}
           {!cerrada && tiene('operar_ot') && <button type="button" className="btn-rojo mt-2" disabled={!listo || ocupado} onClick={() => void cerrar()}><i className="fa-solid fa-lock" />Cerrar OT</button>}
           {cerrada && <Aviso tipo="ok">OT cerrada {fechaHora(ot.fecha_cierre)} · vehículo parado {hm(ot.horas_parado)} h.</Aviso>}
+          {/* 089: al cerrar, botón para mandarle la OT al chofer por WhatsApp */}
+          {cerrada && !ot.anulado && (urlWa
+            ? <a href={urlWa} target="_blank" rel="noreferrer" data-wa-cierre className={'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 ' + (recien ? 'ring-4 ring-emerald-200 animate-pulse' : '')}>
+                <i className="fa-brands fa-whatsapp text-lg" />Enviar la OT al chofer por WhatsApp</a>
+            : <p className="text-xs text-slate-500" data-wa-cierre-sin><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado: no se le puede enviar la OT por WhatsApp.</p>)}
+          {!cerrada && <p className="text-[11px] text-slate-500">El acta de entrega es opcional. El control de calidad solo se pide si hay trabajos de suspensión, frenos o embrague. Al cerrar aparece el botón para enviarle la OT al chofer por WhatsApp.</p>}
         </div>
         <div className="space-y-2">
           <p className="etiqueta">Tiempo en cada estado</p>

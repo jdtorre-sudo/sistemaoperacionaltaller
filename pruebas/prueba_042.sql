@@ -1,6 +1,8 @@
 -- Prueba del 042: personal de apoyo en la lista del personal, tope de bloques sin novedad, acta de entrega flexible y chat.
 -- Antes: reiniciar_bd.sh.
 \set ON_ERROR_STOP 1
+-- Desde el 089 el bloque por defecto es de 10 minutos; esta prueba revisa la lógica con bloques de 30.
+update configuracion set valor = '30' where clave = 'minutos_bloque_trabajo';
 do $$ begin
   assert (select tipo_personal from tecnicos t join usuarios u on u.id = t.usuario_id where u.correo = 'compras@taller.local') = 'administrativo', 'compras queda como personal de apoyo';
   assert (select count(*) from tecnicos t join usuarios u on u.id = t.usuario_id where u.rol = 'proveedor') = 0, 'el proveedor no';

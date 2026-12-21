@@ -80,6 +80,13 @@ export function PildoraRentado({ cliente }: { cliente?: string | null }) {
     <i className="fa-solid fa-handshake mr-1" />RENTADO{cliente ? ` · ${cliente}` : ''}</span>
 }
 /** Leyenda de colores de las tarjetas de OT. */
+/** OT de rescate (089): tarjeta naranja y etiqueta, como los rentados en violeta. */
+export const CLASE_RESCATE = 'bg-orange-50 border-orange-400 hover:border-orange-600'
+export function PildoraRescate() {
+  return <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap bg-orange-600 text-white border-orange-700" data-rescate-ot>
+    <i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>
+}
+
 /** Filtro por propiedad: Todas / Flota propia (blanco) / Rentados (violeta). '' = todas. */
 export type FiltroPropiedad = '' | 'propio' | 'rentado'
 export const pasaPropiedad = (f: FiltroPropiedad, rentado: boolean) => !f || (f === 'rentado') === rentado

@@ -72,9 +72,14 @@ update ot_trabajos set estado = 'terminado' where id = :'trabajo';
 select registrar_control_calidad(jsonb_build_object('orden_trabajo_id',:'ot','taller','mecanica','resultado','aprobado','items','[{"item":"Prueba de ruta","ok":true}]'::jsonb)) is not null as aprobado;
 \echo '--- condiciones de cierre (falta el acta)'
 select x->>'n' as condicion, x->>'ok' as ok from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x;
-\echo '--- ESPERADO: no cierra sin acta'
+\echo '--- desde 089 el acta es opcional: todas las condiciones ya están en OK'
+select bool_and((x->>'ok')::boolean) as todas_ok from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x \gset
+\if :todas_ok
+\else
+  \echo 'FALLA: el acta debería ser opcional'
+  select 1/0;
+\endif
 \set ON_ERROR_STOP 0
-select cambiar_estado_ot(:'ot', 'entregado');
 \echo '--- ESPERADO: km de salida menor al de ingreso'
 select registrar_acta_entrega(jsonb_build_object('orden_trabajo_id',:'ot','km_salida',100,'combustible','F','recibe_nombre','JUAN','firma_recibe','data:image/png;base64,AAA','firma_entrega','data:image/png;base64,BBB'));
 \echo '--- ESPERADO: faltan firmas'

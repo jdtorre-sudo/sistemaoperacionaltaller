@@ -61,7 +61,7 @@ async function ingresar(p, usuario) {
   await p.waitForSelector('[data-grilla-mano-obra] td:has-text("Resoldar")')
   ok(await p.locator('[data-grilla-mano-obra] td:text-is("Soldadura")').count() === 1 && await p.locator('[data-grilla-mano-obra] td:text-is("Mecánica")').count() === 1, 'una sola grilla con mecánica y soldadura')
   ok(sql(`select count(*) from ot_trabajos t join ot_trabajo_tecnicos x on x.trabajo_id = t.id where t.orden_trabajo_id = '${ot}'`) === '2', 'cada trabajo quedó con su técnico')
-  await p.click('[aria-label="Más tiempo 1"]'); await p.waitForSelector('[data-tiempo-trabajo="1"] >> text=1 ×')
+  await p.fill(`[aria-label="Veces de tiempo 1"]`, '1'); await p.press(`[aria-label="Veces de tiempo 1"]`, 'Enter'); await p.waitForFunction(() => /= /.test(document.querySelector('[data-veces="1"]')?.textContent || ''))
   ok(true, 'el tiempo se registra en la misma grilla')
   await foto(p, 'mano_de_obra')
 

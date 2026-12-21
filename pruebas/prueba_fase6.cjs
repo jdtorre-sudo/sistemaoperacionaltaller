@@ -27,7 +27,10 @@ const tarjeta = (p, k) => p.locator('.tarjeta').filter({ has: p.locator(`p:text-
   // ------------------------------------------------ Técnico: producción, historial y contactos
   await ingresar(pc, 'tecnico')
   await pc.click('nav a:has-text("Producción estándar")'); await pc.waitForSelector('text=Evolución diaria')
-  ok((await tarjeta(pc, 'Producción acumulada').innerText()).includes('4:00 h'), 'producción del período: 4 h (embrague de hoy)')
+  // El período va del 24 al 23: el embrague de hace 20 días cae en este período según el día en que se corra la prueba
+  const iniPer = ms => { const d = new Date(new Date(ms).toLocaleString('en-US', { timeZone: 'America/Guayaquil' })); return d.getDate() >= 24 ? `${d.getFullYear()}-${d.getMonth()}` : `${new Date(d.getFullYear(), d.getMonth() - 1, 1).getFullYear()}-${new Date(d.getFullYear(), d.getMonth() - 1, 1).getMonth()}` }
+  const hPer = iniPer(Date.now() - 20 * 864e5) === iniPer(Date.now()) ? '8:00 h' : '4:00 h'
+  ok((await tarjeta(pc, 'Producción acumulada').innerText()).includes(hPer), `producción del período: ${hPer} (embrague de hoy${hPer === '8:00 h' ? ' y el de hace 20 días' : ''})`)
   await pc.waitForSelector('text=EN CURSO'); ok(await pc.locator('text=Últimos períodos oficiales').count() === 1, 'últimos 5 períodos oficiales')
   ok(await pc.locator('svg[aria-label="Gráfico de barras"] rect').count() > 0, 'gráfico de barras de horas estándar'); await foto(pc, 'tecnico_produccion')
   await pc.click('button:has-text("Mes")'); await pc.waitForTimeout(600)

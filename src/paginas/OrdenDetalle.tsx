@@ -20,6 +20,7 @@ import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { FriccionEnOT } from './Friccion'
+import { FichaRescate, ModalRescate } from './Rescates'
 import ModalReceta from '../components/ot/Receta'
 import LineasVentas from '../components/ot/LineasVentas'
 import { PanelCierre, SegmentoActa, SegmentoCalidad, SegmentoTerceros } from '../components/ot/Cierre'
@@ -110,6 +111,7 @@ export default function OrdenDetalle() {
   const conVentas = tiene('ventas') || tiene('lineas_ot') || tiene('operar_ot') || tiene('ver_costos')
   const PESTANAS: { k: string; n: string; i: string; c?: number | string; alerta?: boolean; si?: boolean }[] = [
     { k: '1', n: 'Datos', i: 'fa-truck-front' },
+    { k: 'RC', n: 'Rescate', i: 'fa-truck-medical', si: ot.motivo_ingreso === 'rescate' },
     { k: 'S', n: 'Solicitudes y hallazgos', i: 'fa-comment-dots', c: sols.length + hall.length || undefined, alerta: pendSol + pendHall > 0 },
     { k: 'MO', n: 'Mano de obra', i: 'fa-screwdriver-wrench', c: activos.length || undefined, alerta: activos.some(t => t.estado === 'pendiente' || t.estado === 'en_proceso') },
     { k: '6', n: 'Repuestos', i: 'fa-boxes-stacked' },
@@ -126,6 +128,16 @@ export default function OrdenDetalle() {
   const actual = PESTANAS.some(x => x.k === pestana) ? pestana : '1'
   const chofer = cat.conductores.find(c => c.id === ot.conductor_id) as any
   const telChofer = chofer?.telefono_wa || chofer?.telefono || sid.find(t => t.chofer_telefono)?.chofer_telefono || ''
+  // 076/089: mensaje de WhatsApp al chofer con la OT (lo que reportó y lo que se hizo). Sale al pasar a lista y al cerrar.
+  const urlWa = (() => {
+    const lineas = sols.map(s => `• ${s.descripcion}: ${(ESTADOS_SOLICITUD[s.estado] || s.estado).toLowerCase()}`)
+    const hechos = [...new Set(activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').map(t => [t.sistema_nombre, t.elemento_nombre, t.intervencion_nombre].filter(Boolean).join(' · ')))]
+    const texto = [`Hola ${chofer ? nombreConductor(chofer) : ''}`.trim() + ',',
+      ot.estado === 'entregado' ? `la unidad ${tituloOT(ot)} fue entregada por el taller Distrilógico (${ot.numero}${ot.fecha_cierre ? ', ' + fechaHora(ot.fecha_cierre) : ''}).` : `la unidad ${tituloOT(ot)} está lista para retirar en el taller Distrilógico (${ot.numero}).`,
+      lineas.length ? 'Lo que usted reportó:\n' + lineas.join('\n') : '',
+      hechos.length ? 'Trabajos realizados:\n' + hechos.map(h => '• ' + h).join('\n') : ''].filter(Boolean).join('\n')
+    return enlaceWaTexto(telChofer, texto)
+  })()
   const nivelComb = Math.max(0, COMBUSTIBLE.indexOf(ot.combustible || ''))
   const Dato = ({ k, children, ancho = '' }: { k: string; children: ReactNode; ancho?: string }) => (
     <div className={'min-w-0 ' + ancho}><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight">{k}</p>
@@ -141,6 +153,7 @@ export default function OrdenDetalle() {
         <h2 className="font-bold text-sm">Orden de trabajo <span className="font-mono">{ot.numero}</span> · {tituloOT(ot)}</h2>
         {ot.inmovilizado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">INMOVILIZADO</span>}
         {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
+        {ot.motivo_ingreso === 'rescate' && <span data-rescate-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-600 text-white border border-orange-400"><i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>}
         {sid.length > 0 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40">SID turno {sid.map(t => t.sid_id).join(', ')}</span>}
         <span className="flex-1" />
         <span className={'px-2.5 py-1 rounded-lg font-bold text-[11px] ' + (ot.anulado ? 'bg-red-700' : cerrada ? 'bg-emerald-700' : 'bg-amber-500 text-slate-900')}>{ot.anulado ? 'ANULADA' : nombreEstado(ot.estado).toUpperCase()}</span>
@@ -208,13 +221,7 @@ export default function OrdenDetalle() {
       {actual === '1' && <>
         {!ot.anulado && ['listo_entrega', 'entregado'].includes(ot.estado) && (() => {
           // 076: al terminar, se le manda la OT al chofer por WhatsApp (el asesor solo toca Enviar)
-          const lineas = sols.map(s => `• ${s.descripcion}: ${(ESTADOS_SOLICITUD[s.estado] || s.estado).toLowerCase()}`)
-          const hechos = [...new Set(activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').map(t => [t.sistema_nombre, t.elemento_nombre, t.intervencion_nombre].filter(Boolean).join(' · ')))]
-          const texto = [`Hola ${chofer ? nombreConductor(chofer) : ''}`.trim() + ',',
-            ot.estado === 'entregado' ? `la unidad ${tituloOT(ot)} fue entregada por el taller Distrilógico (${ot.numero}${ot.fecha_cierre ? ', ' + fechaHora(ot.fecha_cierre) : ''}).` : `la unidad ${tituloOT(ot)} está lista para retirar en el taller Distrilógico (${ot.numero}).`,
-            lineas.length ? 'Lo que usted reportó:\n' + lineas.join('\n') : '',
-            hechos.length ? 'Trabajos realizados:\n' + hechos.map(h => '• ' + h).join('\n') : ''].filter(Boolean).join('\n')
-          const url = enlaceWaTexto(telChofer, texto)
+          const url = urlWa
           return <div className="flex flex-wrap items-center gap-2 text-xs" data-ot-wa>
             {url ? <a href={url} target="_blank" rel="noreferrer" className="btn-gris !text-emerald-700"><i className="fa-brands fa-whatsapp" />Enviar la OT al chofer por WhatsApp</a>
               : <span className="text-slate-500"><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado para enviarle la OT.</span>}
@@ -312,7 +319,7 @@ export default function OrdenDetalle() {
         <div className="bg-white rounded-xl border border-slate-300 overflow-hidden" data-grilla-mano-obra>
           <TablaTrabajos trabajos={trabajos} mostrarTaller puedeOperar={puede} onEditar={t => setModal({ editar: t })} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
             onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)}
-            onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} bloque(s).`)} />
+            onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} vez(ces) de ${horasTxt(t.horas_unitarias)}.`)} />
           {puede && <button type="button" onClick={() => setAgregar({ taller: 'mecanica' })} className="w-full text-left px-3 py-2 border-t border-dashed border-slate-300 text-xs font-bold text-industrial-blue hover:bg-blue-50"><i className="fa-solid fa-plus mr-1" />Nueva línea…</button>}
         </div>
         {activos.length > 0 && (
@@ -368,7 +375,8 @@ export default function OrdenDetalle() {
       {actual === '$' && <LineasVentas ot={ot} esVentas={tiene('lineas_ot')} />}
       {actual === 'AE' && <SegmentoActa ot={ot} cerrada={cerrada} cat={cat} checklistIngreso={d.checklist as any} onCambio={cargar} />}
       {actual === 'QC' && <SegmentoCalidad ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} />}
-      {actual === '✓' && <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} />}
+      {actual === 'RC' && <RescateEnOT ot={ot} cat={cat} sols={sols} opera={opera} />}
+      {actual === '✓' && <PanelCierre ot={ot} cerrada={cerrada} trabajos={trabajos} onCambio={cargar} refresco={d} urlWa={urlWa} />}
 
       {cerrada && <Aviso tipo={ot.anulado ? 'mal' : 'ok'}>{ot.anulado ? `OT anulada: ${ot.anulado_motivo}` : 'OT cerrada: ya no se puede modificar.'}</Aviso>}
       </div>
@@ -496,4 +504,25 @@ function ModalRevision({ ot, cat, checklist, danos, onCerrar, onListo }: { ot: a
       {error && <Aviso tipo="mal">{error}</Aviso>}
     </Modal>
   )
+}
+
+/** 089: pestaña «Rescate» de la OT de rescate: lo mismo que el módulo de rescates (técnicos, bitácora, repuestos y cierre) ligado a esta OT. */
+function RescateEnOT({ ot, cat, sols, opera }: { ot: any; cat: Catalogos; sols: { descripcion: string }[]; opera: boolean }) {
+  const toast = useToast()
+  const [rid, setRid] = useState<string | null | undefined>(undefined)
+  const [nuevo, setNuevo] = useState(false)
+  const cargar = () => supabase.from('rescates').select('id').eq('orden_trabajo_id', ot.id).eq('anulado', false).limit(1).then(r => setRid(r.data?.[0]?.id || null))
+  useEffect(() => { void cargar() }, [ot.id])
+  if (rid === undefined) return <Cargando />
+  if (rid) return <div data-rescate-en-ot><FichaRescate id={rid} cat={cat} enOT /></div>
+  return <div className="space-y-3" data-rescate-en-ot>
+    <Aviso tipo="alerta">Esta es una OT de <b>rescate</b>. Anote dónde está la unidad, qué falla reporta y qué técnicos van. Después lleve aquí la bitácora, los repuestos y el cierre del rescate, igual que en el módulo de Rescates.</Aviso>
+    {opera && <button type="button" className="btn-rojo" data-iniciar-rescate onClick={() => setNuevo(true)}><i className="fa-solid fa-truck-medical" />Asignar el rescate</button>}
+    {nuevo && <ModalRescate cat={cat} inicial={{ vehiculo_id: ot.vehiculo_id, conductor_id: ot.conductor_id || '', falla_reportada: sols.map(x => x.descripcion).join('; ') || ot.falla_reportada || '', prioridad: 'alta' }}
+      onCerrar={() => setNuevo(false)}
+      onGuardado={async r => {
+        try { ok(await supabase.rpc('ligar_rescate_ot', { p_ot: ot.id, p_rescate: r.id })); toast('Rescate asignado', `${r.numero}: los técnicos lo ven en «Mis rescates».`); await cargar() }
+        catch (e) { toast('No se pudo ligar el rescate', mensajeError(e), 'alerta') }
+      }} />}
+  </div>
 }

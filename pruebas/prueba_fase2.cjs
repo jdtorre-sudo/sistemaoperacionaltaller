@@ -71,10 +71,11 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Compuertas').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
   await pc.waitForSelector('td:has-text("Resoldar")'); ok(await pc.locator('[data-tiempo-trabajo="1"] >> text=Sin tiempo').count() === 1, 'asignado sin tiempo')
-  await pc.click('[aria-label="Más tiempo 1"]'); await pc.waitForSelector('[data-tiempo-trabajo="1"] >> text=1 ×')
-  await pc.click('[aria-label="Más tiempo 1"]'); await pc.waitForSelector('[data-tiempo-trabajo="1"] >> text=2 ×')
-  ok(await pc.locator('td:has-text("1:00 h")').count() > 0, 'tiempo registrado en la OT: 2 bloques × 0:30 = 1:00 h')
-  ok(await pc.locator('text=0:30 h').count() >= 2, 'reparto en partes iguales: 0:30 h a cada técnico')
+  await pc.fill(`[aria-label="Veces de tiempo 1"]`, '6'); await pc.press(`[aria-label="Veces de tiempo 1"]`, 'Enter'); await pc.waitForFunction(() => /= /.test(document.querySelector('[data-veces="1"]')?.textContent || ''))
+  await pc.waitForSelector('td:has-text("1:00 h")')
+  ok(await pc.locator('td:has-text("1:00 h")').count() > 0, 'tiempo registrado en la OT: 6 veces × 0:10 = 1:00 h')
+  await pc.waitForFunction(() => (document.body.innerText.match(/50% · 0:15 h/g) || []).length === 2)
+  ok(true, 'reparto en partes iguales del estándar reconocido (0:30): 0:15 h a cada técnico')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Tanque (sin complejidad), hallazgo nuevo, reparto 70/30 con el técnico M01 (usuario "tecnico")
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("Inspeccionar")').click()
@@ -89,8 +90,9 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Tanque de lixiviados').locator('input[placeholder^="¿Qué se encontró"]').fill('Válvula del tanque con fuga')
   await capsula(pc, 'Tanque de lixiviados').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
-  await pc.waitForSelector('td:has-text("Reparación de válvula")'); await pc.click('[aria-label="Más tiempo 2"]'); await pc.waitForSelector('[data-tiempo-trabajo="2"] >> text=1 ×')
-  ok(await pc.locator('text=0:21 h').count() > 0, 'reparto 70/30 de un bloque de 0:30: 0:21 h para S01')
+  await pc.waitForSelector('td:has-text("Reparación de válvula")'); await pc.fill(`[aria-label="Veces de tiempo 2"]`, '3'); await pc.press(`[aria-label="Veces de tiempo 2"]`, 'Enter'); await pc.waitForFunction(() => /= /.test(document.querySelector('[data-veces="2"]')?.textContent || ''))
+  await pc.waitForSelector('text=0:21 h')
+  ok(await pc.locator('text=0:21 h').count() > 0, 'reparto 70/30 de 3 veces de 0:10: 0:21 h para S01')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Inspeccionado OK en Cabina
   await pc.click('[aria-label="Inspeccionado OK Cabina"]'); await pc.waitForSelector('[data-capsula="Cabina"] >> text=Inspeccionado OK')
@@ -114,8 +116,8 @@ const capsula = (p, nombre) => p.locator(`[data-capsula="${nombre}"]`)
   await capsula(pc, 'Refrigeración').locator('button:has-text("AGREGAR TRABAJO")').click()
   await pc.waitForSelector('text=Trabajo agregado >> nth=-1'); await pc.click('[role=tab]:has-text("Novedades e indicadores")'); 
   await pc.waitForSelector('td:text-is("MONTAJE DE BOMBA DE AGUA")'); const fila = await pc.locator('tr', { has: pc.locator('td:text-is("MONTAJE DE BOMBA DE AGUA")') }).locator('[data-tiempo-trabajo]').getAttribute('data-tiempo-trabajo')
-  for (let i = 1; i <= 4; i++) { await pc.click(`[aria-label="Más tiempo ${fila}"]`); await pc.waitForSelector(`[data-tiempo-trabajo="${fila}"] >> text=${i} ×`) }
-  ok(await pc.locator('td:has-text("2:00 h")').count() > 0, 'montaje de bomba de agua: 4 bloques × 0:30 = 2:00 h')
+  await pc.fill(`[aria-label="Veces de tiempo ${fila}"]`, '12'); await pc.press(`[aria-label="Veces de tiempo ${fila}"]`, 'Enter'); await pc.waitForSelector('td:has-text("2:00 h")')
+  ok(await pc.locator('td:has-text("2:00 h")').count() > 0, 'montaje de bomba de agua: 12 veces × 0:10 = 2:00 h')
   await pc.click('[role=tab]:has-text("Trabajos")'); 
   // Eléctricos: checklist en minutos
   await capsula(pc, 'Sistema eléctrico').locator('button:has-text("Inspeccionar")').click()

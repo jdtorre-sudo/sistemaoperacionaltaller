@@ -13,7 +13,7 @@ import type { Elemento, Intervencion, Sistema, Taller } from '../lib/tipos'
 import ModalReceta from '../components/ot/Receta'
 import { cargarPlanes, claveK, intervaloSugerido, intervalos, type Plan, type TareaPlan } from '../lib/recetas'
 import type { Tecnico } from '../lib/tipos'
-import { Aviso, BotonAnular, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
+import { Aviso, BotonAnular, CLASE_RENTADO, CLASE_RESCATE, PildoraRescate, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Modal, Pildora, PildoraRentado, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
 import { FormTrabajo, ModalEditarTrabajo, ModalImprevisto, ModalNoRealizado, Novedades, TablaTrabajos, cargarContextoOT, datosIniciales, paraGuardar, useBloqueTrabajo,
   type ContextoOT, type DatosTrabajo } from '../components/ot/Trabajos'
@@ -80,12 +80,13 @@ function ElegirOT({ ots, taller, onElegir }: { ots: FilaOT[]; taller: Taller; on
         <LeyendaPropiedad valor={prop} onChange={setProp} propias={ots.filter(o => o.propiedad !== 'rentado').length} rentadas={ots.filter(o => o.propiedad === 'rentado').length} />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {ots.filter(o => pasaPropiedad(prop, o.propiedad === 'rentado')).map(o => (
-            <button key={o.id} onClick={() => onElegir(o.id)} className={'text-left p-4 rounded-3xl border transition-all space-y-2 text-xs ' + (o.propiedad === 'rentado' ? CLASE_RENTADO : 'bg-slate-50 border-slate-200 hover:border-industrial-blue')}>
+            <button key={o.id} onClick={() => onElegir(o.id)} className={'text-left p-4 rounded-3xl border transition-all space-y-2 text-xs ' + (o.motivo_ingreso === 'rescate' ? CLASE_RESCATE : o.propiedad === 'rentado' ? CLASE_RENTADO : 'bg-slate-50 border-slate-200 hover:border-industrial-blue')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <span className="font-black text-industrial-blue text-sm"><i className="fa-solid fa-truck-front mr-1" />{tituloOT(o)}</span>
                 <span className="bg-slate-200 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full font-mono">{o.numero}</span>
               </div>
               <p><b className="text-slate-600">Tipo:</b> {nombreTipoOT(o.motivo_ingreso)} · <b className="text-slate-600">Ingreso:</b> {fecha(o.fecha_apertura)}</p>
+              {o.motivo_ingreso === 'rescate' && <PildoraRescate />}
               {o.propiedad === 'rentado' && <PildoraRentado cliente={o.cliente} />}
               <p className="text-slate-500">{taller === 'soldadura' ? o.trabajos_soldadura : o.trabajos_mecanica} trabajos de {nombreTaller(taller).toLowerCase()} · {o.solicitudes_pendientes} solicitudes pendientes</p>
             </button>
@@ -163,7 +164,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
     } catch (e) { toast('No se pudo agregar', mensajeError(e), 'alerta') }
   }
   async function cambiarTiempo(t: Trabajo, bloques: number) {
-    try { ok(await supabase.from('ot_trabajos').update({ cantidad: bloques }).eq('id', t.id)); toast('Tiempo registrado', `Trabajo #${t.numero_linea}: ${bloques} bloque(s).`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
+    try { ok(await supabase.from('ot_trabajos').update({ cantidad: bloques }).eq('id', t.id)); toast('Tiempo registrado', `Trabajo #${t.numero_linea}: ${bloques} vez(ces) de ${horasTxt(t.horas_unitarias)}.`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   async function cambiarEstado(t: Trabajo, estado: string) {
     try { ok(await supabase.from('ot_trabajos').update({ estado }).eq('id', t.id)); toast('Estado actualizado', `Trabajo #${t.numero_linea}: ${estado.replace('_', ' ')}.`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
@@ -179,6 +180,7 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
             {ots.map(o => <option key={o.id} value={o.id} className="bg-slate-800">{o.numero} · {tituloOT(o)}</option>)}
           </select>
         </div>
+        {ot.motivo_ingreso === 'rescate' && <PildoraRescate />}
         {ot.propiedad === 'rentado' && <PildoraRentado cliente={ot.cliente} />}
         <div className="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs"><span className="text-slate-400">Tipo:</span><span className="font-semibold">{nombreTipoOT(ot.motivo_ingreso)}</span></div>
         <div className="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs"><span className="text-slate-400">Ingreso:</span><span className="font-semibold">{fecha(ot.fecha_apertura)}</span></div>

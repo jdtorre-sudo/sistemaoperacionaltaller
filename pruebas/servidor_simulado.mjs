@@ -24,7 +24,8 @@ const USUARIOS = {
   'operador@taller.local': { id: '61616161-6161-6161-6161-616161616161', clave: 'prueba123' },
   'supmc@taller.local': { id: '62626262-6262-6262-6262-626262626262', clave: 'prueba123' },
   'jefemc@taller.local': { id: '63636363-6363-6363-6363-636363636363', clave: 'prueba123' },
-  'analista@taller.local': { id: '86868686-8686-8686-8686-868686868686', clave: 'prueba123' }
+  'analista@taller.local': { id: '86868686-8686-8686-8686-868686868686', clave: 'prueba123' },
+  'solumar@taller.local': { id: '89898989-8989-8989-8989-898989898989', clave: 'prueba123' }
 }
 const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url')
 export function firmar(carga) {

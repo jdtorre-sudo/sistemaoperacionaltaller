@@ -5,7 +5,8 @@ import type { Taller } from './tipos'
 
 export const TIPOS_OT = [
   { k: 'preventivo', n: 'Preventivo' }, { k: 'correctivo', n: 'Correctivo' }, { k: 'siniestro', n: 'Golpe / siniestro' },
-  { k: 'llantas', n: 'Llantas' }, { k: 'fabricacion', n: 'Fabricación' }, { k: 'renovado', n: 'Renovado' }, { k: 'inspeccion', n: 'Inspección' }
+  { k: 'llantas', n: 'Llantas' }, { k: 'fabricacion', n: 'Fabricación' }, { k: 'renovado', n: 'Renovado' }, { k: 'inspeccion', n: 'Inspección' },
+  { k: 'rescate', n: 'Rescate' }
 ]
 export const nombreTipoOT = (k?: string | null) => TIPOS_OT.find(t => t.k === k)?.n || k || ''
 

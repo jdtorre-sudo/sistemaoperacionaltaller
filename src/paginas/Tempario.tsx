@@ -28,7 +28,7 @@ export default function Tempario() {
   const grupos = sistemas.map(s => ({ s, l: filas.filter(f => f.sistema_id === s.id && (!t || norm(`${s.nombre} ${f.nombre}`).includes(t))) })).filter(g => g.l.length)
   return (
     <section className="space-y-4" data-tempario>
-      <TituloSeccion icono="fa-stopwatch" titulo="Tempario" subtitulo="Horas estándar de referencia de cada trabajo. En la OT el trabajo se registra por bloques de 0:30 según lo que realmente tomó." />
+      <TituloSeccion icono="fa-stopwatch" titulo="Tempario" subtitulo="Horas estándar de referencia de cada trabajo. En la OT el trabajo se registra por veces de 0:10 según lo que realmente tomó." />
       <div className="flex flex-wrap items-center gap-2">
         <ChipsFiltro opciones={[['mecanica', 'Mecánica'], ['soldadura', 'Soldadura'], ['montacargas', 'Montacargas']]} valor={taller} onChange={v => { setTaller(v); setAbierto(null) }} />
         <input className="campo-texto w-full sm:w-80" aria-label="Buscar en el tempario" placeholder="Buscar trabajo o sistema (ej. embrague, alternador)…" value={q} onChange={e => setQ(e.target.value)} />
@@ -52,7 +52,7 @@ export default function Tempario() {
         })}
         {!grupos.length && <p className="text-xs text-slate-400">{q ? `Nada con “${q}”.` : 'Todavía no hay trabajos en este tempario. El maestro los carga en Maestros → Catálogo.'}</p>}
       </div>
-      <p className="text-[11px] text-slate-500">Las horas se leen como horas:minutos (1:30 = una hora y media). Sirven de referencia: su producción se registra en la OT por bloques de 0:30 (ej. 2:30 = 5 bloques).</p>
+      <p className="text-[11px] text-slate-500">Las horas se leen como horas:minutos (1:30 = una hora y media). Sirven de referencia: su producción se registra en la OT por veces de 0:10 (ej. 2:30 = 15 veces).</p>
     </section>
   )
 }

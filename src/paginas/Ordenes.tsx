@@ -5,7 +5,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { duracion, fecha, nombreEstado } from '../lib/formato'
 import { horasTxt, nombreTipoOT, tituloOT, type FilaOT } from '../lib/ot'
-import { Aviso, CLASE_RENTADO, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
+import { Aviso, CLASE_RENTADO, CLASE_RESCATE, PildoraRescate, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
 
 /** OT de un montacargas (061): se diferencian en ámbar y con su filtro. */
 export const esMC = (o: { tipo_vehiculo?: string | null; es_montacargas?: boolean }) => o.es_montacargas ?? /montacarg/i.test(o.tipo_vehiculo || '')
@@ -68,7 +68,7 @@ export default function Ordenes() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibles.map(o => (
-            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} data-ot-tarjeta={o.numero} className={'text-left p-4 rounded-3xl border transition-all space-y-3 text-xs ' + (o.propiedad === 'rentado' ? CLASE_RENTADO : esMC(o) ? 'bg-amber-50 border-amber-300 hover:border-amber-500' : 'bg-slate-50 border-slate-200 hover:border-industrial-blue') + (o.inmovilizado && vista === 'abiertas' ? ' border-l-4 border-l-industrial-red' : '')}>
+            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} data-ot-tarjeta={o.numero} className={'text-left p-4 rounded-3xl border transition-all space-y-3 text-xs ' + (o.motivo_ingreso === 'rescate' ? CLASE_RESCATE : o.propiedad === 'rentado' ? CLASE_RENTADO : esMC(o) ? 'bg-amber-50 border-amber-300 hover:border-amber-500' : 'bg-slate-50 border-slate-200 hover:border-industrial-blue') + (o.inmovilizado && vista === 'abiertas' ? ' border-l-4 border-l-industrial-red' : '')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2 gap-2">
                 <span className="font-black text-industrial-blue text-sm truncate"><i className={`fa-solid ${esMC(o) ? 'fa-dolly' : 'fa-truck-front'} mr-1`} />{tituloOT(o)}</span>
                 <span className="bg-slate-200 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full font-mono shrink-0">{o.numero}</span>
@@ -79,6 +79,7 @@ export default function Ordenes() {
                 <p><strong className="text-industrial-navy">Trabajos:</strong> {o.trabajos_mecanica} mecánica · {o.trabajos_soldadura} soldadura · {horasTxt(o.horas_estandar)}</p>
               </div>
               <div className="flex flex-wrap gap-1 pt-2 border-t border-slate-200">
+                {o.motivo_ingreso === 'rescate' && <PildoraRescate />}
                 {o.propiedad === 'rentado' && <PildoraRentado cliente={o.cliente} />}
                 {esMC(o) && <span data-pildora-mc className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-700 border-amber-300"><i className="fa-solid fa-dolly mr-1" />MONTACARGAS</span>}
                 <Pildora tipo={o.anulado ? 'neutro' : o.estado === 'entregado' ? 'ok' : 'info'}>{o.anulado ? 'Anulada' : nombreEstado(o.estado)}</Pildora>

@@ -18,7 +18,9 @@ import { pdfActa } from '../lib/pdf'
 import { compartir, descargar } from '../lib/compartir'
 import { subirArchivo } from '../lib/cola'
 import { telefonoWhatsApp } from '../lib/formato'
-import { Aviso, BotonAnular, Cargando, Pildora, TituloSeccion, useToast } from '../components/ui'
+import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
+import { COMBUSTIBLE } from '../lib/formato'
+import { mensajeError } from '../lib/supabase'
 import DiagramaLlantas from '../components/Llantas'
 
 /** Días que dura el enlace al PDF que se manda al chofer. */
@@ -36,7 +38,11 @@ export default function ActaFicha() {
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const cargar = () => leerActa(tipo, id!).then(setD).catch(e => setError((e as Error).message))
+  const [editar, setEditar] = useState(false)
+  const [ediciones, setEdiciones] = useState<any[]>([])
+  const cargar = () => Promise.all([leerActa(tipo, id!).then(setD),
+    supabase.from('actas_ediciones').select('*, autor:usuarios!actas_ediciones_creado_por_fkey(nombre_completo)').eq('acta_id', id!).order('creado_en', { ascending: false }).then(r => setEdiciones(r.data || []))])
+    .catch(e => setError((e as Error).message))
   useEffect(() => { void cargar(); cargarCatalogos().then(setCat).catch(() => undefined) }, [tipo, id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d || !cat) return <Cargando />
@@ -124,6 +130,7 @@ export default function ActaFicha() {
       <TituloSeccion icono={rec ? 'fa-truck-ramp-box' : 'fa-key'} titulo={`${rec ? 'Acta de recepción' : 'Acta de entrega'} ${a.numero}`}
         subtitulo={`${a.codigo}${a.placa ? ' · ' + a.placa : ''} · ${a.conductor} · ${fechaHora(a.fecha_hora)}`}>
         <div className="flex gap-2"><button type="button" onClick={volver} className="btn-gris"><i className="fa-solid fa-arrow-left" />Actas</button>
+          {!a.anulado && tiene('actas') && <button type="button" className="btn-gris" data-editar-acta onClick={() => setEditar(true)}><i className="fa-solid fa-pen" />Editar</button>}
           <button type="button" className="btn-gris" onClick={pdf}><i className="fa-solid fa-print" />Imprimir</button>
           <button type="button" className="btn-gris" disabled={enviando} onClick={() => void bajarPdf()} data-bajar-pdf><i className="fa-solid fa-file-pdf" />Descargar PDF</button>
           {(tiene('actas') || tiene('operar_ot')) && <button type="button" className="btn-rojo" disabled={enviando} onClick={() => void enviarChofer()} data-enviar-chofer
@@ -165,9 +172,84 @@ export default function ActaFicha() {
         <Fotos titulo="Fotos de las llantas" tabla={rec ? 'actas_recepcion' : 'actas_entrega'} registro={a.id} categoria="llantas" carpeta={a.numero} modulo="actas" puedeSubir={!a.anulado && tiene('actas')} />
         <Fotos titulo="Fotos de daños y de la unidad" tabla={rec ? 'actas_recepcion' : 'actas_entrega'} registro={a.id} categoria="unidad" carpeta={a.numero} modulo="actas" puedeSubir={!a.anulado && tiene('actas')} />
       </div>
+      {ediciones.length > 0 && <div className="tarjeta p-4 space-y-2" data-ediciones-acta>
+        <h3 className="font-extrabold text-industrial-navy text-sm"><i className="fa-solid fa-clock-rotate-left mr-1 text-industrial-red" />Correcciones del acta ({ediciones.length})</h3>
+        {ediciones.map(e => <div key={e.id} className="text-xs border-t border-slate-100 pt-2">
+          <p className="text-slate-500">{fechaHora(e.creado_en)} · <b className="text-slate-700">{e.autor?.nombre_completo || ''}</b></p>
+          <p className="text-slate-800"><b>Observación:</b> {e.observacion}</p>
+          <p className="text-slate-500">{cambiosActa(e.antes, e.despues, item)}</p>
+        </div>)}
+      </div>}
+      {editar && <EditarActa tipo={tipo} a={a} checklist={checklist} items={cat.items.filter(i => i.activo || checklist.some(c => c.item_checklist_id === i.id))} unidad={tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje'}
+        onCerrar={() => setEditar(false)} onGuardado={async () => { setEditar(false); toast('Acta corregida', 'La corrección quedó guardada con su observación.'); await cargar() }} />}
       {!a.anulado && tiene('actas') && <div className="flex justify-end"><BotonAnular texto="Anular acta" onAnular={async m => {
         try { ok(await supabase.from(rec ? 'actas_recepcion' : 'actas_entrega').update({ anulado: true, anulado_motivo: m }).eq('id', a.id)); toast('Acta anulada'); await cargar() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') }
       }} /></div>}
     </section>
+  )
+}
+
+/** Resumen en palabras de lo que cambió en una corrección del acta. */
+function cambiosActa(antes: any, despues: any, item: (id: string) => { nombre: string } | undefined) {
+  const c: string[] = []
+  if (Number(antes.lectura) !== Number(despues.lectura)) c.push(`lectura ${antes.lectura} → ${despues.lectura}`)
+  if (antes.combustible !== despues.combustible) c.push(`combustible ${antes.combustible} → ${despues.combustible}`)
+  if ((antes.observaciones || '') !== (despues.observaciones || '')) c.push('observaciones')
+  const ant = new Map<string, any>((antes.checklist || []).map((x: any) => [x.item_checklist_id, x]))
+  for (const x of despues.checklist || []) {
+    const y = ant.get(x.item_checklist_id)
+    if (!y || y.resultado !== x.resultado || (y.observacion || '') !== (x.observacion || '')) c.push(`${item(x.item_checklist_id)?.nombre || 'accesorio'}: ${y ? nombreResultado(y.resultado) : '—'} → ${nombreResultado(x.resultado)}${x.observacion ? ` (${x.observacion})` : ''}`)
+  }
+  return c.length ? 'Cambió: ' + c.join(' · ') : ''
+}
+
+/** 089: editar un acta (km, combustible, observaciones y accesorios) con una observación obligatoria. */
+function EditarActa({ tipo, a, checklist, items, unidad, onCerrar, onGuardado }: {
+  tipo: 'entrega' | 'recepcion'; a: any; checklist: { item_checklist_id: string; resultado?: string; observacion?: string | null }[]; items: { id: string; nombre: string }[]; unidad: string
+  onCerrar: () => void; onGuardado: () => Promise<void>
+}) {
+  const msg = useMensaje()
+  const [v, setV] = useState({ lectura: String(a.lectura ?? ''), combustible: a.combustible || '', observaciones: a.observaciones || '' })
+  const [chk, setChk] = useState<Record<string, { resultado: string; observacion: string }>>(() =>
+    Object.fromEntries(checklist.map(c => [c.item_checklist_id, { resultado: c.resultado || 'ok', observacion: c.observacion || '' }])))
+  const [obs, setObs] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const lista = items.filter(i => chk[i.id])
+  async function guardar() {
+    if (obs.trim().length < 5) return msg.mal('Escriba la observación: por qué corrige el acta (mínimo 5 letras).')
+    const sinObs = Object.entries(chk).find(([, x]) => x.resultado !== 'ok' && !x.observacion.trim())
+    if (sinObs) return msg.mal('Escriba una observación en los accesorios marcados como Falta o Dañado.')
+    setOcupado(true)
+    try {
+      const cambiados = checklist.filter(c => { const x = chk[c.item_checklist_id]; return x && (x.resultado !== c.resultado || x.observacion.trim() !== (c.observacion || '')) })
+        .map(c => ({ item_checklist_id: c.item_checklist_id, ...chk[c.item_checklist_id], observacion: chk[c.item_checklist_id].observacion.trim() }))
+      ok(await supabase.rpc('editar_acta', { p_tipo: tipo, p_id: a.id, p_observacion: obs.trim(),
+        p: { lectura: v.lectura.replace(',', '.'), combustible: v.combustible, observaciones: v.observaciones, checklist: cambiados } }))
+      await onGuardado()
+    } catch (e) { msg.mal(mensajeError(e)) } finally { setOcupado(false) }
+  }
+  const chip = (on: boolean) => 'py-1.5 px-2.5 border rounded-lg text-xs font-bold ' + (on ? 'bg-industrial-blue text-white border-industrial-blue' : 'bg-slate-50 text-slate-700 border-slate-200')
+  return (
+    <Modal titulo={`Editar ${a.numero}`} icono="fa-pen" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado} data-guardar-edicion onClick={() => void guardar()}>{ocupado ? 'Guardando…' : 'Guardar corrección'}</button></>}>
+      <p className="text-xs text-slate-500">Corrija lo que se anotó mal. Las firmas, los daños y las llantas no se cambian. La corrección queda guardada con su observación, quién la hizo y lo que había antes.</p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Campo etiqueta={unidad}><input aria-label="Lectura del acta" className="campo-texto" inputMode="decimal" value={v.lectura} onChange={e => setV({ ...v, lectura: e.target.value })} /></Campo>
+        <Campo etiqueta="Combustible"><div className="flex gap-1">{COMBUSTIBLE.map(c => <button key={c} type="button" className={chip(v.combustible === c) + ' flex-1'} onClick={() => setV({ ...v, combustible: c })}>{c}</button>)}</div></Campo>
+      </div>
+      <Campo etiqueta="Observaciones del acta"><textarea className="campo-texto" rows={2} value={v.observaciones} onChange={e => setV({ ...v, observaciones: e.target.value })} /></Campo>
+      {lista.length > 0 && <details className="bg-slate-50 rounded-xl border border-slate-200 p-3" open>
+        <summary className="cursor-pointer text-xs font-bold text-slate-700 uppercase">Accesorios y documentos</summary>
+        <div className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">{lista.map(i => { const x = chk[i.id]; return (
+          <div key={i.id} className="flex flex-wrap items-center gap-1.5 text-xs" data-item-edicion={i.nombre}>
+            <span className="flex-1 min-w-[140px] font-semibold">{i.nombre}</span>
+            {[['ok', 'Bien'], ['falta', 'Falta'], ['danado', 'Dañado']].map(([k, n]) => <button key={k} type="button" className={chip(x.resultado === k)} onClick={() => setChk({ ...chk, [i.id]: { ...x, resultado: k } })}>{n}</button>)}
+            {x.resultado !== 'ok' && <input aria-label={`Observación ${i.nombre}`} className="campo-texto !py-1 w-full sm:w-48" placeholder="Observación" value={x.observacion} onChange={e => setChk({ ...chk, [i.id]: { ...x, observacion: e.target.value } })} />}
+          </div>) })}</div>
+        {tipo === 'recepcion' && <p className="text-[11px] text-slate-500 mt-2">Si un accesorio que faltaba se marca como Bien, el descuento pendiente de ese accesorio se anula solo.</p>}
+      </details>}
+      <Campo etiqueta="Observación de la corrección *" ayuda="Obligatoria: explique qué se corrige y por qué."><textarea aria-label="Observación de la corrección" className="campo-texto" rows={2} value={obs} onChange={e => setObs(e.target.value)} placeholder="Ej. El km estaba mal digitado; la radio sí estaba en la unidad." /></Campo>
+      {msg.vista}
+    </Modal>
   )
 }

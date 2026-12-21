@@ -1,5 +1,7 @@
 -- Prueba del 039: trabajos por bloques de 0:30 (bloques × 0:30), el tempario solo como referencia. Antes: reiniciar_bd.sh.
 \set ON_ERROR_STOP 1
+-- Desde el 089 el bloque por defecto es de 10 minutos; esta prueba revisa la lógica con bloques de 30.
+update configuracion set valor = '30' where clave = 'minutos_bloque_trabajo';
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select abrir_ot(jsonb_build_object('id_local','39393939-0000-0000-0000-000000000001','vehiculo_id',(select id from vehiculos where codigo='DP176'),'lectura',99999,'motivo_ingreso','correctivo',

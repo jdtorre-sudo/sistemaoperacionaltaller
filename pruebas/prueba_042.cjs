@@ -40,11 +40,11 @@ async function firmar(p, lienzo) { await lienzo.scrollIntoViewIfNeeded(); const 
   await dlg(pc).locator('.etiqueta:has-text("Tipo") + select').selectOption('dia_libre').catch(() => undefined)
   await dlg(pc).locator('button:has-text("Registrar")').click(); await pc.waitForSelector('text=Registrada y aprobada'); ok(true, 'ausencia registrada para personal de compras')
 
-  // 3. Tope: tempario 2:00, registra 6 bloques (3:00) sin novedad → se reconoce 2:00 y se avisa
+  // 3. Tope: tempario 2:00, registra 18 veces de 0:10 (3:00) sin novedad → se reconoce 2:00 y se avisa
   sql(`set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111'; set role authenticated; select abrir_ot(jsonb_build_object('id_local','42420000-0000-0000-0000-0000000000c1','vehiculo_id',(select id from vehiculos where codigo='DP176'),'lectura',99999,'motivo_ingreso','correctivo','solicitudes','[{\\"descripcion\\":\\"Caja\\",\\"taller_sugerido\\":\\"mecanica\\"}]'::jsonb))`)
   const ot = sql("select id from ordenes_trabajo where id_local = '42420000-0000-0000-0000-0000000000c1'")
   const tec = sql("select id from tecnicos where usuario_id = '22222222-2222-2222-2222-222222222222'")
-  sql(`set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111'; set role authenticated; select guardar_trabajo(jsonb_build_object('orden_trabajo_id', '${ot}', 'intervencion_id', (select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = 'mecanica' and i.horas_estandar = 2 limit 1), 'cantidad', 6, 'origen', 'chofer', 'solicitud_id', (select id from ot_solicitudes where orden_trabajo_id = '${ot}' limit 1), 'tecnicos', jsonb_build_array(jsonb_build_object('tecnico_id', '${tec}'))))`)
+  sql(`set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111'; set role authenticated; select guardar_trabajo(jsonb_build_object('orden_trabajo_id', '${ot}', 'intervencion_id', (select i.id from intervenciones i join sistemas s on s.id = i.sistema_id where s.taller = 'mecanica' and i.horas_estandar = 2 limit 1), 'cantidad', 18, 'origen', 'chofer', 'solicitud_id', (select id from ot_solicitudes where orden_trabajo_id = '${ot}' limit 1), 'tecnicos', jsonb_build_array(jsonb_build_object('tecnico_id', '${tec}'))))`)
   await pc.goto(BASE + '#/ot/' + ot + '?pestana=MO'); await pc.waitForSelector('[data-excede]')
   ok((await pc.locator('[data-excede]').innerText()).includes('se reconoce 2:00'), 'la OT avisa que pasó el estándar sin novedad y reconoce solo 2:00')
   await pc.screenshot({ path: `${SALIDA}/02_tope.png`, fullPage: true })

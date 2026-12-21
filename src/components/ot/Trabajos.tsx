@@ -26,10 +26,10 @@ export interface DatosTrabajo {
   causa: string; material_base: string
 }
 
-/** Horas de cada bloque de tiempo para registrar trabajos (parámetro minutos_bloque_trabajo, 30 min por defecto). */
+/** Horas de cada vez de tiempo para registrar trabajos (parámetro minutos_bloque_trabajo: 10 min desde 089). */
 export function useBloqueTrabajo() {
   const [b, setB] = useState(0.5)
-  useEffect(() => { void cargarCatalogos().then(c => { const m = Number(c.config?.minutos_bloque_trabajo || 30); if (m > 0) setB(Math.round(m / 60 * 100) / 100) }).catch(() => undefined) }, [])
+  useEffect(() => { void cargarCatalogos().then(c => { const m = Number(c.config?.minutos_bloque_trabajo || 30); if (m > 0) setB(Math.round(m / 60 * 1000) / 1000) }).catch(() => undefined) }, [])
   return b
 }
 
@@ -98,15 +98,15 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
 
   return (
     <div className="space-y-3 text-xs">
-      {porBloques && sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" data-solo-asignar>Aquí solo se <b>asigna</b> el trabajo y el técnico. Cuando se sepa cuánto tomó, el tiempo se registra en la OT (bloques de {horasTxt(horasUnitarias)}).{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
-      {porBloques && !sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">Cada bloque vale <b>{horasTxt(horasUnitarias)}</b>. Ponga cuántos bloques tomó el trabajo (ej. 2:30 = 5 bloques).{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
+      {porBloques && sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" data-solo-asignar>Aquí solo se <b>asigna</b> el trabajo y el técnico. Cuando se sepa cuánto tomó, en la OT se escribe cuántas veces de {horasTxt(horasUnitarias)} tomó.{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
+      {porBloques && !sinTiempo && <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">Escriba cuántas veces de <b>{horasTxt(horasUnitarias)}</b> tomó el trabajo (ej. 1:00 = 6 veces de 0:10).{horasTempario != null && <> Tempario de referencia: <b>{horasTxt(horasTempario)}</b>.</>}</p>}
       {!(porBloques && sinTiempo) && <div className="flex items-center justify-between" data-bloques={porBloques ? 'si' : undefined}>
-        <label className="font-bold text-slate-600 uppercase">{porBloques ? `Bloques de ${horasTxt(horasUnitarias)}:` : 'Cantidad:'}</label>
+        <label className="font-bold text-slate-600 uppercase">{porBloques ? `Veces de ${horasTxt(horasUnitarias)}:` : 'Cantidad:'}</label>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Menos" onClick={() => set({ ...d, cantidad: Math.max(1, d.cantidad - 1) })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">-</button>
-          <input aria-label="Cantidad" inputMode={porBloques ? 'numeric' : 'decimal'} className="font-bold text-sm w-12 text-center border border-slate-300 rounded-lg py-1" value={d.cantidad}
+          {!porBloques && <button type="button" aria-label="Menos" onClick={() => set({ ...d, cantidad: Math.max(1, d.cantidad - 1) })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">-</button>}
+          <input aria-label={porBloques ? 'Veces' : 'Cantidad'} inputMode={porBloques ? 'numeric' : 'decimal'} className="font-bold text-sm w-14 text-center border border-slate-300 rounded-lg py-1" value={d.cantidad}
             onChange={e => { const n = Number(e.target.value.replace(',', '.')); if (!isNaN(n) && n > 0) set({ ...d, cantidad: porBloques ? Math.max(1, Math.round(n)) : n }) }} />
-          <button type="button" aria-label="Más" onClick={() => set({ ...d, cantidad: d.cantidad + 1 })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">+</button>
+          {!porBloques && <button type="button" aria-label="Más" onClick={() => set({ ...d, cantidad: d.cantidad + 1 })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 w-8 h-8 rounded-lg font-bold">+</button>}
           {porBloques && <b className="text-industrial-red text-sm w-14 text-right" data-tiempo-total>{horasTxt(total)}</b>}
         </div>
       </div>}
@@ -191,6 +191,24 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
 }
 
 /** Tabla resumen de trabajos (como "Resumen de Trabajos Registrados" de la maqueta). */
+/** 089: el tiempo de un trabajo se escribe como número de veces (de 10 min); se guarda al salir del campo o con Enter. */
+function VecesTiempo({ t, onTiempo }: { t: Trabajo; onTiempo: (t: Trabajo, veces: number) => void }) {
+  const [v, setV] = useState(Number(t.cantidad) ? String(Number(t.cantidad)) : '')
+  useEffect(() => { setV(Number(t.cantidad) ? String(Number(t.cantidad)) : '') }, [t.cantidad])
+  const guardar = () => {
+    const n = v.trim() === '' ? 0 : Number(v.replace(',', '.'))
+    if (!Number.isInteger(n) || n < 0) { setV(Number(t.cantidad) ? String(Number(t.cantidad)) : ''); return }
+    if (n !== Number(t.cantidad)) onTiempo(t, n)
+  }
+  const total = Math.round(Number(t.horas_unitarias) * (Number(v) || 0) * 100) / 100
+  return <span className="inline-flex items-center gap-1" data-veces={t.numero_linea}>
+    <input aria-label={`Veces de tiempo ${t.numero_linea}`} inputMode="numeric" placeholder="0" value={v} onChange={e => setV(e.target.value.replace(/[^\d]/g, ''))}
+      onBlur={guardar} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+      className={'w-12 text-center border rounded-md py-0.5 font-bold ' + (!Number(v) ? 'border-amber-400 bg-amber-50' : 'border-slate-300')} />
+    <span className="text-[10px] text-slate-500 whitespace-nowrap">× {horasTxt(t.horas_unitarias)}{Number(v) ? ` = ${horasTxt(total)}` : ' · sin tiempo'}</span>
+  </span>
+}
+
 export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoRealizado, onAnular, mostrarTaller, onTiempo }: {
   trabajos: Trabajo[]; puedeOperar: boolean; mostrarTaller?: boolean
   onEditar: (t: Trabajo) => void; onEstado: (t: Trabajo, e: string) => void; onNoRealizado: (t: Trabajo) => void; onAnular: (t: Trabajo) => void
@@ -223,11 +241,7 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
                 <td className="py-3 px-3 font-semibold text-industrial-blue">{t.intervencion_nombre}</td>
                 <td className="py-3 px-3 text-center font-bold whitespace-nowrap" data-tiempo-trabajo={t.numero_linea}>{t.modo_horas !== 'bloques' ? `${Number(t.cantidad).toLocaleString('es-EC')} u.`
                   : puedeOperar && onTiempo && t.estado !== 'no_realizado'
-                    ? <span className="inline-flex items-center gap-1">
-                        <button type="button" aria-label={`Menos tiempo ${t.numero_linea}`} disabled={Number(t.cantidad) <= 0} onClick={() => onTiempo(t, Number(t.cantidad) - 1)} className="bg-slate-200 hover:bg-slate-300 disabled:opacity-40 w-6 h-6 rounded-md">-</button>
-                        <span className={'w-20 ' + (Number(t.cantidad) === 0 ? 'text-amber-600' : '')}>{Number(t.cantidad) === 0 ? 'Sin tiempo' : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</span>
-                        <button type="button" aria-label={`Más tiempo ${t.numero_linea}`} onClick={() => onTiempo(t, Number(t.cantidad) + 1)} className="bg-slate-200 hover:bg-slate-300 w-6 h-6 rounded-md">+</button>
-                      </span>
+                    ? <VecesTiempo t={t} onTiempo={onTiempo} />
                     : Number(t.cantidad) === 0 ? <span className="text-amber-600">Sin tiempo</span> : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</td>
                 <td className="py-3 px-3 text-center"><span className={'px-2 py-0.5 rounded text-[10px] font-bold ' + (t.complejidad_nombre === 'Grave' ? 'bg-red-100 text-industrial-red' : t.complejidad_nombre === 'Moderado' ? 'bg-amber-100 text-amber-700' : t.complejidad_nombre ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500')}>{t.complejidad_nombre || 'No aplica'}</span></td>
                 <td className="py-3 px-3">{t.tecnicos.map(x => <div key={x.tecnico_id} className="whitespace-nowrap"><span className="bg-slate-100 px-1.5 py-0.5 rounded font-bold">{x.codigo}</span> <span className="text-slate-500">{Number(x.porcentaje).toLocaleString('es-EC')}% · {horasTxt(x.horas)}</span></div>)}</td>

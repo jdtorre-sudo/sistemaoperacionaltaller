@@ -84,7 +84,7 @@ export default function NuevaOrden() {
   async function abrir() {
     setError('')
     if (!veh && !fabricacion) return setError('Elija el vehículo (por código o placa).')
-    if (veh && f.lectura === '') return setError(`Escriba el ${tv?.unidad_medida === 'horas' ? 'horómetro' : 'kilometraje'} de ingreso.`)
+    if (veh && f.lectura === '' && f.motivo_ingreso !== 'rescate') return setError(`Escriba el ${tv?.unidad_medida === 'horas' ? 'horómetro' : 'kilometraje'} de ingreso.`)
     if (errorKm) return setError(errorKm)
     if (fabricacion && !veh && !f.fabricacion_descripcion.trim()) return setError('Describa qué se fabrica (ej. portallantas).')
     const sinObs = checklist.find(c => c.resultado && c.resultado !== 'ok' && !c.observacion?.trim())
@@ -93,7 +93,7 @@ export default function NuevaOrden() {
     try {
       const r = ok(await supabase.rpc('abrir_ot', { p: {
         id_local: uuid(), vehiculo_id: veh?.id || null, conductor_id: f.conductor_id || null, motivo_ingreso: f.motivo_ingreso,
-        fecha_hora: new Date(f.fecha_hora).toISOString(), lectura: veh ? lect : null, combustible: veh ? f.combustible || null : null,
+        fecha_hora: new Date(f.fecha_hora).toISOString(), lectura: veh ? (f.lectura === '' ? Number(veh.lectura_actual) : lect) : null, combustible: veh ? f.combustible || null : null,
         prioridad: f.prioridad, inmovilizado: f.inmovilizado, observaciones: f.observaciones,
         fabricacion_descripcion: fabricacion ? f.fabricacion_descripcion : null, fabricacion_cantidad: fabricacion ? Number(f.fabricacion_cantidad) || null : null,
         checklist: veh ? checklist : [], danos: veh ? danos : [], solicitudes: sols.filter(s => s.descripcion.trim()), hallazgos: halls.filter(h => h.descripcion.trim()),
@@ -102,7 +102,7 @@ export default function NuevaOrden() {
       invalidarCatalogos()
       if (turnos.length) void sincronizarSid({ soloAvisos: true })
       toast('OT abierta', `Se abrió la orden ${r.ot_numero}.`)
-      nav(`/ot/${r.ot_id}`)
+      nav(f.motivo_ingreso === 'rescate' ? `/ot/${r.ot_id}?pestana=RC` : `/ot/${r.ot_id}`)
     } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
   }
 
@@ -122,6 +122,7 @@ export default function NuevaOrden() {
         <Campo etiqueta="Tipo de OT">
           <div className="flex flex-wrap gap-1.5">{TIPOS_OT.map(t => <button type="button" key={t.k} className={chip(f.motivo_ingreso === t.k)} onClick={() => setF({ ...f, motivo_ingreso: t.k })}>{t.n}</button>)}</div>
         </Campo>
+        {f.motivo_ingreso === 'rescate' && <Aviso tipo="info"><span data-aviso-rescate>OT de <b>rescate</b> (unidad varada en ruta): al abrirla, en la pestaña <b>Rescate</b> se anota dónde está, los técnicos que van, la bitácora, los repuestos y el cierre. La OT sale en color naranja.</span></Aviso>}
         <Campo etiqueta={fabricacion ? 'Vehículo (opcional en fabricación para stock)' : 'Vehículo *'}><BuscadorVehiculo cat={cat} valor={veh} onChange={v => { setVeh(v); setDanos([]); setChecklist([]) }} /></Campo>
         {fabricacion && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -133,7 +134,7 @@ export default function NuevaOrden() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={f.conductor_id} onChange={id => setF({ ...f, conductor_id: id })} vacio="— Sin chofer —" /></Campo>
             <Campo etiqueta="Fecha y hora de ingreso"><input type="datetime-local" className="campo-texto" value={f.fecha_hora} onChange={e => setF({ ...f, fecha_hora: e.target.value })} /></Campo>
-            <Campo etiqueta={(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje') + ' de ingreso *'} error={errorKm} ayuda={avisoKm || `Última registrada: ${fmtLectura(veh.lectura_actual, tv?.unidad_medida)}`}>
+            <Campo etiqueta={(tv?.unidad_medida === 'horas' ? 'Horómetro' : 'Kilometraje') + (f.motivo_ingreso === 'rescate' ? ' (si no lo sabe, queda el último)' : ' de ingreso *')} error={errorKm} ayuda={avisoKm || `Última registrada: ${fmtLectura(veh.lectura_actual, tv?.unidad_medida)}`}>
               <input id="lectura" className="campo-texto font-bold" inputMode="decimal" value={f.lectura} onChange={e => setF({ ...f, lectura: e.target.value })} />
             </Campo>
             <Campo etiqueta="Combustible"><div className="flex gap-1.5">{COMBUSTIBLE.map(c => <button type="button" key={c} className={chip(f.combustible === c) + ' flex-1'} onClick={() => setF({ ...f, combustible: c })}>{c}</button>)}</div></Campo>

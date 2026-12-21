@@ -71,7 +71,7 @@ function Lista({ cat }: { cat: Catalogos }) {
   )
 }
 
-function ModalRescate({ cat, inicial, onCerrar, onGuardado }: { cat: Catalogos; inicial?: R; onCerrar: () => void; onGuardado: (r: R) => void }) {
+export function ModalRescate({ cat, inicial, onCerrar, onGuardado }: { cat: Catalogos; inicial?: R; onCerrar: () => void; onGuardado: (r: R) => void }) {
   const msg = useMensaje()
   const [veh, setVeh] = useState(inicial ? cat.vehiculos.find(v => v.id === inicial.vehiculo_id) || null : null)
   const [v, setV] = useState({ conductor_id: inicial?.conductor_id || '', ubicacion: inicial?.ubicacion || '', falla_reportada: inicial?.falla_reportada || '', prioridad: inicial?.prioridad || 'alta', vehiculo_apoyo: inicial?.vehiculo_apoyo || '' })
@@ -80,9 +80,9 @@ function ModalRescate({ cat, inicial, onCerrar, onGuardado }: { cat: Catalogos; 
     try { const r = await rpc('guardar_rescate', { p: { id: inicial?.id || null, vehiculo_id: veh?.id, ...v, tecnicos: [...tecs] } }); onGuardado(r); onCerrar() } catch (e) { msg.mal((e as Error).message) }
   }
   return (
-    <Modal titulo={inicial ? `Editar ${inicial.numero}` : 'Nuevo rescate'} icono="fa-truck-medical" ancho="max-w-2xl" onCerrar={onCerrar}
-      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>{inicial ? 'Guardar' : 'Asignar rescate'}</button></>}>
-      {!inicial && <Campo etiqueta="Unidad varada"><BuscadorVehiculo cat={cat} valor={veh} onChange={x => { setVeh(x); if (x?.conductor_asignado_id) setV(y => ({ ...y, conductor_id: x.conductor_asignado_id! })) }} /></Campo>}
+    <Modal titulo={inicial?.id ? `Editar ${inicial.numero}` : 'Nuevo rescate'} icono="fa-truck-medical" ancho="max-w-2xl" onCerrar={onCerrar}
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>{inicial?.id ? 'Guardar' : 'Asignar rescate'}</button></>}>
+      {!inicial?.vehiculo_id && <Campo etiqueta="Unidad varada"><BuscadorVehiculo cat={cat} valor={veh} onChange={x => { setVeh(x); if (x?.conductor_asignado_id) setV(y => ({ ...y, conductor_id: x.conductor_asignado_id! })) }} /></Campo>}
       <div className="grid sm:grid-cols-2 gap-3">
         <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={v.conductor_id} onChange={id => setV({ ...v, conductor_id: id })} vacio="— Sin chofer —" /></Campo>
         <Campo etiqueta="Prioridad"><select className="campo-texto" value={v.prioridad} onChange={e => setV({ ...v, prioridad: e.target.value })}><option value="alta">Urgente</option><option value="media">Media</option><option value="baja">Baja</option></select></Campo>
@@ -100,7 +100,8 @@ function ModalRescate({ cat, inicial, onCerrar, onGuardado }: { cat: Catalogos; 
 }
 
 // ======================================================================= Ficha
-function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
+/** Ficha del rescate. enOT = se muestra dentro de la OT de rescate (089): sin botón de volver ni opción de abrir otra OT. */
+export function FichaRescate({ id, cat, enOT }: { id: string; cat: Catalogos; enOT?: boolean }) {
   const P = usePermisos(cat)
   const toast = useToast()
   const [d, setD] = useState<{ r: R; bit: R[]; rep: R[] } | null>(null)
@@ -128,13 +129,13 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
   return (
     <section className="space-y-5 max-w-5xl">
       <div className="bg-industrial-navy text-white rounded-2xl p-4 border-b-4 border-industrial-red space-y-1">
-        <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={volver} className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Rescates</button>
+        <div className="flex flex-wrap items-center gap-2">{!enOT && <button type="button" onClick={volver} className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Rescates</button>}
           <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{r.numero}</span><Pildora tipo={t}>{n.toUpperCase()}</Pildora>
           {r.prioridad === 'alta' && abierto && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">URGENTE</span>}
           <span className="flex-1" />{P.supervisor && abierto && <button type="button" className="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold" onClick={() => setModal('editar')}><i className="fa-solid fa-pen mr-1" />Editar</button>}</div>
         <h2 className="text-lg font-bold"><i className="fa-solid fa-truck-front mr-2 text-slate-400" />{r.vehiculo}{r.placa ? ` · ${r.placa}` : ''} · {r.falla_reportada}</h2>
         <p className="text-xs text-slate-300"><i className="fa-solid fa-location-dot mr-1" />{r.ubicacion} · reportado {fechaHora(r.fecha_reporte)}{r.conductor ? ` · chofer ${r.conductor}` : ''}{r.vehiculo_apoyo ? ` · apoyo: ${r.vehiculo_apoyo}` : ''}</p>
-        <p className="text-xs text-slate-300">Técnicos: <b className="text-white">{r.tecnicos}</b>{Number(r.horas) > 0 && ` · ${hm(r.horas)} h reales`}{r.ot_numero && <> · <Link className="underline" to={`/ot/${r.orden_trabajo_id}`}>{r.ot_numero}</Link></>}</p>
+        <p className="text-xs text-slate-300">Técnicos: <b className="text-white">{r.tecnicos}</b>{Number(r.horas) > 0 && ` · ${hm(r.horas)} h reales`}{r.ot_numero && !enOT && <> · <Link className="underline" to={`/ot/${r.orden_trabajo_id}`}>{r.ot_numero}</Link></>}</p>
         {r.resultado && <p className="text-xs"><b>Resultado:</b> {r.resultado.replace('resuelto_en_ruta', 'Resuelto en ruta').replace('requiere_taller', 'Requiere taller')}</p>}
       </div>
 
@@ -170,7 +171,7 @@ function FichaRescate({ id, cat }: { id: string; cat: Catalogos }) {
       {modal === 'editar' && <ModalRescate cat={cat} inicial={r} onCerrar={() => setModal('')} onGuardado={() => { toast('Rescate actualizado'); void cargar() }} />}
       {modal === 'despachar' && <ModalDespachar rescate={r} cat={cat} onCerrar={() => setModal('')} onGuardado={async m => { toast('Repuesto despachado', m); await cargar() }} />}
       {modal === 'liquidar' && <ModalLiquidar rescate={r} lineas={porLiquidar} onCerrar={() => setModal('')} onGuardado={async () => { toast('Registrado', 'Lo que no se usó volvió a bodega (kardex).'); await cargar() }} />}
-      {modal === 'cerrar' && <ModalCerrar rescate={r} cat={cat} porLiquidar={porLiquidar.length} onCerrar={() => setModal('')} onGuardado={async x => { toast('Rescate cerrado', x.ot_numero ? `Se abrió la ${x.ot_numero}.` : undefined); await cargar() }} />}
+      {modal === 'cerrar' && <ModalCerrar rescate={r} cat={cat} porLiquidar={porLiquidar.length} onCerrar={() => setModal('')} onGuardado={async x => { toast('Rescate cerrado', x.ot_numero && !enOT ? `Se abrió la ${x.ot_numero}.` : enOT ? 'La OT sigue abierta para los trabajos que falten.' : undefined); await cargar() }} />}
     </section>
   )
 }
@@ -235,7 +236,8 @@ function ModalLiquidar({ rescate, lineas, onCerrar, onGuardado }: { rescate: R; 
 
 function ModalCerrar({ rescate, cat, porLiquidar, onCerrar, onGuardado }: { rescate: R; cat: Catalogos; porLiquidar: number; onCerrar: () => void; onGuardado: (r: R) => Promise<void> }) {
   const msg = useMensaje()
-  const [v, setV] = useState({ resultado: rescate.estado === 'requiere_taller' ? 'requiere_taller' : 'resuelto_en_ruta', comentario: '', abrir_ot: rescate.estado === 'requiere_taller', lectura: '' })
+  const conOT = !!rescate.orden_trabajo_id
+  const [v, setV] = useState({ resultado: rescate.estado === 'requiere_taller' ? 'requiere_taller' : 'resuelto_en_ruta', comentario: '', abrir_ot: !conOT && rescate.estado === 'requiere_taller', lectura: '' })
   const [horas, setHoras] = useState<Record<string, string>>({})
   const tecs = cat.tecnicos.filter(t => (rescate.tecnico_ids || []).includes(t.id))
   const veh = cat.vehiculos.find(x => x.id === rescate.vehiculo_id)
@@ -245,9 +247,10 @@ function ModalCerrar({ rescate, cat, porLiquidar, onCerrar, onGuardado }: { resc
   return (
     <Modal titulo={`Cerrar ${rescate.numero}`} icono="fa-flag-checkered" onCerrar={onCerrar}
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Cerrar rescate</button></>}>
-      <Campo etiqueta="¿Cómo terminó?"><select className="campo-texto" value={v.resultado} onChange={e => setV({ ...v, resultado: e.target.value, abrir_ot: e.target.value === 'requiere_taller' })}>
+      <Campo etiqueta="¿Cómo terminó?"><select className="campo-texto" value={v.resultado} onChange={e => setV({ ...v, resultado: e.target.value, abrir_ot: !conOT && e.target.value === 'requiere_taller' })}>
         <option value="resuelto_en_ruta">Resuelto en ruta: la unidad siguió operando</option><option value="requiere_taller">Requiere taller</option></select></Campo>
-      {v.resultado === 'requiere_taller' && <>
+      {v.resultado === 'requiere_taller' && conOT && <p className="text-xs text-slate-600">La unidad ya tiene su OT ({rescate.ot_numero}): los trabajos del taller siguen en esa OT.</p>}
+      {v.resultado === 'requiere_taller' && !conOT && <>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.abrir_ot} onChange={e => setV({ ...v, abrir_ot: e.target.checked })} />Abrir la OT de la unidad con la bitácora como antecedente</label>
         {v.abrir_ot && <Campo etiqueta="Kilometraje (opcional)" ayuda={veh ? `Último: ${fN(veh.lectura_actual, 0)}` : undefined}><input className="campo-texto" inputMode="decimal" value={v.lectura} onChange={e => setV({ ...v, lectura: e.target.value })} /></Campo>}
       </>}

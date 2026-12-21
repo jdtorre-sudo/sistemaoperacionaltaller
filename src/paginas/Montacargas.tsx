@@ -46,17 +46,20 @@ export default function Montacargas() {
   // El supervisor de montacarguistas SOLO asigna operadores (064): no ve tablero, revisiones, OT ni checklist
   const soloAsigna = perfil.rol === 'supervisor_montacargas'
   const sup = tiene('montacargas')
-  if (!esOperador && !sup && !soloAsigna) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores, el supervisor de montacarguistas y la supervisión del taller.</Aviso>
+  // 089: el administrativo de Solumar solo ve y revisa las revisiones 360
+  const solumar = perfil.rol === 'solumar'
+  if (!esOperador && !sup && !soloAsigna && !solumar) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores, el supervisor de montacarguistas y la supervisión del taller.</Aviso>
   const PEST = esOperador
     ? [{ k: 'mis', n: 'Mis equipos', i: 'fa-dolly' }, { k: 'revisiones', n: 'Mis revisiones', i: 'fa-list-check' }]
     : soloAsigna ? [{ k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }]
+    : solumar ? [{ k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' }]
     : [{ k: 'tablero', n: 'Tablero', i: 'fa-gauge-high' }, { k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }, { k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' },
        { k: 'ot', n: 'Órdenes de trabajo', i: 'fa-clipboard-list' }, { k: 'checklist', n: 'Checklist', i: 'fa-clipboard-check' }]
   const actual = PEST.find(p => p.k === (pestana || PEST[0].k))
   if (!actual) return <Navigate to="/montacargas" replace />
   return (
     <section className="space-y-5" data-montacargas>
-      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : soloAsigna ? 'Asigne el operador de cada montacargas. Cada operador hace la revisión 360 del equipo que tiene asignado.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
+      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : solumar ? 'Revisiones 360 de los montacargas: ábrala, mire los puntos y las fotos, y márquela como revisada.' : soloAsigna ? 'Asigne el operador de cada montacargas. Cada operador hace la revisión 360 del equipo que tiene asignado.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto custom-scrollbar">
         {PEST.map(p => <button key={p.k} onClick={() => nav(p.k === PEST[0].k ? '/montacargas' : `/montacargas/${p.k}`)} data-pestana-mc={p.k}
           className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.i}`} />{p.n}</button>)}
@@ -372,6 +375,9 @@ function Revisiones() {
   const [anular, setAnular] = useState('')
   const { tiene, perfil } = useSesion()
   const puedeAnular = tiene('montacargas')
+  const puedeRevisar = tiene('montacargas') || perfil?.rol === 'solumar'
+  const [comentRev, setComentRev] = useState('')
+  const [soloSinRevisar, setSoloSinRevisar] = useState(perfil?.rol === 'solumar')
   // 078: fotos de cada revisión (del equipo y de los puntos con falla u observación)
   const [nFotos, setNFotos] = useState<Record<string, number>>({})
   const [conFotos, setConFotos] = useState(false)
@@ -390,11 +396,15 @@ function Revisiones() {
     })()
   }, [l])
   useEffect(() => { setFotosItems([]); if (det?.length) void leerFotos('mc_inspeccion_items', det.map(d => d.id)).then(setFotosItems).catch(() => undefined) }, [det])
-  const cargar = () => supabase.from('mc_inspecciones').select('*, vehiculos(codigo), operador:usuarios!mc_inspecciones_operador_id_fkey(nombre_completo), asignado:usuarios!mc_inspecciones_asignado_id_fkey(nombre_completo)')
+  const cargar = () => supabase.from('mc_inspecciones').select('*, vehiculos(codigo), operador:usuarios!mc_inspecciones_operador_id_fkey(nombre_completo), asignado:usuarios!mc_inspecciones_asignado_id_fkey(nombre_completo), revisor:usuarios!mc_inspecciones_revisada_por_fkey(nombre_completo)')
     .order('fecha', { ascending: false }).limit(300).then(r => setL(ok(r) as R[]), e => { toast('No se pudo cargar', mensajeError(e), 'alerta'); setL([]) })
   useEffect(() => { void cargar() }, [])
-  useEffect(() => { setDet(null); setAnular(''); if (ver) supabase.from('mc_inspeccion_items').select('*').eq('inspeccion_id', ver.id).order('creado_en').then(r => setDet(ok(r) as R[])) }, [ver])
+  useEffect(() => { setDet(null); setAnular(''); setComentRev(''); if (ver) supabase.from('mc_inspeccion_items').select('*').eq('inspeccion_id', ver.id).order('creado_en').then(r => setDet(ok(r) as R[])) }, [ver])
   if (!l) return <Cargando />
+  async function marcarRevisada() {
+    try { ok(await supabase.rpc('revisar_inspeccion_mc', { p_id: ver.id, p_comentario: comentRev })); toast('Revisión marcada como revisada', ver.vehiculos?.codigo); setVer(null); await cargar() }
+    catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
+  }
   async function hacerAnular() {
     try { ok(await supabase.rpc('anular_inspeccion_mc', { p_id: ver.id, p_motivo: anular })); toast('Revisión anulada', ver.vehiculos?.codigo); setVer(null); await cargar() }
     catch (e) { toast('No se pudo anular', mensajeError(e), 'alerta') }
@@ -403,13 +413,16 @@ function Revisiones() {
     <div className="space-y-2">
       <label className="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" data-solo-fotos checked={conFotos} onChange={e => setConFotos(e.target.checked)} />
         <i className="fa-solid fa-camera" />Solo las revisiones con fotos ({l.filter(i => nFotos[i.id]).length})</label>
-      {!l.length ? <p className="text-xs text-slate-400 italic">Sin revisiones.</p> : l.filter(i => !conFotos || nFotos[i.id]).map(i => (
+      {puedeRevisar && <label className="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" data-sin-revisar checked={soloSinRevisar} onChange={e => setSoloSinRevisar(e.target.checked)} />
+        <i className="fa-solid fa-eye" />Solo las que faltan revisar ({l.filter(i => !i.anulado && !i.revisada_en).length})</label>}
+      {!l.length ? <p className="text-xs text-slate-400 italic">Sin revisiones.</p> : l.filter(i => (!conFotos || nFotos[i.id]) && (!soloSinRevisar || (!i.anulado && !i.revisada_en))).map(i => (
         <button key={i.id} onClick={() => setVer(i)} data-revision-fila={i.vehiculos?.codigo} className={'w-full text-left tarjeta p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs hover:shadow-md ' + (i.anulado ? 'opacity-50' : '')}>
           <b className="text-sm">{i.vehiculos?.codigo}</b><span className="text-slate-500">{fechaHora(i.fecha)}{i.turno ? ` · ${i.turno}` : ''}</span>
           <Pildora tipo={RESULTADO[i.resultado].tono}>{RESULTADO[i.resultado].n}</Pildora>{i.anulado && <Pildora tipo="neutro">ANULADA</Pildora>}
           <b>{fN(i.calificacion, 1)}/100</b><span>{i.operador?.nombre_completo}</span>
           <span className="text-slate-500 flex-1">Horómetro {fN(i.horometro, 1)}</span>
           {i.fallas + i.observaciones > 0 && <Pildora tipo="alerta">{i.fallas} falla(s) · {i.observaciones} obs.</Pildora>}
+          {i.revisada_en ? <Pildora tipo="ok"><span data-revisada><i className="fa-solid fa-check-double mr-1" />REVISADA</span></Pildora> : !i.anulado && <Pildora tipo="neutro">Por revisar</Pildora>}
           {nFotos[i.id] > 0 && <Pildora tipo="info"><span data-n-fotos={nFotos[i.id]}><i className="fa-solid fa-camera mr-1" />{nFotos[i.id]}</span></Pildora>}
         </button>))}
       {ver && <Modal titulo={`Revisión 360 · ${ver.vehiculos?.codigo}`} icono="fa-clipboard-check" ancho="max-w-2xl" onCerrar={() => setVer(null)}>
@@ -426,6 +439,10 @@ function Revisiones() {
           <td className="p-1.5">{d.comentario}{d.atendida && <span className="block text-emerald-700">✔ {d.atencion}</span>}
             {fotosItems.some(f => f.registro_origen_id === d.id) && <div className="flex flex-wrap gap-1.5 mt-1" data-fotos-punto>{fotosItems.filter(f => f.registro_origen_id === d.id).map(f => <Miniatura key={f.id} f={f} />)}</div>}</td></tr>)}</tbody></table>}
 
+        {ver.revisada_en && <Aviso tipo="ok"><span data-revisada-detalle>Revisada el {fechaHora(ver.revisada_en)}{ver.revisor?.nombre_completo ? ` por ${ver.revisor.nombre_completo}` : ''}{ver.revision_comentario ? `: “${ver.revision_comentario}”` : '.'}</span></Aviso>}
+        {puedeRevisar && !ver.anulado && !ver.revisada_en && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3" data-marcar-revisada>
+          <input aria-label="Comentario de la revisión" className="campo-texto flex-1 min-w-[200px]" placeholder="Comentario (opcional)" value={comentRev} onChange={e => setComentRev(e.target.value)} />
+          <button className="btn-verde" onClick={() => void marcarRevisada()}><i className="fa-solid fa-check-double" />Marcar como revisada</button></div>}
         {puedeAnular && !ver.anulado && <div className="flex gap-2"><input className="campo-texto flex-1" placeholder="Motivo para anular" value={anular} onChange={e => setAnular(e.target.value)} />
           <button className="btn-peligro" disabled={anular.trim().length < 3} onClick={hacerAnular}>Anular</button></div>}
       </Modal>}
