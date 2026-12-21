@@ -5,7 +5,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 const DOMINIO = 'taller.local'
-const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor', 'lider_taller', 'gerente', 'ventas', 'coordinador_flota', 'operador_montacargas', 'supervisor_montacargas']
+const ROLES = ['maestro', 'supervisor', 'bodega', 'tecnico', 'compras', 'controlista', 'proveedor', 'lider_taller', 'gerente', 'ventas', 'coordinador_flota', 'operador_montacargas', 'supervisor_montacargas', 'jefe_montacargas', 'analista']
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } })
 
 // Las consultas "como el usuario" van con la clave pública y el token de su sesión:
@@ -55,7 +55,8 @@ export async function onRequestPost({ request, env }) {
 
   if (d.accion === 'crear') {
     const usuario = String(d.usuario || '').trim().toLowerCase()
-    if (!usuario || !d.nombre_completo || !ROLES.includes(d.rol)) return json({ mensaje: 'Complete usuario, nombre y rol.' }, 400)
+    if (!usuario || !d.nombre_completo || !d.rol) return json({ mensaje: 'Complete usuario, nombre y rol.' }, 400)
+    if (!ROLES.includes(d.rol)) return json({ mensaje: `El rol «${d.rol}» todavía no está habilitado para crear usuarios. Avise a soporte.` }, 400)
     if (String(d.clave || '').length < 8) return json({ mensaje: 'La contraseña debe tener al menos 8 caracteres.' }, 400)
     if (d.rol === 'proveedor' && !d.proveedor_id) return json({ mensaje: 'Elija a qué proveedor representa el usuario.' }, 400)
     const correo = usuario.includes('@') ? usuario : `${usuario}@${DOMINIO}`
