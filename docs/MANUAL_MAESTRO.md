@@ -699,6 +699,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Las **actas** y la apertura de **OT** desde el celular entran a una cola: arriba se ve “N por enviar” y se envían solas con señal. Cada registro tiene un identificador propio: reenviar no duplica.
 - La revisión de cuadrilla guarda el borrador en el equipo hasta enviarla.
 
+**Si una pantalla falla (087):** en vez de quedar la página en blanco, sale un recuadro rojo «Esta pantalla tuvo un error» con el detalle técnico y la pantalla donde pasó, y los botones *Recargar la página* e *Ir al inicio*. El menú sigue visible. Si el error se repite, la captura del recuadro sirve para saber qué arreglar.
+
 ---
 
 ## 17b. Ambiente de pruebas
@@ -803,6 +805,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Adjudicar parcial (046) | Se elige proveedor para lo que tiene precio; lo demás queda pendiente en otra SC o se rechaza con motivo |
 | — | Recepción ítem por ítem (046) | Visto “Llegó” por ítem; lo no marcado sigue pendiente |
 | — | Proveedor imprime sus proformas y cotizaciones | Con su nombre y RUC como emisor; documento del navegador (imprimir o guardar PDF) |
+| — | Recuadro de error en vez de página en blanco (087) | Una OT se abrió en blanco en el sistema real. Con los datos de prueba no se repitió, así que se agregó un protector: si una pantalla falla, muestra el error y deja recargar, sin perder el menú. Con la captura del recuadro se corrige la causa. |
 | — | Rol Analista de información (086) | Pedido del dueño: un usuario para un analista que vea el tablero de costo por km y descargue con un clic las OC y S3 del período que elija. Rol nuevo de solo consulta (no cambia el tablero) y botón Reporte OC y S3 (también para el maestro) |
 | — | Tablero costo de mantenimiento vs km (048) | Solo el maestro; el mismo HTML con los mismos cálculos; los datos en la base y no dentro del archivo |
 | — | Conteo formal 04/12/2026 e inhabilitar códigos (051) | Los saldos contados entran con fecha del conteo, antes de los movimientos del 05/12; los códigos no se borran: se inhabilitan y quedan en rojo |

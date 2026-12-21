@@ -16,6 +16,7 @@ import MiPerfil from './paginas/MiPerfil'
 import Ordenes from './paginas/Ordenes'
 import NuevaOrden from './paginas/NuevaOrden'
 import OrdenDetalle from './paginas/OrdenDetalle'
+import Protector from './components/Protector'
 import Ambiente from './paginas/Ambiente'
 import MisTrabajos from './paginas/MisTrabajos'
 import Inventarios from './paginas/Inventarios'
@@ -147,6 +148,7 @@ export default function App() {
 
         {/* ESPACIO DE TRABAJO */}
         <main className="flex-1 min-w-0 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200" key={loc.pathname.split('/')[1]}>
+          <Protector key={loc.pathname}>
           {/* El supervisor de montacarguistas solo asigna operadores (064): cualquier otra pantalla lo lleva a Montacargas */}
           {perfil.rol === 'supervisor_montacargas' && !['montacargas', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/montacargas" replace /> :
           /* El analista de información solo ve el tablero de costo por km (086) */
@@ -207,6 +209,7 @@ export default function App() {
             <Route path="/costo-km" element={perfil.rol === 'maestro' || perfil.rol === 'analista' ? <CostoKm /> : <Navigate to={inicio} replace />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
           </Routes>}
+          </Protector>
         </main>
         {cuenta && <MiCuenta onCerrar={() => setCuenta(false)} />}
         <ListasMoviles />
