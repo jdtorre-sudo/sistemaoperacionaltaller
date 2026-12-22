@@ -57,7 +57,8 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 justify-between">
         <p className="text-xs text-slate-500">Trabajos enviados a talleres externos. Se aprueban hasta <b>{semana?.lim ?? 2} por semana</b> y hasta <b>{fM(semana?.monto ?? 300)}</b> por el supervisor; lo demás lo aprueba el maestro.
-          {semana && <> Esta semana van <b className={semana.n >= semana.lim ? 'text-industrial-red' : ''}>{semana.n} de {semana.lim}</b>.</>}</p>
+          {semana && <> Esta semana van <b className={semana.n >= semana.lim ? 'text-industrial-red' : ''}>{semana.n} de {semana.lim}</b>.</>}
+          <span className="block mt-1" data-terceros-informativo>No impiden cerrar la OT: la OC, las fechas y la factura se llenan en <b>Seguimiento</b> cuando se tengan, aunque la OT ya esté cerrada.</span></p>
         {opera && <button type="button" className="btn-rojo" onClick={() => setForm(null)}><i className="fa-solid fa-plus" />Enviar trabajo a tercero</button>}
       </div>
       {lineas && !lineas.length && <p className="text-xs text-slate-400 font-semibold">Sin trabajos de terceros.</p>}
@@ -75,7 +76,7 @@ export function SegmentoTerceros({ ot, cerrada, trabajos, cat, onCambio }: { ot:
               <span className="flex-1" />
               {opera && !l.anulado && l.estado === 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setCotizar(l)}><i className="fa-solid fa-plus" />Cotización</button>}
               {(opera || tiene('compras')) && !l.anulado && l.estado === 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setInvitar(l)}><i className="fa-solid fa-paper-plane" />Invitar proveedores</button>}
-              {opera && !l.anulado && l.estado !== 'cotizando' && <button type="button" className="btn-gris !py-1" onClick={() => setSeguir(l)}><i className="fa-solid fa-truck-arrow-right" />Seguimiento</button>}
+              {tiene('operar_ot') && !ot.anulado && !l.anulado && l.estado !== 'cotizando' && <button type="button" className="btn-gris !py-1" data-seguimiento-tercero={l.numero_linea} onClick={() => setSeguir(l)}><i className="fa-solid fa-truck-arrow-right" />Seguimiento</button>}
               {opera && !l.anulado && <button type="button" className="btn-gris !py-1" title="Editar" onClick={() => setForm(l)}><i className="fa-solid fa-pen" /></button>}
             </div>
             {l.cotizaciones.length > 0 && (

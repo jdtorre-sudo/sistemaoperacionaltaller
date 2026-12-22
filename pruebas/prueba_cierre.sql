@@ -79,6 +79,14 @@ select bool_and((x->>'ok')::boolean) as todas_ok from jsonb_array_elements(condi
   \echo 'FALLA: el acta debería ser opcional'
   select 1/0;
 \endif
+-- 092: un tercero sin terminar (cotizando) ya no impide cerrar
+select guardar_tercero(jsonb_build_object('orden_trabajo_id',:'ot','descripcion','Pintura de compuerta','taller','mecanica')) as t5 \gset
+select bool_and((x->>'ok')::boolean) as todas_ok_092 from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x \gset
+\if :todas_ok_092
+\else
+  \echo 'FALLA: los terceros deberían ser informativos (092)'
+  select 1/0;
+\endif
 \set ON_ERROR_STOP 0
 \echo '--- ESPERADO: km de salida menor al de ingreso'
 select registrar_acta_entrega(jsonb_build_object('orden_trabajo_id',:'ot','km_salida',100,'combustible','F','recibe_nombre','JUAN','firma_recibe','data:image/png;base64,AAA','firma_entrega','data:image/png;base64,BBB'));
@@ -94,6 +102,8 @@ select jsonb_array_length(tiempos_estado_ot(:'ot')) > 0 as tiempos;
 \set ON_ERROR_STOP 0
 select guardar_tercero(jsonb_build_object('orden_trabajo_id',:'ot','descripcion','x','taller','mecanica'));
 \set ON_ERROR_STOP 1
+-- 092: con la OT cerrada sí se completa el seguimiento (la factura llega después)
+select seguimiento_tercero(:'t3', '{"fecha_salida":"2026-11-21","fecha_retorno":"2026-11-22","factura_numero":"F-092","factura_valor":50}'::jsonb) as facturado_con_ot_cerrada;
 
 -- ===== Costos
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
