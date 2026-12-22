@@ -9,7 +9,8 @@ import { useFiltroUrl } from '../lib/navegacion'
 import { useSesion } from '../lib/sesion'
 import { supabase } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
-import { COMBUSTIBLE, fecha, fechaHora, hoyISO, uuid } from '../lib/formato'
+import { COMBUSTIBLE, ESTADOS_VEHICULO, fecha, fechaHora, hoyISO, uuid } from '../lib/formato'
+import { exportarExcel, type Seccion } from '../lib/tableros'
 import { rpc } from '../lib/personal'
 import { leerLista } from '../lib/ot'
 import { borrarBorrador, guardarBorrador, leerBorrador } from '../lib/cola'
@@ -62,7 +63,9 @@ export default function Cuadrilla() {
         <Tarjeta k="Listas para asignación" v={listas.length} s="revisadas, sin chofer" tono="ok" />
         <Tarjeta k="Revisadas hoy" v={revs.filter(r => String(r.fecha_hora).slice(0, 10) === hoyISO()).length} s={`${revs.filter(r => String(r.fecha_hora).slice(0, 10) === hoyISO() && r.resultado === 'no_apta').length} no aptas → parados`} />
       </div>}
-      <ChipsFiltro opciones={[['camiones', 'Camiones'], ['recorridos', 'Recorridos'], ['atacar', `Por atacar (${pend.length})`], ['listas', `Listas para asignación (${listas.length})`], ['revisiones', 'Revisiones']]} valor={ver} onChange={setVer} />
+      <ChipsFiltro opciones={[['camiones', 'Camiones'], ['recorridos', 'Recorridos'], ['atacar', `Por atacar (${pend.length})`], ['listas', `Listas para asignación (${listas.length})`], ['revisiones', 'Revisiones'], ['bitacora', 'Bitácora del día']]} valor={ver} onChange={setVer} />
+
+      {ver === 'bitacora' && <Bitacora />}
 
       {ver === 'camiones' && <TableroCamiones jefe={jefe} recarga={recarga} onRevisar={setRevisar} onArmar={ids => setArmar(ids)} />}
 
@@ -205,5 +208,66 @@ function RevisionCuadrilla({ vehiculo_id, codigo, recorrido_id, onCerrar, onList
       </div>}
       {msg.vista}
     </Modal>
+  )
+}
+
+// ======================================================================= 091: bitácora diaria
+const NOMBRE_ESTADO_VEH = Object.fromEntries(ESTADOS_VEHICULO.map(e => [e.k, e.n])) as Record<string, string>
+const nEstado = (e?: string | null) => e ? NOMBRE_ESTADO_VEH[e] || e : '—'
+const TONO_ESTADO: Record<string, 'ok' | 'alerta' | 'mal' | 'info' | 'neutro'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta' }
+
+/** Lista del día: cada revisión de la cuadrilla y cada cambio de estado de una unidad, con quién lo hizo. */
+function Bitacora() {
+  const [dia, setDia] = useState(hoyISO())
+  const [filas, setFilas] = useState<R[] | null>(null)
+  const [tipo, setTipo] = useState('')
+  const [quien, setQuien] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setFilas(null); setError('')
+    supabase.rpc('cuadrilla_bitacora', { p_fecha: dia }).then(r => { if (r.error) { setError(r.error.message); setFilas([]) } else setFilas((r.data || []) as R[]) })
+  }, [dia])
+  const usuarios = useMemo(() => [...new Set((filas || []).map(f => f.usuario as string))].sort(), [filas])
+  const vis = (filas || []).filter(f => (!tipo || f.tipo === tipo) && (!quien || f.usuario === quien))
+  const porUsuario = usuarios.map(u => { const l = (filas || []).filter(f => f.usuario === u)
+    return { u, rev: l.filter(f => f.tipo === 'revision').length, est: l.filter(f => f.tipo === 'estado').length, unidades: new Set(l.map(f => f.codigo)).size } })
+  const hora = (h: string) => new Date(h).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit', hour12: false })
+  const sec = (): Seccion[] => [
+    { titulo: 'Por usuario', cab: ['Usuario', 'Revisiones', 'Cambios de estado', 'Unidades'], num: [1, 2, 3], filas: porUsuario.map(x => [x.u, x.rev, x.est, x.unidades]) },
+    { titulo: 'Bitácora', cab: ['Hora', 'Qué', 'Unidad', 'Placa', 'Resultado de la revisión', 'Estado anterior', 'Estado de la unidad', 'Detalle', 'Usuario'],
+      filas: vis.map(f => [hora(f.hora), f.tipo === 'revision' ? 'Revisión' : 'Cambio de estado', f.codigo, f.placa || '', f.resultado ? RES[f.resultado]?.[0] || f.resultado : '', f.tipo === 'estado' ? nEstado(f.estado_anterior) : '', nEstado(f.estado), f.detalle || '', f.usuario]) }]
+  return (
+    <div className="space-y-3" data-bitacora>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="date" className="campo-texto w-auto !py-1.5" aria-label="Día" value={dia} max={hoyISO()} onChange={e => e.target.value && setDia(e.target.value)} />
+        <button type="button" className="btn-gris py-1.5" onClick={() => { const d = new Date(dia + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); setDia(d.toISOString().slice(0, 10)) }}><i className="fa-solid fa-chevron-left" />Día anterior</button>
+        {dia !== hoyISO() && <button type="button" className="btn-gris py-1.5" onClick={() => setDia(hoyISO())}>Hoy</button>}
+        <ChipsFiltro opciones={[['', 'Todo'], ['revision', 'Revisiones'], ['estado', 'Cambios de estado']]} valor={tipo} onChange={setTipo} />
+        <select className="campo-texto w-auto !py-1.5" aria-label="Usuario" value={quien} onChange={e => setQuien(e.target.value)}>
+          <option value="">Todos los usuarios</option>{usuarios.map(u => <option key={u} value={u}>{u}</option>)}</select>
+        <span className="flex-1" />
+        <button type="button" className="btn-gris py-1.5" disabled={!filas?.length} onClick={() => exportarExcel(`bitacora_cuadrilla_${dia}`, 'BITÁCORA DE LA CUADRILLA', fecha(dia + 'T12:00:00'), [['Movimientos', vis.length]], sec())}><i className="fa-solid fa-file-excel" />Excel</button>
+      </div>
+      <p className="text-xs text-slate-500">Todo lo que pasó con las unidades el {fecha(dia + 'T12:00:00')}: quién revisó cada carro y en qué estado quedó, y cada cambio de estado (activo, disponible, parado…) con el usuario que lo hizo. «Sistema» son los cambios automáticos.</p>
+      {error && <Aviso tipo="mal">{error}</Aviso>}
+      {!filas ? <Cargando /> : !filas.length ? <Aviso tipo="info">No hubo revisiones ni cambios de estado ese día.</Aviso> : <>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" data-bitacora-usuarios>
+          {porUsuario.map(x => <button key={x.u} type="button" onClick={() => setQuien(quien === x.u ? '' : x.u)} className={'text-left rounded-2xl border p-3 ' + (quien === x.u ? 'border-industrial-navy ring-2 ring-industrial-navy bg-white' : 'border-slate-200 bg-white')} data-usuario-bitacora={x.u}>
+            <div className="text-xs font-extrabold text-industrial-navy truncate"><i className="fa-solid fa-user mr-1" />{x.u}</div>
+            <div className="text-[11px] text-slate-500"><b className="text-slate-800">{x.rev}</b> revisiones · <b className="text-slate-800">{x.est}</b> cambios · {x.unidades} unidades</div></button>)}
+        </div>
+        <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
+          <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Hora</th><th className="p-2 text-left">Qué</th><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Resultado / cambio</th><th className="p-2 text-left">Estado de la unidad</th><th className="p-2 text-left">Detalle</th><th className="p-2 text-left">Usuario</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">{vis.map((f, i) => <tr key={i} data-fila-bitacora={f.codigo} data-tipo={f.tipo}>
+            <td className="p-2 font-mono">{hora(f.hora)}</td>
+            <td className="p-2">{f.tipo === 'revision' ? <span className="font-bold text-industrial-blue"><i className="fa-solid fa-clipboard-check mr-1" />Revisión</span> : <span className="font-bold text-slate-600"><i className="fa-solid fa-right-left mr-1" />Cambio de estado</span>}</td>
+            <td className="p-2"><Link className="font-bold text-industrial-blue" to={`/flota/${f.vehiculo_id}`}>{f.codigo}</Link> <span className="text-slate-400">{f.placa}</span></td>
+            <td className="p-2">{f.tipo === 'revision' ? (RES[f.resultado] ? <Pildora tipo={RES[f.resultado][1]}>{RES[f.resultado][0]}</Pildora> : f.resultado) : f.estado_anterior ? <span>{nEstado(f.estado_anterior)} <i className="fa-solid fa-arrow-right text-slate-400 mx-1" /></span> : <span className="text-slate-400">Primer estado registrado</span>}</td>
+            <td className="p-2"><Pildora tipo={TONO_ESTADO[f.estado] || 'neutro'}>{nEstado(f.estado)}</Pildora></td>
+            <td className="p-2 text-slate-600">{f.detalle}</td>
+            <td className="p-2 font-semibold">{f.usuario}</td></tr>)}
+            {!vis.length && <tr><td colSpan={7} className="p-4 text-center text-slate-400">Nada con ese filtro.</td></tr>}</tbody></table></div>
+      </>}
+    </div>
   )
 }

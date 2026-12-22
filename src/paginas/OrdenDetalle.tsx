@@ -112,7 +112,7 @@ export default function OrdenDetalle() {
   const PESTANAS: { k: string; n: string; i: string; c?: number | string; alerta?: boolean; si?: boolean }[] = [
     { k: '1', n: 'Datos', i: 'fa-truck-front' },
     { k: 'RC', n: 'Rescate', i: 'fa-truck-medical', si: ot.motivo_ingreso === 'rescate' },
-    { k: 'S', n: 'Solicitudes y hallazgos', i: 'fa-comment-dots', c: sols.length + hall.length || undefined, alerta: pendSol + pendHall > 0 },
+    { k: 'S', n: 'Solicitudes y hallazgos', i: 'fa-comment-dots', c: sols.length + hall.length || undefined },   // 091: informativo, no alerta
     { k: 'MO', n: 'Mano de obra', i: 'fa-screwdriver-wrench', c: activos.length || undefined, alerta: activos.some(t => t.estado === 'pendiente' || t.estado === 'en_proceso') },
     { k: '6', n: 'Repuestos', i: 'fa-boxes-stacked' },
     { k: '7', n: 'Terceros', i: 'fa-handshake' },
@@ -200,7 +200,7 @@ export default function OrdenDetalle() {
           </div>
         ) : (
           <div className="lg:w-56 bg-white border border-slate-300 rounded-lg p-2 text-xs self-start w-full" data-resumen-ot>
-            {([['Trabajos', activos.length], ['Terminados', activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').length], ['Del chofer por atender', pendSol], ['Hallazgos por atender', pendHall]] as [string, number][]).map(([k, v]) =>
+            {([['Trabajos', activos.length], ['Terminados', activos.filter(t => t.estado === 'terminado' || t.estado === 'cerrado').length], ['Del chofer sin trabajo', pendSol], ['Hallazgos sin trabajo', pendHall]] as [string, number][]).map(([k, v]) =>
               <div key={k} className="flex justify-between py-0.5"><span className="text-slate-500">{k}</span><b>{v}</b></div>)}
           </div>
         )}
@@ -257,6 +257,7 @@ export default function OrdenDetalle() {
 
       {actual === 'S' && <>
         <div className="space-y-2" data-chofer><p className="text-[11px] font-black uppercase tracking-wider text-slate-500"><i className="fa-solid fa-comment-dots mr-1" />Lo que dice el chofer</p>
+        {sols.length > 0 && <p className="text-[11px] text-slate-500" data-solicitudes-informativas>Es <b>informativo</b>: sirve para saber todo lo que reportó el chofer. No hace falta ponerle un trabajo a cada línea para cerrar la OT (por ejemplo, presión baja de llanta). Asigne trabajo solo a lo que el taller sí va a hacer.</p>}
         {!sols.length && <p className="text-slate-400 italic text-xs">El chofer no reportó novedades.</p>}
         <div className="space-y-2">
           {sols.map(s => {
@@ -266,7 +267,7 @@ export default function OrdenDetalle() {
                 <span className="font-mono text-slate-400">#{s.numero_linea}</span>
                 <div className="flex-1"><p className="font-bold text-slate-800">{s.descripcion}</p>
                   <p className="text-[11px] text-slate-500">Sugerido: {nombreTaller(s.taller_sugerido)}{trabs.length ? ` · ${trabs.length} trabajo(s): ${trabs.map(t => `#${t.numero_linea} ${t.intervencion_nombre}`).join(', ')}` : ''}{s.motivo ? ` · Motivo: ${s.motivo}` : ''}{s.comentario ? ` — ${s.comentario}` : ''}</p></div>
-                <Pildora tipo={s.estado === 'atendida' ? 'ok' : s.estado === 'pendiente' ? 'alerta' : 'neutro'}>{ESTADOS_SOLICITUD[s.estado]}</Pildora>
+                <Pildora tipo={s.estado === 'atendida' ? 'ok' : 'neutro'}>{s.estado === 'pendiente' ? 'Informativa' : ESTADOS_SOLICITUD[s.estado]}</Pildora>
                 {puede && s.estado === 'pendiente' && <div className="flex gap-1">
                   <button type="button" className="btn-azul py-1.5 px-2.5" data-atender={s.numero_linea} onClick={() => setAgregar({ taller: s.taller_sugerido as Taller, solicitud_id: s.id, texto: `#${s.numero_linea} ${s.descripcion}` })}>Asignar trabajo</button>
                   <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ cerrarSol: { id: s.id, estado: 'no_realizada' } })}>No realizada</button>
@@ -292,7 +293,7 @@ export default function OrdenDetalle() {
               <span className="font-mono text-slate-400">#{h.numero_linea}</span>
               <div className="flex-1"><p className="font-bold text-slate-800">{h.descripcion}</p>
                 <p className="text-[11px] text-slate-500">{nombreTaller(h.taller)}{activos.some(t => t.hallazgo_id === h.id) ? ` · trabajo(s): ${activos.filter(t => t.hallazgo_id === h.id).map(t => '#' + t.numero_linea).join(', ')}` : ''}{h.motivo ? ` · Motivo: ${h.motivo}` : ''}</p></div>
-              <Pildora tipo={h.estado === 'aprobado' ? 'ok' : h.estado === 'pendiente' ? 'alerta' : 'neutro'}>{ESTADOS_HALLAZGO[h.estado]}</Pildora>
+              <Pildora tipo={h.estado === 'aprobado' ? 'ok' : 'neutro'}>{h.estado === 'pendiente' ? 'Informativo' : ESTADOS_HALLAZGO[h.estado]}</Pildora>
               {puede && h.estado === 'pendiente' && <div className="flex gap-1">
                 <button type="button" className="btn-azul py-1.5 px-2.5" data-registrar-hallazgo={h.numero_linea} onClick={() => setAgregar({ taller: h.taller as Taller, hallazgo_id: h.id, texto: `Hallazgo #${h.numero_linea} ${h.descripcion}` })}>Asignar trabajo</button>
                 <button className="btn-gris py-1.5 px-2.5" onClick={() => setModal({ descartarH: h.id })}>Descartar</button>

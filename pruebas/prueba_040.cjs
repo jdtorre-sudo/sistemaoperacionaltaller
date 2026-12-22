@@ -23,7 +23,7 @@ async function salir(p) { await p.evaluate(() => { localStorage.clear(); session
   await pc.screenshot({ path: '/tmp/capturas_040_nueva.png', fullPage: true })
   await pc.click('button:has-text("Abrir orden de trabajo")'); await pc.waitForSelector('[data-segmento="1"]'); await pc.click('[data-tab="S"]'); await pc.waitForSelector('[data-segmento="S"]')
   ok(await pc.locator('[data-segmento="S"] [data-chofer] >> text=No frena bien').count() === 1 && await pc.locator('[data-segmento="S"] [data-hallazgos] >> text=Llanta delantera lisa').count() === 1, 'la recepción muestra lo del chofer y los hallazgos juntos')
-  ok(await pc.locator('[data-segmento="S"] >> text=Por atender').count() >= 1 && await pc.locator('text=Aprobar y registrar').count() === 0, 'el hallazgo queda por atender, sin aprobación')
+  ok(await pc.locator('[data-segmento="S"] >> text=Informativo').count() >= 1 && await pc.locator('text=Aprobar y registrar').count() === 0, 'el hallazgo queda como informativo (por atender), sin aprobación')
   ok(await pc.locator('[data-segmento="2"], [data-segmento="3"]').count() === 0, 'ya no hay partes 2 y 3 separadas')
   await pc.screenshot({ path: '/tmp/capturas_040_ot.png', fullPage: true })
   // 2. El técnico asignado anota un hallazgo

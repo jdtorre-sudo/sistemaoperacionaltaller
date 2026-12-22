@@ -186,7 +186,7 @@ function Resultado({ item, tipo, reiniciar }: { item: ItemCola; tipo: Tipo; rein
           <Link className="boton" to="/pendientes">Ver pendientes por enviar</Link>
         </>
       )}
-      <Link className="boton secundario" to="/actas">Ver todas las actas</Link>
+      <Link className="boton secundario" to="/actas/historial">Ver todas las actas</Link>
       <button className="boton secundario" onClick={reiniciar}>Registrar otra acta de {tipo === 'recepcion' ? 'recepción' : 'entrega'}</button>
     </div>
   )

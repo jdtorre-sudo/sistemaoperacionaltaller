@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 090. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 091. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -3199,6 +3199,9 @@ Solicitudes de flota (073): turnos del sistema SID (inspección visual reprobada
 | `reagendado_veces` | integer | sí | Cuántas veces el turno programado se pasó a otro día (090). |
 | `reagendado_en` | timestamptz | no | Cuándo se pasó a otro día por última vez (090). |
 | `hora_anterior` | timestamptz | no | Hora que tenía antes del último cambio de día (090). |
+| `acta_resuelta_en` | timestamptz | no | Cuándo el controlista marcó a mano la solicitud de acta como atendida (091). |
+| `acta_resuelta_por` | uuid | no |  |
+| `acta_nota` | text | no | Nota del controlista al marcar la solicitud de acta como atendida (091). |
 
 ## sistemas
 

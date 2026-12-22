@@ -134,7 +134,7 @@ export default function ActaNueva() {
     <section className="space-y-5 max-w-5xl">
       <TituloSeccion icono={rec ? 'fa-truck-ramp-box' : 'fa-key'} titulo={titulo}
         subtitulo={rec ? 'El chofer deja la unidad: se revisa y se compara con la última entrega. Lo que falte o empeore queda como novedad del chofer.' : 'El chofer recibe la unidad y queda a su cargo: esta acta es la constancia de cómo se le entregó.'}>
-        <Link to="/actas" className="btn-gris"><i className="fa-solid fa-list" />Actas</Link>
+        <Link to="/actas/historial" className="btn-gris"><i className="fa-solid fa-list" />Actas</Link>
       </TituloSeccion>
       <div className="flex flex-wrap gap-1">{PASOS.map((p, i) => (
         <button type="button" key={p} onClick={() => i + 1 < b.paso && cambiar({ paso: i + 1 })}
@@ -244,10 +244,10 @@ function Resultado({ item, tipo, reiniciar }: { item: ItemCola; tipo: Tipo; rein
             {r.ot_numero && <> Los daños y llantas quedaron como hallazgos en la <b>{r.ot_numero}</b>.</>}</Aviso>
         ) : r.referencia ? <Aviso tipo="ok">Sin novedades frente a la entrega {r.referencia}.</Aviso> : null)}
         <div className="flex flex-wrap gap-2"><Link className="btn-rojo" to={`/actas/ver/${tipo}/${r.acta_id}`}><i className="fa-solid fa-file-lines" />Ver el acta, PDF y enviar al chofer</Link>
-          <button type="button" className="btn-gris" onClick={reiniciar}>Hacer otra {tipo === 'recepcion' ? 'recepción' : 'entrega'}</button><Link className="btn-gris" to="/actas">Todas las actas</Link></div>
+          <button type="button" className="btn-gris" onClick={reiniciar}>Hacer otra {tipo === 'recepcion' ? 'recepción' : 'entrega'}</button><Link className="btn-gris" to="/actas/historial">Todas las actas</Link></div>
       </> : <>
         <Aviso tipo={sinRed ? 'alerta' : 'mal'}>{sinRed ? <>El acta de {item.descripcion} quedó <b>guardada en este equipo</b>. Se enviará sola cuando haya señal y ahí recibirá su número.</> : <>No se pudo registrar el acta: <b>{item.error}</b></>}</Aviso>
-        <div className="flex gap-2"><button type="button" className="btn-gris" onClick={reiniciar}>Hacer otra acta</button><Link className="btn-gris" to="/actas">Todas las actas</Link></div>
+        <div className="flex gap-2"><button type="button" className="btn-gris" onClick={reiniciar}>Hacer otra acta</button><Link className="btn-gris" to="/actas/historial">Todas las actas</Link></div>
       </>}
     </section>
   )

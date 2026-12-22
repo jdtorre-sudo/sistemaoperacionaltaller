@@ -89,3 +89,25 @@ export function ambienteOT(rol: string | undefined, tiene: (p: 'montacargas') =>
   if ((rol === 'supervisor' || rol === 'lider_taller') && !tiene('montacargas')) return 'camiones'
   return 'todos'
 }
+
+// ===================================================================== 091: OT de día o de noche y filtro por fecha
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** Fecha (AAAA-MM-DD) y hora en Ecuador de un instante. */
+export function fechaHoraEcuador(t: string | number | Date) {
+  const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'America/Guayaquil' }))
+  return { fecha: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, h: d.getHours() }
+}
+/** La OT es de noche si se abrió desde la hora de inicio de la noche (parámetro, 19) o antes de las 6:00. */
+export const turnoOT = (apertura: string, horaNoche = 19): 'dia' | 'noche' => { const h = fechaHoraEcuador(apertura).h; return h >= horaNoche || h < 6 ? 'noche' : 'dia' }
+const masDias = (f: string, n: number) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+export const PERIODOS_OT = [['', 'Todas las fechas'], ['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7d', 'Últimos 7 días'], ['mes', 'Este mes'], ['rango', 'Elegir fechas']] as [string, string][]
+/** Desde y hasta (fechas de Ecuador, inclusive) de un periodo del filtro. Vacío = sin filtro. */
+export function rangoPeriodoOT(p: string, desde = '', hasta = ''): [string, string] | null {
+  const hoy = fechaHoraEcuador(Date.now()).fecha
+  if (p === 'hoy') return [hoy, hoy]
+  if (p === 'ayer') { const a = masDias(hoy, -1); return [a, a] }
+  if (p === '7d') return [masDias(hoy, -6), hoy]
+  if (p === 'mes') return [hoy.slice(0, 8) + '01', hoy]
+  if (p === 'rango' && (desde || hasta)) return [desde || '2000-01-01', hasta || hoy]
+  return null
+}

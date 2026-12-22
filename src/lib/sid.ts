@@ -11,6 +11,8 @@ export type TurnoSid = {
   orden_trabajo_id: string | null; ot_numero: string | null; ot_estado: string | null; ot_abierta_id: string | null; ot_abierta_numero: string | null
   avisos_pendientes: number; ultimo_error: string | null; recibido_en: string; turno?: 'dia' | 'noche'
   reagendado_veces?: number; reagendado_en?: string | null; hora_anterior?: string | null; cambiado_en?: string | null   // 090
+  para_acta?: 'liberado' | 'mantenimiento' | null; acta_resuelta?: boolean; acta_numero?: string | null; acta_tipo?: 'entrega' | 'recepcion' | null   // 091
+  acta_id?: string | null; acta_resuelta_en?: string | null; acta_nota?: string | null; acta_resuelta_por?: string | null; orden_inspeccion?: number | null
 }
 
 export const ESTADOS_SID: Record<string, { n: string; tono: 'info' | 'ok' | 'alerta' | 'mal' | 'neutro' }> = {
@@ -44,13 +46,26 @@ export function enlaceWaTexto(telefono: string | null | undefined, texto: string
 }
 const fechaLarga = (t: string) => new Date(t).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 
-/** Mensaje al chofer cuando se le aprueba el turno (076). */
-export function mensajeTurno(ts: Pick<TurnoSid, 'chofer_nombre' | 'vehiculo_codigo' | 'movil_codigo' | 'hora_programada' | 'turno' | 'fallas' | 'observacion'>[]) {
+/** Mensaje al chofer cuando se le aprueba el turno (076). Si se cambió la hora (090), dice de cuándo a cuándo. */
+export function mensajeTurno(ts: Pick<TurnoSid, 'chofer_nombre' | 'vehiculo_codigo' | 'movil_codigo' | 'hora_programada' | 'turno' | 'fallas' | 'observacion'>[], antes?: string | null) {
   const t = ts[0]
   const fallas = [...new Set(ts.flatMap(x => x.fallas))]
+  const cambio = antes && t.hora_programada && antes !== t.hora_programada
   return [`Hola ${t.chofer_nombre || ''}`.trim() + ',',
-    `la unidad ${t.vehiculo_codigo || t.movil_codigo} tiene turno en el taller Distrilógico el ${t.hora_programada ? fechaLarga(t.hora_programada) : ''}${t.turno === 'noche' ? ' (turno nocturno)' : ''}.`,
+    cambio
+      ? `su turno en el taller Distrilógico para la unidad ${t.vehiculo_codigo || t.movil_codigo} se cambió del ${fechaLarga(antes!)} al ${fechaLarga(t.hora_programada!)}${t.turno === 'noche' ? ' (turno nocturno)' : ''}.`
+      : `la unidad ${t.vehiculo_codigo || t.movil_codigo} tiene turno en el taller Distrilógico el ${t.hora_programada ? fechaLarga(t.hora_programada) : ''}${t.turno === 'noche' ? ' (turno nocturno)' : ''}.`,
     fallas.length ? `Se revisará: ${fallas.join(', ')}.` : '',
     t.observacion ? `Nota: ${t.observacion}` : '',
     'Por favor llegue puntual con la unidad.'].filter(Boolean).join('\n')
+}
+
+/** Mensaje al chofer cuando el taller rechaza la solicitud de turno (090). */
+export function mensajeRechazo(ts: Pick<TurnoSid, 'chofer_nombre' | 'vehiculo_codigo' | 'movil_codigo' | 'fallas' | 'rechazo_motivo'>[]) {
+  const t = ts[0]
+  const fallas = [...new Set(ts.flatMap(x => x.fallas))]
+  return [`Hola ${t.chofer_nombre || ''}`.trim() + ',',
+    `el taller Distrilógico no aceptó la solicitud de turno de la unidad ${t.vehiculo_codigo || t.movil_codigo}${fallas.length ? ` (${fallas.join(', ')})` : ''}.`,
+    t.rechazo_motivo ? `Motivo: ${t.rechazo_motivo}` : '',
+    'Si tiene dudas, comuníquese con el taller.'].filter(Boolean).join('\n')
 }

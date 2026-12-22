@@ -8,7 +8,7 @@ import { useSesion } from '../lib/sesion'
 import { useFiltroUrl } from '../lib/navegacion'
 import { fechaHora } from '../lib/formato'
 import { norm } from '../lib/inventario'
-import { ESTADOS_SID, ORIGEN_SID, enlaceWaTexto, mensajeTurno, sincronizarSid, type TurnoSid } from '../lib/sid'
+import { ESTADOS_SID, ORIGEN_SID, enlaceWaTexto, mensajeTurno, mensajeRechazo, sincronizarSid, type TurnoSid } from '../lib/sid'
 import { Aviso, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 import TableroTurnos, { type GrupoTurno } from '../components/TableroTurnos'
@@ -38,7 +38,7 @@ export default function SolicitudesFlota() {
   const [foto, setFoto] = useState<string | null>(null)
   const [turno, setTurno] = useState<'dia' | 'noche'>('dia')
   const [cupos, setCupos] = useState<any[]>([])
-  const [avisar, setAvisar] = useState<TurnoSid[] | null>(null)   // 076: después de programar, avisar al chofer por WhatsApp
+  const [avisar, setAvisar] = useState<null | { ts: TurnoSid[]; rechazo?: boolean; antes?: Record<string, string> }>(null)   // 076/090: después de programar, reagendar o rechazar, avisar al chofer por WhatsApp
   const leerCupos = () => { void supabase.rpc('sid_cupos', { p_desde: null, p_dias: 14 }).then(({ data }) => setCupos((data || []) as any[])) }
 
   async function cargar() {
@@ -65,7 +65,9 @@ export default function SolicitudesFlota() {
   }, [])
 
   const t = norm(q)
-  const vis = useMemo(() => (filas || []).filter(f =>
+  // 091: las de «chofer liberado» son solo para actas: se atienden en el módulo de Actas, no en el taller
+  const soloActas = (filas || []).filter(f => f.para_acta === 'liberado' && ['nuevo', 'programado'].includes(f.estado) && !f.acta_resuelta).length
+  const vis = useMemo(() => (filas || []).filter(f => f.para_acta !== 'liberado' &&
     (vista === 'tablero' || (vista === 'atender' ? ['nuevo', 'programado'].includes(f.estado) : vista === 'en_ot' ? f.estado === 'en_ot' : ['cerrado', 'rechazado', 'cancelado'].includes(f.estado))) &&
     (!t || norm(`${f.vehiculo_codigo || ''} ${f.movil_codigo || ''} ${f.movil_placa || ''} ${f.chofer_nombre || ''} ${f.fallas.join(' ')} ${f.motivo || ''} ${f.sid_id}`).includes(t))), [filas, vista, t])
   const grupos = useMemo(() => {
@@ -73,7 +75,7 @@ export default function SolicitudesFlota() {
     for (const f of vis) { const k = f.vehiculo_id || `?${f.movil_codigo || f.movil_placa}`; m.set(k, [...(m.get(k) || []), f]) }
     return [...m.values()]
   }, [vis])
-  const cuenta = (e: string[]) => (filas || []).filter(f => e.includes(f.estado)).length
+  const cuenta = (e: string[]) => (filas || []).filter(f => f.para_acta !== 'liberado' && e.includes(f.estado)).length
 
   async function hacer(fn: () => Promise<unknown>, listo: string) {
     setOcupado(true); msg.limpiar()
@@ -82,16 +84,22 @@ export default function SolicitudesFlota() {
   }
   async function programar(ids: string[], iso = new Date(hora).toISOString(), tu = turno, obs: string | null = texto || null) {
     setOcupado(true); msg.limpiar()
+    // 090: hora que tenía cada turno antes, para que el mensaje diga «se cambió de … a …»
+    const antes = Object.fromEntries((filas || []).filter(f => ids.includes(f.id) && f.estado === 'programado' && f.hora_programada).map(f => [f.id, f.hora_programada!]))
     try {
       ok(await supabase.rpc('sid_programar', { p_ids: ids, p_hora: iso, p_observacion: obs, p_turno: tu }))
       toast('Turno programado', 'Ahora avísele al chofer por WhatsApp.')
       setModal(null); setDetalle(null); setSel([]); setTexto('')
       const { data } = await supabase.from('v_sid_turnos').select('*').in('id', ids)
-      setAvisar((data || []) as TurnoSid[])
+      setAvisar({ ts: (data || []) as TurnoSid[], antes })
       await cargar(); void sincronizarSid({ soloAvisos: true }).then(cargar)
     } catch (e) { msg.mal(mensajeError(e)) } finally { setOcupado(false) }
   }
-  const rechazar = (ids: string[]) => hacer(async () => ok(await supabase.rpc('sid_rechazar', { p_ids: ids, p_motivo: texto })), 'Solicitud rechazada y avisada a SID.')
+  const rechazar = (ids: string[]) => hacer(async () => {
+    ok(await supabase.rpc('sid_rechazar', { p_ids: ids, p_motivo: texto }))
+    const { data } = await supabase.from('v_sid_turnos').select('*').in('id', ids)
+    setAvisar({ ts: (data || []) as TurnoSid[], rechazo: true })   // 090: avisar al chofer el motivo
+  }, 'Solicitud rechazada y avisada a SID.')
   const agregar = (ids: string[], ot: string, num: string) => hacer(async () => ok(await supabase.rpc('sid_agregar_a_ot', { p_ids: ids, p_ot: ot })), `Las fallas se agregaron a la ${num}.`)
   const activar = (a: boolean) => hacer(async () => { ok(await supabase.rpc('sid_activar', { p_activo: a })); if (a) await sincronizarSid({ forzar: true }) }, a ? 'SID conectado.' : 'SID desconectado.')
   const reintentar = (id: number, descartar: boolean) => hacer(async () => ok(await supabase.rpc('sid_reintentar_evento', { p_id: id, p_descartar: descartar })), descartar ? 'Aviso descartado.' : 'Se volverá a mandar.')
@@ -154,6 +162,7 @@ export default function SolicitudesFlota() {
         <ChipsFiltro valor={vista} onChange={v => { setVista(v || 'tablero'); setSel([]) }} opciones={VISTAS.map(v => [v.k, `${v.n} (${cuenta(v.k === 'tablero' || v.k === 'atender' ? ['nuevo', 'programado'] : v.k === 'en_ot' ? ['en_ot'] : ['cerrado', 'rechazado', 'cancelado'])})`] as [string, string])} />
         <input className="campo-texto max-w-xs" placeholder="Buscar unidad, placa, chofer, falla…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
+      {soloActas > 0 && <p className="text-[11px] text-slate-500" data-aviso-solo-actas><i className="fa-solid fa-file-signature mr-1" />{soloActas} solicitud(es) de SID por «chofer liberado» no se muestran aquí: las atienden los controlistas en <Link to="/actas" className="font-bold text-industrial-blue">Actas → Camiones</Link>.</p>}
       {vista === 'tablero' ? <TableroTurnos filas={vis} puede={puede} ocupado={ocupado}
           onProgramar={x => programar(x.ids, x.iso, x.turno, null)}
           onReagendar={ids => { const d = new Date(Date.now() + 864e5); d.setHours(8, 0, 0, 0); setHora(new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)); setTexto(''); setTurno('dia'); leerCupos(); setModal({ tipo: 'programar', ids, reagendar: true }) }}
@@ -194,7 +203,7 @@ export default function SolicitudesFlota() {
         <div data-detalle-turno>{tarjetaGrupo((filas || []).filter(f => detalle.ts.some(t => t.id === f.id)))}</div>
       </Modal>}
       {avisar && <Modal titulo="Avisar al chofer por WhatsApp" icono="fa-comment" onCerrar={() => setAvisar(null)} pie={<button className="btn-gris" onClick={() => setAvisar(null)}>Listo</button>}>
-        <AvisoWhatsApp ts={avisar} />
+        <AvisoWhatsApp ts={avisar.ts} rechazo={avisar.rechazo} antes={avisar.antes} />
       </Modal>}
       {foto && <Modal titulo="Foto de la inspección" icono="fa-image" ancho="max-w-3xl" onCerrar={() => setFoto(null)}><img src={foto} alt="Foto de la inspección" className="w-full rounded-xl" /></Modal>}
     </div>
@@ -208,7 +217,10 @@ function Turno({ f, marcable, marcado, onMarcar, onFoto }: { f: TurnoSid; marcab
       {marcable && <input type="checkbox" className="w-5 h-5 mt-0.5 accent-industrial-blue" checked={marcado} onChange={x => onMarcar(x.target.checked)} aria-label={`Marcar turno ${f.sid_id}`} />}
       <div className="flex-1 min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
+          {f.estado === 'nuevo' && <span data-sin-gestion className="parpadeo bg-industrial-red text-white text-[11px] font-black rounded-full w-5 h-5 grid place-items-center" title="El taller todavía no lo gestiona">!</span>}
           <Pildora tipo={e.tono}>{e.n}</Pildora>
+          {f.orden_inspeccion != null && <Pildora tipo="marino">{f.orden_inspeccion}.º inspección del día</Pildora>}
+          {f.para_acta && <Pildora tipo="info">También va a actas</Pildora>}
           {f.prioridad && <Pildora tipo={TONO_PRIO[f.prioridad] || 'neutro'}>Prioridad {f.prioridad.toLowerCase()}</Pildora>}
           <span className="font-bold text-slate-700">{ORIGEN_SID[f.origen] || f.origen_texto || f.origen}</span>
           {f.puntaje != null && <span className="text-slate-500">· puntaje {f.puntaje}</span>}
@@ -233,10 +245,10 @@ function Turno({ f, marcable, marcado, onMarcar, onFoto }: { f: TurnoSid; marcab
 }
 
 /** 076: mensaje del turno listo para el chofer (uno por unidad). */
-function AvisoWhatsApp({ ts }: { ts: TurnoSid[] }) {
+function AvisoWhatsApp({ ts, rechazo, antes }: { ts: TurnoSid[]; rechazo?: boolean; antes?: Record<string, string> }) {
   const grupos = [...new Map(ts.map(t => [t.vehiculo_id || t.movil_codigo, ts.filter(x => (x.vehiculo_id || x.movil_codigo) === (t.vehiculo_id || t.movil_codigo))])).values()]
   return <div className="space-y-3 text-xs" data-aviso-wa>{grupos.map(g => {
-    const texto = mensajeTurno(g), url = enlaceWaTexto(g[0].chofer_telefono, texto)
+    const texto = rechazo ? mensajeRechazo(g) : mensajeTurno(g, g.map(t => antes?.[t.id]).find(Boolean)), url = enlaceWaTexto(g[0].chofer_telefono, texto)
     return <div key={g[0].id} className="space-y-2">
       <p className="font-bold">{g[0].vehiculo_codigo || g[0].movil_codigo} · {g[0].chofer_nombre || 'sin chofer'}</p>
       <pre className="whitespace-pre-wrap bg-slate-50 border border-slate-200 rounded-xl p-3 font-sans">{texto}</pre>

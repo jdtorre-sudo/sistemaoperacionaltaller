@@ -58,6 +58,9 @@ export function CamionTurno({ g, ahora, chico = false }: { g: GrupoTurno; ahora:
   const fallas = [...new Set(g.ts.flatMap(x => x.fallas))]
   const hora = t.hora_programada ? enEcuador(t.hora_programada) : null
   const chofer = (t.chofer_nombre || '').split(/\s+/).slice(0, 2).join(' ')
+  // 091: número de orden en que se llenó la inspección visual ese día (el menor del grupo)
+  const ords = g.ts.map(x => x.orden_inspeccion).filter((x): x is number => x != null)
+  const orden = ords.length ? Math.min(...ords) : null
   return (
     <div className={'relative pb-2 ' + (chico ? 'w-24' : 'w-[7.5rem]')} title={`${codigo} · ${c.n}${fallas.length ? ' · ' + fallas.join(', ') : ''}`}>
       <div className="flex items-end">
@@ -67,7 +70,7 @@ export function CamionTurno({ g, ahora, chico = false }: { g: GrupoTurno; ahora:
             {hora && t.estado !== 'rechazado' && <span className="text-[9px] font-bold opacity-90">{hora.h}:{p2(hora.m)}</span>}
           </div>
           {!chico && <div className="text-[9px] truncate opacity-90"><i className="fa-solid fa-user mr-0.5" />{chofer || 'sin chofer'}</div>}
-          <div className="text-[9px] truncate font-semibold">{fallas[0] || t.motivo || 'Sin detalle'}{fallas.length > 1 ? ` +${fallas.length - 1}` : ''}</div>
+          <div className="text-[9px] truncate font-semibold">{t.para_acta && <span className="bg-white/90 text-industrial-navy rounded px-0.5 mr-0.5 font-black">ACTA</span>}{fallas[0] || t.motivo || 'Sin detalle'}{fallas.length > 1 ? ` +${fallas.length - 1}` : ''}</div>
           {!chico && t.prioridad && <div className="text-[8px] uppercase font-black opacity-80">{t.prioridad}{t.puntaje != null ? ` · ${t.puntaje} pts` : ''}</div>}
         </div>
         <div className="w-4 h-6 border-2 border-l-0 rounded-tr-lg -ml-px" style={{ background: c.fondo, borderColor: c.borde }}>
@@ -77,6 +80,8 @@ export function CamionTurno({ g, ahora, chico = false }: { g: GrupoTurno; ahora:
       <span className="absolute bottom-0 left-3 w-3.5 h-3.5 rounded-full bg-slate-800 border-2 border-slate-300" />
       <span className="absolute bottom-0 right-2 w-3.5 h-3.5 rounded-full bg-slate-800 border-2 border-slate-300" />
       {g.ts.length > 1 && <span className="absolute -top-1.5 -left-1.5 bg-industrial-navy text-white text-[9px] font-black rounded-full w-4 h-4 grid place-items-center" title={`${g.ts.length} solicitudes`}>{g.ts.length}</span>}
+      {t.estado === 'nuevo' && <span data-sin-gestion className="parpadeo absolute -top-2 -right-1.5 bg-industrial-red text-white text-[11px] font-black rounded-full w-5 h-5 grid place-items-center border-2 border-white shadow" title="El taller todavía no lo gestiona">!</span>}
+      {orden != null && <span data-orden-inspeccion={orden} className="absolute bottom-0 left-1/2 -translate-x-1/2 bg-white text-industrial-navy border border-industrial-navy text-[8px] font-black rounded-full px-1 leading-[12px]" title={`Fue la inspección visual n.º ${orden} del día`}>{orden}.º</span>}
       {g.ts.some(x => x.reagendado_veces) && t.estado === 'programado' && <span className="absolute -top-1.5 -right-1 bg-amber-400 text-slate-900 text-[8px] font-black rounded px-1" title="Se pasó a otro día">REAG.</span>}
     </div>
   )
@@ -238,6 +243,9 @@ export default function TableroTurnos({ filas, puede, ocupado, onProgramar, onRe
       <div className="flex flex-wrap gap-3 text-[11px] text-slate-500" data-leyenda-turnos>
         {[['#dc2626', 'Nueva, prioridad alta'], ['#f59e0b', 'Nueva, prioridad media'], ['#ffffff', 'Nueva'], ['#2563eb', 'Programada'], ['#7c3aed', 'Programada y no llegó'], ['#16a34a', 'Llegó (en OT)'], ['#cbd5e1', 'Rechazada']].map(([c, n]) =>
           <span key={n} className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm border border-slate-400" style={{ background: c }} />{n}</span>)}
+        <span className="flex items-center gap-1"><span className="parpadeo bg-industrial-red text-white text-[9px] font-black rounded-full w-3.5 h-3.5 grid place-items-center">!</span>Sin gestión del taller</span>
+        <span className="flex items-center gap-1"><span className="bg-white text-industrial-navy border border-industrial-navy text-[8px] font-black rounded-full px-1">1.º</span>Orden en que se llenó la inspección visual del día</span>
+        <span className="flex items-center gap-1"><span className="bg-slate-100 text-industrial-navy border rounded px-0.5 text-[8px] font-black">ACTA</span>También va al módulo de actas</span>
       </div>
 
       {drag && <div className="fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-1/2 rotate-3 drop-shadow-xl" style={{ left: drag.x, top: drag.y }} data-arrastrando>

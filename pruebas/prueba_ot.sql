@@ -116,17 +116,15 @@ insert into comentarios_ot (orden_trabajo_id, texto) values (:'ot', 'supervisor'
 \set ON_ERROR_STOP 1
 update ordenes_trabajo set obs_supervisor_soldadura='Revisar escuadra de compuerta' where id=:'ot';
 
--- ===== Cierre: no con trabajos abiertos ni solicitudes pendientes
+-- ===== Cierre: no con trabajos abiertos (las solicitudes del chofer son informativas desde el 091)
 \echo '--- ESPERADO: cerrar con trabajos pendientes'
 \set ON_ERROR_STOP 0
 select cambiar_estado_ot(:'ot','entregado');
 \set ON_ERROR_STOP 1
 update ot_trabajos set estado='terminado' where orden_trabajo_id=:'ot' and numero_linea in (1,2);
 update ot_trabajos set estado='no_realizado', motivo_no_realizado='Sin repuesto en bodega' where orden_trabajo_id=:'ot' and numero_linea=3;
-\echo '--- ESPERADO: línea 3 del chofer sin resolver'
-\set ON_ERROR_STOP 0
-select cambiar_estado_ot(:'ot','entregado');
-\set ON_ERROR_STOP 1
+-- 091: lo del chofer es informativo: una línea sin resolver ya no impide cerrar
+select (x->>'ok')::boolean as chofer_informativa_debe_ser_true from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x where x->>'k' = 'chofer';
 update ot_solicitudes set estado='descartada', motivo='No se encontró la falla' where orden_trabajo_id=:'ot' and numero_linea=3;
 \echo '--- ESPERADO (desde la Fase 4): falta control de calidad y acta; el cierre completo se prueba en prueba_cierre.sql'
 \set ON_ERROR_STOP 0
