@@ -7,7 +7,7 @@ import BuscadorChofer from '../BuscadorChofer'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
-import { COMBUSTIBLE, fechaHora, nombreEstado, nombreResultado, nombreTaller, hm } from '../../lib/formato'
+import { COMBUSTIBLE, fecha, fechaHora, nombreEstado, nombreResultado, nombreTaller, hm } from '../../lib/formato'
 import { horasTxt, tituloOT, type Trabajo } from '../../lib/ot'
 import { fD, fM, fN, pNum } from '../../lib/inventario'
 import { printDoc } from '../../lib/reportesKardex'
@@ -378,6 +378,57 @@ function imprimirActa(ot: R, acta: R, cat: Catalogos, ingreso: FilaChecklist[]) 
     <div style="display:flex;gap:60px;margin-top:30px">${[['Recibe', acta.firma_recibe, acta.recibe_nombre || ''], ['Entrega', acta.firma_entrega, acta.usuarios?.nombre_completo || '']].filter(([, f]) => f).map(([t, f, n]) => `<div style="text-align:center"><img src="${f}" style="height:90px"><div style="border-top:1px solid #333;width:220px;margin-top:4px">${esc(t)}: ${esc(n)}</div></div>`).join('')}</div>`)
 }
 
+// ======================================================================= 093: cotización de Ventas de un carro rentado
+const NOMBRE_EST_VENTA: Record<string, string> = { borrador: 'Borrador', por_aprobar: 'Por aprobar', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', facturada: 'Facturada', finalizada: 'Finalizada' }
+function CotizacionRentado({ ot, cerrada, onCambio }: { ot: R; cerrada: boolean; onCambio: () => void }) {
+  const { tiene, perfil } = useSesion()
+  const toast = useToast()
+  const [lista, setLista] = useState<R[] | null>(null)
+  const [elegida, setElegida] = useState('')
+  const [sinMotivo, setSinMotivo] = useState<string | null>(null)
+  const [motivoExc, setMotivoExc] = useState<string | null>(ot.sin_cotizacion_motivo ?? null)
+  const puede = (tiene('operar_ot') || tiene('ventas')) && !cerrada
+  const jefe = !!perfil && ['maestro', 'gerente'].includes(perfil.rol) && !cerrada
+  const cargar = async () => { setLista(((await rpc('cotizaciones_para_ot', { p_ot: ot.id })) || []) as R[]) }
+  useEffect(() => { void cargar().catch(e => toast('No se pudo cargar', (e as Error).message, 'alerta')) // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ot.id])
+  useEffect(() => { void supabase.from('ordenes_trabajo').select('sin_cotizacion_motivo').eq('id', ot.id).maybeSingle().then(r => setMotivoExc((r.data as R)?.sin_cotizacion_motivo ?? null)) }, [ot.id])
+  async function hacer(fn: string, args: R, listo: string) {
+    try { await rpc(fn, args); toast(listo); await cargar(); onCambio() } catch (e) { toast('No se pudo', (e as Error).message, 'alerta') }
+  }
+  const ligadas = (lista || []).filter(c => c.ligada), libres = (lista || []).filter(c => !c.ligada && !c.otra_ot)
+  return (
+    <div className="rounded-xl border-2 border-violet-300 bg-violet-50 p-3 space-y-2 text-xs" data-cotizacion-rentado>
+      <p className="font-extrabold text-violet-800"><i className="fa-solid fa-file-invoice-dollar mr-1" />Carro rentado: cotización de Ventas</p>
+      <p className="text-violet-900">Para cerrar, la OT debe tener ligada la cotización de Ventas con la que se le cobra al cliente.</p>
+      {!lista ? <p className="text-slate-400">Cargando…</p> : <>
+        {ligadas.map(c => <div key={c.id} className="flex flex-wrap items-center gap-2 bg-white rounded-lg border border-violet-200 p-2" data-cotizacion-ligada={c.numero}>
+          <i className="fa-solid fa-link text-violet-600" /><b className="font-mono">{c.numero}</b><span>{fecha(c.fecha + 'T12:00:00')}</span>
+          <Pildora tipo={['aceptada', 'facturada', 'finalizada'].includes(c.estado) ? 'ok' : 'info'}>{NOMBRE_EST_VENTA[c.estado] || c.estado}</Pildora>
+          <span className="flex-1">{c.cliente}</span><b>{fM(c.total)}</b>
+          {puede && <button type="button" className="btn-gris !py-0.5" onClick={() => { const m = window.prompt(`¿Por qué se quita la ${c.numero} de esta OT?`); if (m) void hacer('desligar_cotizacion_ot', { p_cotizacion: c.id, p_motivo: m }, 'Cotización quitada') }}>Quitar</button>}
+        </div>)}
+        {puede && <div className="flex flex-wrap items-center gap-2">
+          {libres.length ? <>
+            <select className="campo-texto !py-1 w-auto max-w-full" aria-label="Cotización para ligar" data-elegir-cotizacion value={elegida} onChange={e => setElegida(e.target.value)}>
+              <option value="">Elija la cotización…</option>
+              {libres.map(c => <option key={c.id} value={c.id}>{c.numero} · {NOMBRE_EST_VENTA[c.estado] || c.estado} · {c.cliente || ''} · {fM(c.total)}</option>)}</select>
+            <button type="button" className="btn-marino !py-1" data-ligar-cotizacion disabled={!elegida} onClick={() => { void hacer('ligar_cotizacion_ot', { p_ot: ot.id, p_cotizacion: elegida }, 'Cotización ligada a la OT'); setElegida('') }}><i className="fa-solid fa-link" />Ligar</button>
+          </> : <span className="text-slate-600">No hay cotizaciones de Ventas de esta unidad o de su cliente sin ligar.</span>}
+          <a href="#/ventas" className="text-industrial-blue font-bold underline">Ir a Ventas a hacerla</a>
+        </div>}
+        {(lista || []).filter(c => c.otra_ot).length > 0 && <p className="text-slate-500">De esta unidad también hay: {(lista || []).filter(c => c.otra_ot).map(c => `${c.numero} (en la ${c.otra_ot})`).join(', ')}.</p>}
+        {motivoExc && <p className="text-violet-900" data-sin-cotizacion><i className="fa-solid fa-hand mr-1" />Se cierra sin cotización: <b>{motivoExc}</b>
+          {jefe && <button type="button" className="ml-2 text-industrial-blue font-bold underline" onClick={() => void hacer('ot_sin_cotizacion', { p_ot: ot.id, p_motivo: null }, 'Excepción quitada').then(() => setMotivoExc(null))}>quitar</button>}</p>}
+        {jefe && !motivoExc && !ligadas.length && (sinMotivo === null
+          ? <button type="button" className="text-slate-600 underline" data-sin-cotizacion-boton onClick={() => setSinMotivo('')}>No se cobra (garantía, cortesía): cerrar sin cotización</button>
+          : <div className="flex flex-wrap gap-2"><input className="campo-texto !py-1 flex-1 min-w-[12rem]" data-motivo-sin-cotizacion placeholder="Motivo: garantía, cortesía…" value={sinMotivo} onChange={e => setSinMotivo(e.target.value)} />
+              <button type="button" className="btn-gris !py-1" disabled={sinMotivo.trim().length < 3} onClick={() => void hacer('ot_sin_cotizacion', { p_ot: ot.id, p_motivo: sinMotivo }, 'Autorizado sin cotización').then(() => { setMotivoExc(sinMotivo.trim()); setSinMotivo(null) })}>Autorizar</button></div>)}
+      </>}
+    </div>
+  )
+}
+
 // ======================================================================= Cierre, costos y PDF de la OT
 export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }: { ot: R; cerrada: boolean; trabajos: Trabajo[]; onCambio: () => void; refresco?: unknown; urlWa?: string | null }) {
   const { tiene } = useSesion()
@@ -406,6 +457,7 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }
         <div className="space-y-2">
           <p className="etiqueta">Condiciones para cerrar</p>
           {cond.filter(c => c.aplica !== false).map(c => <div key={c.k} className="flex items-center gap-2 text-xs"><i className={`fa-solid ${c.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-industrial-red'}`} />{c.n}</div>)}
+          {cond.some(c => c.k === 'cotizacion' && c.aplica) && <CotizacionRentado ot={ot} cerrada={cerrada} onCambio={() => void cargar()} />}
           {!cerrada && tiene('operar_ot') && <button type="button" className="btn-rojo mt-2" disabled={!listo || ocupado} onClick={() => void cerrar()}><i className="fa-solid fa-lock" />Cerrar OT</button>}
           {cerrada && <Aviso tipo="ok">OT cerrada {fechaHora(ot.fecha_cierre)} · vehículo parado {hm(ot.horas_parado)} h.</Aviso>}
           {/* 089: al cerrar, botón para mandarle la OT al chofer por WhatsApp */}

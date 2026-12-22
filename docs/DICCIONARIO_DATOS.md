@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 092. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 093. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -2176,6 +2176,9 @@ Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no d
 | `observacion_tablero` | text | no |  |
 | `revision_por` | uuid | no | Quién hizo (o completó) la revisión de la unidad: checklist y daños. |
 | `revision_en` | timestamptz | no |  |
+| `sin_cotizacion_motivo` | text | no | Carro rentado que se cierra sin cotización de Ventas: motivo (garantía, cortesía…). Lo pone el maestro o el gerente (093). |
+| `sin_cotizacion_por` | uuid | no |  |
+| `sin_cotizacion_en` | timestamptz | no |  |
 
 ## ot_actas_entrega
 
