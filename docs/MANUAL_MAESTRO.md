@@ -835,6 +835,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Adjudicar parcial (046) | Se elige proveedor para lo que tiene precio; lo demás queda pendiente en otra SC o se rechaza con motivo |
 | — | Recepción ítem por ítem (046) | Visto “Llegó” por ítem; lo no marcado sigue pendiente |
 | — | Proveedor imprime sus proformas y cotizaciones | Con su nombre y RUC como emisor; documento del navegador (imprimir o guardar PDF) |
+| — | Corregir el técnico de un trabajo | Al editar un trabajo y cambiar al técnico salía «El reparto de horas debe sumar 100 % (ahora suma 0 %)»: el nuevo entraba con 0 % y con un solo técnico no se veía dónde corregirlo. Ahora al agregar un técnico, o si al quitar uno el reparto ya no suma 100 %, se reparte en partes iguales; con un solo técnico siempre es 100 %. Solo pantalla (`Trabajos.tsx`), sin SQL. |
 | — | Inventarios más rápido (098) | El dueño reportó que Inventarios tardaba en cargar y en guardar; se cambió solo la forma de leer (un viaje, carga incremental, reglas de seguridad evaluadas una vez), sin tocar datos ni cálculos. |
 | — | Reabrir OT cerradas (097) | El dueño pidió poder reabrir órdenes cerradas dejando una observación; solo el maestro, para que quede control. |
 | — | Pedidos de «acta» de SID solo en Actas (096) | En el tablero del taller salían camiones cuyo motivo era solo «acta»; el dueño pidió que vayan al módulo de Actas. |

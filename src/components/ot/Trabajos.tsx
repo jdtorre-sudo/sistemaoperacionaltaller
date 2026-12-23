@@ -50,7 +50,7 @@ export const datosDeTrabajo = (t: Trabajo): DatosTrabajo => ({
 /** Valida y arma lo que se envía a guardar_trabajo(). */
 export function paraGuardar(d: DatosTrabajo, taller: Taller): { error?: string; p?: Record<string, unknown> } {
   if (!d.tecnicos.length) return { error: 'Asigne al menos un técnico.' }
-  if (d.repartoManual) {
+  if (d.repartoManual && d.tecnicos.length > 1) {
     const suma = d.tecnicos.reduce((a, t) => a + Number(t.porcentaje || 0), 0)
     if (Math.abs(suma - 100) > 0.05) return { error: `El reparto de horas debe sumar 100 % (ahora suma ${suma.toLocaleString('es-EC')} %).` }
   }
@@ -62,7 +62,7 @@ export function paraGuardar(d: DatosTrabajo, taller: Taller): { error?: string; 
       solicitud_id: d.origen === 'chofer' ? d.solicitud_id : null, hallazgo_id: d.origen === 'hallazgo' ? d.hallazgo_id || null : null,
       hallazgo_nuevo: d.origen === 'hallazgo' && !d.hallazgo_id ? { descripcion: d.hallazgo_nuevo } : null,
       causa: d.causa, material_base: taller === 'soldadura' ? d.material_base : null,
-      tecnicos: d.tecnicos.map(t => d.repartoManual ? { tecnico_id: t.tecnico_id, porcentaje: Number(t.porcentaje) } : { tecnico_id: t.tecnico_id })
+      tecnicos: d.tecnicos.map(t => d.repartoManual && d.tecnicos.length > 1 ? { tecnico_id: t.tecnico_id, porcentaje: Number(t.porcentaje) } : { tecnico_id: t.tecnico_id })
     }
   }
 }
@@ -90,7 +90,12 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
   }
   const alternar = (id: string) => {
     const ids = d.tecnicos.some(x => x.tecnico_id === id) ? d.tecnicos.filter(x => x.tecnico_id !== id).map(x => x.tecnico_id) : [...d.tecnicos.map(x => x.tecnico_id), id]
-    set({ ...d, tecnicos: d.repartoManual ? ids.map(i => d.tecnicos.find(x => x.tecnico_id === i) || { tecnico_id: i, porcentaje: 0 }) : iguales(ids) })
+    // Al agregar un técnico, o si al quitar uno el reparto a mano ya no suma 100 % (ej. se reemplazó al técnico),
+    // se reparte en partes iguales; para otro reparto se usa «Cambiar reparto».
+    const agrega = ids.length > d.tecnicos.length
+    const aMano = ids.map(i => d.tecnicos.find(x => x.tecnico_id === i) || { tecnico_id: i, porcentaje: 0 })
+    const cuadra = !agrega && Math.abs(aMano.reduce((a, t) => a + Number(t.porcentaje || 0), 0) - 100) <= 0.05
+    set({ ...d, repartoManual: d.repartoManual && cuadra && ids.length > 1, tecnicos: d.repartoManual && cuadra ? aMano : iguales(ids) })
   }
   const solicitudes = ctx.solicitudes.filter(s => !s.anulado && (s.estado === 'pendiente' || s.estado === 'atendida' || s.id === d.solicitud_id))
   const hallazgos = ctx.hallazgos.filter(h => !h.anulado && (h.estado === 'pendiente' || h.estado === 'aprobado'))
