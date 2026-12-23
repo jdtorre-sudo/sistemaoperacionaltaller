@@ -112,6 +112,6 @@ Todas son de solo lectura (`readOnlyHint: true`). Las respuestas traen `consulta
 ## Archivos
 
 - `lib_servidor/mcp.js`: toda la lógica (OAuth, tokens cifrados, protocolo MCP, herramientas, lista de fuentes).
-- `functions/mcp.js`, `functions/oauth/*.js`, `functions/.well-known/*`: rutas de Cloudflare (solo llaman a la lógica).
+- `functions/mcp.js`, `functions/oauth/*.js`, `functions/_middleware.js` (direcciones `/.well-known/*`; GitHub web no sube carpetas que empiezan con punto) y `public/_routes.json`: rutas de Cloudflare (solo llaman a la lógica).
 - `base_de_datos/099_mcp_asistentes.sql`: vista `v_trabajos_por_tecnico`.
 - `pruebas/prueba_mcp.mjs`: prueba de punta a punta (44 comprobaciones).

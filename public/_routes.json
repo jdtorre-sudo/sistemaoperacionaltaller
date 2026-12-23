@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "description": "Solo estas direcciones usan las funciones de Cloudflare; el resto es la app (sin costo de funciones).",
+  "include": ["/api/*", "/mcp", "/oauth/*", "/.well-known/*"],
+  "exclude": []
+}

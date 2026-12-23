@@ -795,7 +795,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - **Sesión:** el asistente recibe tokens propios del conector, cifrados con `MCP_CLAVE` (Cloudflare). Dentro va la sesión de Supabase del usuario; el asistente no puede leerla. Se renueva sola (refresh token) para consultas programadas, mientras el usuario siga activo. Cambiar `MCP_CLAVE` corta todas las conexiones.
 - **Herramientas:** `estado_taller`, `ver_ot`, `ver_unidad`, `fuentes_de_datos`, `describir_fuente`, `consultar` (filtros, búsqueda, fechas, paginación, consulta incremental `modificado_desde`) y `resumir` (contar, suma, promedio, mínimo, máximo por grupos y por día/semana/mes).
 - **Base (099):** vista `v_trabajos_por_tecnico` (una fila por técnico y trabajo, con sus horas y la fecha de cambio), con los permisos del usuario (`security_invoker`).
-- **Código:** `lib_servidor/mcp.js` (lógica) y rutas `functions/mcp.js`, `functions/oauth/*`, `functions/.well-known/*`. Documentación para el usuario técnico del asistente: `docs/MCP_ASISTENTES.md`.
+- **Código:** `lib_servidor/mcp.js` (lógica) y rutas `functions/mcp.js`, `functions/oauth/*`, `functions/_middleware.js` (direcciones `/.well-known/*`; GitHub web no sube carpetas que empiezan con punto) y `public/_routes.json`. Documentación para el usuario técnico del asistente: `docs/MCP_ASISTENTES.md`.
 
 ## 18. Seguridad y respaldos
 
@@ -925,3 +925,4 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Rotar las claves después de entregar el sistema a un desarrollador.
 - **Avisos al celular:** poner `VAPID_PUBLICA`, `VAPID_PRIVADA` y `AVISOS_CLAVE` en Cloudflare y crear el webhook en Supabase (`docs/AVISOS_CELULAR.md`), primero en pruebas.
 - **Conector de asistentes (099):** crear `MCP_CLAVE` en Cloudflare antes de conectar ChatGPT. Más adelante, si se pide, herramientas de escritura con aprobación (hoy es solo lectura).
+- **Subir por GitHub web:** los archivos y carpetas cuyo nombre empieza con punto (`.github/`, `.gitignore`, `.env.ejemplo`) **no se suben** al arrastrar. Se crean a mano con *Add file → Create new file* escribiendo la ruta completa. Por eso el conector usa `functions/_middleware.js` en vez de una carpeta `.well-known`.

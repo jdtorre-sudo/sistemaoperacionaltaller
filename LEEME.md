@@ -660,7 +660,7 @@ Permite que un asistente consulte el SOT **solo lectura** con el usuario de cada
 1. Supabase → SQL Editor → correr `base_de_datos/099_mcp_asistentes.sql` (después del 098).
 2. Cloudflare → Workers & Pages → el proyecto → **Settings → Variables and secrets** → **Add** → nombre `MCP_CLAVE`, tipo **Secret**, valor: un texto largo inventado (40 o más letras y números al azar). No lo pegue en ningún chat.
 3. Subir el zip y esperar la publicación (si la variable se creó después, **Deployments → Retry deployment**).
-4. Probar: abrir `https://sistemaoperacionaltaller.pages.dev/.well-known/oauth-authorization-server` → debe empezar con `{"issuer":`.
+4. Probar: abrir `https://sistemaoperacionaltaller.pages.dev/.well-known/oauth-authorization-server` → debe empezar con `{"issuer":`. Si muestra la app, recargue con Ctrl + F5 (la app guardada en el navegador puede tapar la dirección).
 5. En ChatGPT: **Agregar servidor MCP personalizado** → URL `https://sistemaoperacionaltaller.pages.dev/mcp`, Autenticación **OAuth** → Crear → entrar con el usuario del SOT.
 6. Prueba local (programador): `sh pruebas/reiniciar_bd.sh`, correr el 099, `node pruebas/prueba_mcp.mjs` (44 comprobaciones; con `URL_MCP=http://localhost:8788` prueba contra `wrangler pages dev`).
 
