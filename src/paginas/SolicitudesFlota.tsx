@@ -66,8 +66,10 @@ export default function SolicitudesFlota() {
 
   const t = norm(q)
   // 091: las de «chofer liberado» son solo para actas: se atienden en el módulo de Actas, no en el taller
-  const soloActas = (filas || []).filter(f => f.para_acta === 'liberado' && ['nuevo', 'programado'].includes(f.estado) && !f.acta_resuelta).length
-  const vis = useMemo(() => (filas || []).filter(f => f.para_acta !== 'liberado' &&
+  // 096: también las que solo dicen «acta»: van solo a Actas
+  const esSoloActa = (f: TurnoSid) => !!f.para_acta && f.para_acta !== 'mantenimiento'
+  const soloActas = (filas || []).filter(f => esSoloActa(f) && ['nuevo', 'programado'].includes(f.estado) && !f.acta_resuelta).length
+  const vis = useMemo(() => (filas || []).filter(f => !esSoloActa(f) &&
     (vista === 'tablero' || (vista === 'atender' ? ['nuevo', 'programado'].includes(f.estado) : vista === 'en_ot' ? f.estado === 'en_ot' : ['cerrado', 'rechazado', 'cancelado'].includes(f.estado))) &&
     (!t || norm(`${f.vehiculo_codigo || ''} ${f.movil_codigo || ''} ${f.movil_placa || ''} ${f.chofer_nombre || ''} ${f.fallas.join(' ')} ${f.motivo || ''} ${f.sid_id}`).includes(t))), [filas, vista, t])
   const grupos = useMemo(() => {
@@ -75,7 +77,7 @@ export default function SolicitudesFlota() {
     for (const f of vis) { const k = f.vehiculo_id || `?${f.movil_codigo || f.movil_placa}`; m.set(k, [...(m.get(k) || []), f]) }
     return [...m.values()]
   }, [vis])
-  const cuenta = (e: string[]) => (filas || []).filter(f => f.para_acta !== 'liberado' && e.includes(f.estado)).length
+  const cuenta = (e: string[]) => (filas || []).filter(f => !esSoloActa(f) && e.includes(f.estado)).length
 
   async function hacer(fn: () => Promise<unknown>, listo: string) {
     setOcupado(true); msg.limpiar()
@@ -162,7 +164,7 @@ export default function SolicitudesFlota() {
         <ChipsFiltro valor={vista} onChange={v => { setVista(v || 'tablero'); setSel([]) }} opciones={VISTAS.map(v => [v.k, `${v.n} (${cuenta(v.k === 'tablero' || v.k === 'atender' ? ['nuevo', 'programado'] : v.k === 'en_ot' ? ['en_ot'] : ['cerrado', 'rechazado', 'cancelado'])})`] as [string, string])} />
         <input className="campo-texto max-w-xs" placeholder="Buscar unidad, placa, chofer, falla…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
-      {soloActas > 0 && <p className="text-[11px] text-slate-500" data-aviso-solo-actas><i className="fa-solid fa-file-signature mr-1" />{soloActas} solicitud(es) de SID por «chofer liberado» no se muestran aquí: las atienden los controlistas en <Link to="/actas" className="font-bold text-industrial-blue">Actas → Camiones</Link>.</p>}
+      {soloActas > 0 && <p className="text-[11px] text-slate-500" data-aviso-solo-actas><i className="fa-solid fa-file-signature mr-1" />{soloActas} solicitud(es) de SID de actas («chofer liberado» o «acta») no se muestran aquí: las atienden los controlistas en <Link to="/actas" className="font-bold text-industrial-blue">Actas → Camiones</Link>.</p>}
       {vista === 'tablero' ? <TableroTurnos filas={vis} puede={puede} ocupado={ocupado}
           onProgramar={x => programar(x.ids, x.iso, x.turno, null)}
           onReagendar={ids => { const d = new Date(Date.now() + 864e5); d.setHours(8, 0, 0, 0); setHora(new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)); setTexto(''); setTurno('dia'); leerCupos(); setModal({ tipo: 'programar', ids, reagendar: true }) }}

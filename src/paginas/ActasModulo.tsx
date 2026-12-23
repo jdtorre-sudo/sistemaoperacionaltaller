@@ -79,7 +79,7 @@ const COLOR_ACTA: { k: ColorCamion; n: string; que: string; fondo: string; borde
   { k: 'verde', n: 'Al día con chofer', que: 'Tiene chofer y su acta está al día.', fondo: '#16a34a', borde: '#166534' },
   { k: 'blanco', n: 'Sin chofer', que: 'Unidad libre (sin chofer asignado).', fondo: '#ffffff', borde: '#64748b' }
 ]
-const NOMBRE_PARA_ACTA: Record<string, string> = { liberado: 'Chofer liberado', mantenimiento: 'Enviada a mantenimiento / taller' }
+const NOMBRE_PARA_ACTA: Record<string, string> = { liberado: 'Chofer liberado', mantenimiento: 'Enviada a mantenimiento / taller', acta: 'Pedido de acta' }
 const porCodigo = (a: R, b: R) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true })
 
 function CamionesActas() {
@@ -124,7 +124,7 @@ function CamionesActas() {
   const camionSid = (s: TurnoSid, hecha: boolean) => (
     <button key={s.id} type="button" data-sid-acta={s.vehiculo_codigo || s.movil_codigo} data-resuelta={hecha ? 'si' : 'no'} onClick={() => { setNota(''); setSidAbierto(s) }}
       className="relative rounded-xl p-1 hover:bg-slate-100 active:scale-95 transition w-24 text-center focus:outline-none focus:ring-2 focus:ring-industrial-navy" title={s.motivo || ''}>
-      <Camion codigo={s.vehiculo_codigo || s.movil_codigo || '¿?'} color={hecha ? 'verde' : s.para_acta === 'liberado' ? 'naranja' : 'azul'} />
+      <Camion codigo={s.vehiculo_codigo || s.movil_codigo || '¿?'} color={hecha ? 'verde' : s.para_acta !== 'mantenimiento' ? 'naranja' : 'azul'} />
       {!hecha && <span data-sin-gestion className="parpadeo absolute top-0 left-0 bg-industrial-red text-white text-[11px] font-black rounded-full w-5 h-5 grid place-items-center border-2 border-white shadow">!</span>}
       <div className="text-[10px] font-bold text-slate-600 leading-tight truncate">{NOMBRE_PARA_ACTA[s.para_acta || ''] || ''}</div>
       <div className="text-[10px] text-slate-400 leading-tight">{fechaHora(s.fecha_solicitud)}</div>
@@ -133,7 +133,7 @@ function CamionesActas() {
     <div className="space-y-5" data-camiones-actas>
       <section className="tarjeta p-3 space-y-2" data-sid-actas>
         <h3 className="text-sm font-extrabold text-industrial-navy flex flex-wrap items-center gap-2"><i className="fa-solid fa-satellite-dish" />Solicitudes de SID para actas ({pendSid.length} por atender)</h3>
-        <p className="text-[11px] text-slate-500">Llegan de SID cuando <b>liberan al chofer</b> de una unidad (hay que recibirla con acta) o cuando Control de Flota la manda a <b>mantenimiento o taller parado</b>. Se dan por atendidas solas al hacer un acta de esa unidad; también puede marcarlas a mano con una nota. Naranja = chofer liberado · azul = va al taller · verde = ya atendida.</p>
+        <p className="text-[11px] text-slate-500">Llegan de SID cuando <b>liberan al chofer</b> de una unidad (hay que recibirla con acta), cuando el coordinador pide un <b>acta</b> o cuando Control de Flota la manda a <b>mantenimiento o taller parado</b>. Se dan por atendidas solas al hacer un acta de esa unidad; también puede marcarlas a mano con una nota. Naranja = solo acta (chofer liberado o pedido de acta) · azul = va al taller · verde = ya atendida.</p>
         {pendSid.length ? <div className="flex flex-wrap gap-1">{pendSid.map(s => camionSid(s, false))}</div> : <p className="text-xs text-slate-400">No hay solicitudes de SID por atender.</p>}
         {hechasSid.length > 0 && <details className="text-xs"><summary className="cursor-pointer font-bold text-slate-500">Atendidas en los últimos 7 días ({hechasSid.length})</summary>
           <div className="flex flex-wrap gap-1 mt-2">{hechasSid.map(s => camionSid(s, true))}</div></details>}

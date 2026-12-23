@@ -11,7 +11,7 @@ export type TurnoSid = {
   orden_trabajo_id: string | null; ot_numero: string | null; ot_estado: string | null; ot_abierta_id: string | null; ot_abierta_numero: string | null
   avisos_pendientes: number; ultimo_error: string | null; recibido_en: string; turno?: 'dia' | 'noche'
   reagendado_veces?: number; reagendado_en?: string | null; hora_anterior?: string | null; cambiado_en?: string | null   // 090
-  para_acta?: 'liberado' | 'mantenimiento' | null; acta_resuelta?: boolean; acta_numero?: string | null; acta_tipo?: 'entrega' | 'recepcion' | null   // 091
+  para_acta?: 'liberado' | 'mantenimiento' | 'acta' | null; acta_resuelta?: boolean; acta_numero?: string | null; acta_tipo?: 'entrega' | 'recepcion' | null   // 091
   acta_id?: string | null; acta_resuelta_en?: string | null; acta_nota?: string | null; acta_resuelta_por?: string | null; orden_inspeccion?: number | null
 }
 
