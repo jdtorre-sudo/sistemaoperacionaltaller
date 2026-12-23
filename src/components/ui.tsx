@@ -144,14 +144,14 @@ export function Modal({ titulo, icono = 'fa-pen-to-square', onCerrar, children, 
 }
 
 /** Botón que pide un motivo antes de anular (nada se borra). */
-export function BotonAnular({ onAnular, texto = 'Anular' }: { onAnular: (motivo: string) => Promise<void> | void; texto?: string }) {
+export function BotonAnular({ onAnular, texto = 'Anular', ayuda = 'Motivo de la anulación (obligatorio)' }: { onAnular: (motivo: string) => Promise<void> | void; texto?: string; ayuda?: string }) {
   const [abierto, setAbierto] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   if (!abierto) return <button type="button" className="btn-peligro" onClick={() => setAbierto(true)}>{texto}</button>
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <input autoFocus className="campo-texto flex-1 min-w-[200px]" placeholder="Motivo de la anulación (obligatorio)" value={motivo} onChange={e => setMotivo(e.target.value)} />
+      <input autoFocus className="campo-texto flex-1 min-w-[200px]" placeholder={ayuda} value={motivo} onChange={e => setMotivo(e.target.value)} />
       <button type="button" className="btn-rojo" disabled={motivo.trim().length < 3 || ocupado}
         onClick={async () => { setOcupado(true); try { await onAnular(motivo.trim()); setAbierto(false) } finally { setOcupado(false) } }}>Confirmar</button>
       <button type="button" className="btn-gris" onClick={() => setAbierto(false)}>Cancelar</button>

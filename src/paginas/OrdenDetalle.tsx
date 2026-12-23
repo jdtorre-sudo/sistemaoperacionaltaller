@@ -35,7 +35,7 @@ interface Datos {
 
 export default function OrdenDetalle() {
   const { id = '' } = useParams()
-  const { tiene, perfil } = useSesion()
+  const { tiene, perfil, esMaestro } = useSesion()
   const toast = useToast()
   const opera = tiene('operar_ot') && perfil?.rol !== 'lider_taller'  // el líder trabaja desde el ambiente de su taller
   const [cat, setCat] = useState<Catalogos | null>(null)
@@ -247,6 +247,15 @@ export default function OrdenDetalle() {
           <table className="w-full mt-3"><tbody className="divide-y divide-slate-100">{d.historial.map(h => (
             <tr key={h.id}><td className="py-2 pr-3">{fechaHora(h.fecha_hora)}</td><td className="py-2 pr-3 font-bold">{nombreEstado(h.estado_nuevo)}</td><td className="py-2 pr-3">{cat.usuarios.find(u => u.id === h.usuario_id)?.nombre_completo}</td><td className="py-2 text-slate-500">{h.comentario}</td></tr>))}</tbody></table>
         </details>
+        {ot.reaperturas > 0 && (
+          <Aviso tipo="info"><span data-ot-reabierta>Esta OT se reabrió {ot.reaperturas === 1 ? 'una vez' : ot.reaperturas + ' veces'}. Última: {fechaHora(ot.reabierta_en)} por {cat.usuarios.find(u => u.id === ot.reabierta_por)?.nombre_completo || 'el maestro'} — «{ot.reabierta_motivo}».</span></Aviso>
+        )}
+        {esMaestro && ot.estado === 'entregado' && !ot.anulado && (
+          <div data-reabrir-ot className="flex flex-wrap gap-3 items-center justify-between border-2 border-dashed border-amber-300 rounded-2xl p-4 text-xs">
+            <span>Reabrir esta OT (por ejemplo, si faltó un trabajo o hay que corregir algo). Vuelve al estado que tenía antes de cerrarse. Escriba la observación; queda en el historial.</span>
+            <BotonAnular texto="Reabrir OT" ayuda="Observación: por qué se reabre (obligatorio)" onAnular={async m => { await accion(() => supabase.rpc('reabrir_ot', { p_ot: ot.id, p_motivo: m }), 'OT reabierta', 'Ya se puede trabajar de nuevo en ella.') }} />
+          </div>
+        )}
         {puede && (
           <div className="flex flex-wrap gap-3 items-center justify-between border-2 border-dashed border-red-200 rounded-2xl p-4 text-xs">
             <span>Anular esta OT (por ejemplo, si se abrió por error). El vehículo podrá ingresar de nuevo. No se borra nada.</span>
