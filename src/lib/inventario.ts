@@ -18,7 +18,7 @@ export interface Movimiento {
   km: number | null; llanta: string | null; motivo_llanta: string | null; kit_embrague: string | null; frenos: string | null
   aceite: string | null; inyeccion: string | null; observacion: string | null; ajuste: string | null; ajuste_toma: string | null
   ajuste_mes: string | null; origen: string; registro: string | null; modificado_en: string | null; kardex_modificado: string | null
-  anulado: boolean; anulado_motivo: string | null; saldo_articulo: number; costo: number | null; valor: number | null
+  anulado: boolean; anulado_motivo: string | null; saldo_articulo: number; saldo_despues?: number | null; costo: number | null; valor: number | null
 }
 
 export interface ResultadoBusqueda { total: number; entradas: number; salidas: number; valor_salidas: number | null; filas: Movimiento[] }

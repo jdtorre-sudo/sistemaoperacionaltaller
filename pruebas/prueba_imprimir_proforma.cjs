@@ -11,7 +11,7 @@ const ok = (cond, texto) => { if (!cond) throw new Error('FALLÓ: ' + texto); co
 const sql = q => execSync(`psql -h /tmp/pgtest -p 55432 -U postgres -d taller -tAq -c "${q}"`).toString().trim()
 
 ;(async () => {
-  sql("begin; set local role authenticated; set local request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666'; select portal_proforma('{\"referencia\":\"PF-0099\",\"descripcion\":\"Rectificado de cabezote\",\"unidad_texto\":\"DC001\",\"iva_pct\":\"15\",\"items\":[{\"descripcion\":\"Rectificar cabezote\",\"cantidad\":\"1\",\"precio_unitario\":\"120\"},{\"descripcion\":\"Empaque\",\"cantidad\":\"2\",\"precio_unitario\":\"15.50\"}]}'::jsonb); commit;")
+  sql("begin; set local role authenticated; set local request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666'; select portal_proforma(jsonb_build_object('referencia', 'PF-0099', 'descripcion', 'Rectificado de cabezote', 'unidad_texto', 'DC001', 'iva_pct', '15', 'items', jsonb_build_array(jsonb_build_object('descripcion', 'Rectificar cabezote', 'cantidad', '1', 'precio_unitario', '120'), jsonb_build_object('descripcion', 'Empaque', 'cantidad', '2', 'precio_unitario', '15.50')))); commit;")
   const nav = await chromium.launch()
   const errores = []
   const ctx = await nav.newContext({ viewport: { width: 1300, height: 900 } })
@@ -26,9 +26,9 @@ const sql = q => execSync(`psql -h /tmp/pgtest -p 55432 -U postgres -d taller -t
   await doc.evaluate(() => { window.print = () => undefined })
   const t = await doc.textContent('body')
   ok(/PF-0099/.test(t) && /Rectificadora/.test(t) && /Rectificar cabezote/.test(t), 'la proforma sale con su número, el proveedor y los ítems')
-  ok(/\$\s?175[.,]65/.test(t.replace(/ /g, ' ')), 'total 151 + IVA 15% = 175,65')
+  ok(/173[.,]65/.test(t), 'total 151 + IVA 15% = 173,65')
   await doc.screenshot({ path: `${SALIDA}/01_proforma.png`, fullPage: true }); await doc.close()
-  await p.click('text=Adjudicadas')
+  await p.click('button:has-text("Adjudicadas (")')
   const [doc2] = await Promise.all([ctx.waitForEvent('page'), p.click('[data-imprimir-cotizacion]')])
   await doc2.waitForLoadState()
   const t2 = await doc2.textContent('body')

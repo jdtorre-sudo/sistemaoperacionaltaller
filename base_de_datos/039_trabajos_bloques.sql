@@ -19,7 +19,17 @@ alter table ot_trabajos add column if not exists horas_tempario numeric(6,2);
 -- Por bloques, el trabajo nace con 0 bloques (tiempo por registrar)
 alter table ot_trabajos drop constraint if exists ot_trabajos_cantidad_check;
 alter table ot_trabajos add constraint ot_trabajos_cantidad_check check (cantidad > 0 or (modo_horas = 'bloques' and cantidad = 0));
-update ot_trabajos t set horas_tempario = i.horas_estandar from intervenciones i where i.id = t.intervencion_id and t.horas_tempario is null;
+-- Rellena el tempario de referencia en los trabajos que ya existen (también los de OT cerradas):
+-- se apagan un momento las reglas de la tabla, solo para este relleno, y se vuelven a encender.
+do $$
+begin
+  alter table ot_trabajos disable trigger user;
+  update ot_trabajos t set horas_tempario = i.horas_estandar from intervenciones i where i.id = t.intervencion_id and t.horas_tempario is null;
+  alter table ot_trabajos enable trigger user;
+exception when others then
+  alter table ot_trabajos enable trigger user;
+  raise;
+end $$;
 comment on column ot_trabajos.modo_horas is 'bloques = horas_unitarias es el bloque (0:30) y cantidad = número de bloques; tempario = cálculo anterior (tempario × cantidad × complejidad).';
 comment on column ot_trabajos.horas_tempario is 'Horas del tempario del trabajo (referencia; en modo bloques no se usa para producción).';
 comment on column ot_trabajos.cantidad is 'En modo bloques: cuántos bloques de tiempo tomó el trabajo (0 = todavía sin registrar). En modo tempario: unidades.';

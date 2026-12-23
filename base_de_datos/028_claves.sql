@@ -40,3 +40,4 @@ revoke all on function puede_cambiar_mi_clave() from public;
 revoke all on function registrar_cambio_clave(uuid) from public;
 grant execute on function puede_cambiar_mi_clave() to authenticated;
 grant execute on function registrar_cambio_clave(uuid) to authenticated;
+

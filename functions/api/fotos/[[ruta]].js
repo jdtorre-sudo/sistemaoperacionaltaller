@@ -31,6 +31,8 @@ export async function onRequest({ request, env, params }) {
   if (!usaDrive && !env.FOTOS) return json({ mensaje: 'Falta conectar el almacenamiento de fotos: ponga FOTOS_DRIVE_URL y FOTOS_DRIVE_CLAVE en Cloudflare (ver docs/fotos_google_drive).' }, 500)
   const ruta = (Array.isArray(params.ruta) ? params.ruta.join('/') : params.ruta || '')
   if (!/^[a-z_]+\/\d{4}\/\d{2}\/[\w.\- ]+\/[\w-]+\/[\w-]+\.jpg$/.test(ruta)) return json({ mensaje: 'Ruta de foto no válida.' }, 400)
+  // Ambiente de pruebas (variable AMBIENTE = pruebas): sus fotos van a otra carpeta y no se mezclan con las reales.
+  const destino = env.AMBIENTE === 'pruebas' ? 'pruebas_' + ruta : ruta
   const rol = await rolDe(env, request)
   if (!rol) return json({ mensaje: 'Sesión no válida. Vuelva a ingresar.' }, 401)
 
@@ -38,19 +40,19 @@ export async function onRequest({ request, env, params }) {
     const cuerpo = await request.arrayBuffer()
     if (cuerpo.byteLength > 5 * 1024 * 1024) return json({ mensaje: 'La foto pesa más de 5 MB.' }, 400)
     if (usaDrive) {
-      const r = await drive(env, { accion: 'subir', ruta, datos: aBase64(cuerpo) })
+      const r = await drive(env, { accion: 'subir', ruta: destino, datos: aBase64(cuerpo) })
       return r.ok ? json({ ruta }) : json({ mensaje: `No se pudo guardar en Google Drive: ${r.mensaje}` }, 502)
     }
-    await env.FOTOS.put(ruta, cuerpo, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { rol } })
+    await env.FOTOS.put(destino, cuerpo, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { rol } })
     return json({ ruta })
   }
   if (request.method === 'GET') {
     if (usaDrive) {
-      const r = await drive(env, { accion: 'leer', ruta })
+      const r = await drive(env, { accion: 'leer', ruta: destino })
       if (!r.ok) return json({ mensaje: r.mensaje || 'Foto no encontrada.' }, 404)
       return new Response(deBase64(r.datos), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800' } })
     }
-    const o = await env.FOTOS.get(ruta)
+    const o = await env.FOTOS.get(destino)
     if (!o) return json({ mensaje: 'Foto no encontrada.' }, 404)
     return new Response(o.body, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800' } })
   }

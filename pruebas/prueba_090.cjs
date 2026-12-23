@@ -26,7 +26,7 @@ async function arrastrar(p, desde, hasta) {
 ;(async () => {
   require('fs').mkdirSync(SALIDA, { recursive: true })
   const nav = await chromium.launch(); const errores = []
-  const p = await nav.newPage({ viewport: { width: 1440, height: 1000 } })
+  const p = await nav.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Guayaquil' })
   p.on('pageerror', e => errores.push(String(e)))
 
   await ingresar(p, 'jefe')
@@ -51,6 +51,7 @@ async function arrastrar(p, desde, hasta) {
   ok(true, 'en otro día no hay línea de la hora actual')
   await arrastrar(p, '[data-por-programar] [data-camion-turno="DP1034"]', '[data-soltar="h:9"]')
   await p.waitForSelector('text=Avisar al chofer por WhatsApp')
+  ok((await p.locator('[data-aviso-wa] pre').innerText()).includes('tiene turno en el taller'), 'la primera vez el mensaje es el normal de turno')
   ok(sql("select to_char(hora_programada at time zone 'America/Guayaquil', 'YYYY-MM-DD HH24:MI') || '|' || turno || '|' || estado from sid_turnos where sid_id = 9001") === `${manana} 09:00|dia|programado`, 'al soltarlo en las 9:00 queda programado para mañana a las 9:00, turno de día')
   ok(sql("select count(*) from sid_eventos e join sid_turnos t on t.id = e.turno_id where t.sid_id = 9001 and e.accion = 'aprobar'") === '1', 'se encola el aviso a SID')
   ok(await p.locator('[data-aviso-wa] a[href*="wa.me/593980000001"]').count() === 1, 'sale el botón de WhatsApp al chofer')
@@ -73,7 +74,10 @@ async function arrastrar(p, desde, hasta) {
   await p.waitForSelector('[role=dialog] >> text=Reagendar a otro día')
   const pasado = sql("select ((now() at time zone 'America/Guayaquil')::date + 3)::text")
   await p.fill('[role=dialog] input[type="datetime-local"]', `${pasado}T08:00`)
-  await p.click('[role=dialog] button:has-text("Programar")'); await p.waitForSelector('text=Avisar al chofer por WhatsApp'); await p.click('button:has-text("Listo")')
+  await p.click('[role=dialog] button:has-text("Programar")'); await p.waitForSelector('text=Avisar al chofer por WhatsApp')
+  const msgReag = await p.locator('[data-aviso-wa] pre').innerText()
+  ok(/se cambió del .*11:00 al .*08:00/.test(msgReag), 'el WhatsApp del reagendado dice de cuándo a cuándo se cambió: ' + msgReag.split('\n')[1])
+  await p.click('button:has-text("Listo")')
   ok(sql("select reagendado_veces || '|' || to_char(hora_anterior at time zone 'America/Guayaquil', 'HH24:MI') from sid_turnos where sid_id = 9001") === '1|11:00', 'pasarlo a otro día cuenta como reagendado y guarda la hora que tenía')
   await p.waitForSelector('[data-lista-reagendados] [data-camion-turno="DP1034"]'); ok(true, 'sale en la zona Reagendar')
 
@@ -81,6 +85,11 @@ async function arrastrar(p, desde, hasta) {
   await arrastrar(p, '[data-por-programar] [data-camion-turno="DP151"]', '[data-soltar="rechazar"]')
   await p.waitForSelector('[role=dialog] >> text=Rechazar solicitud')
   await p.fill('[role=dialog] textarea', 'Duplicada con otra solicitud'); await p.click('[role=dialog] button:has-text("Rechazar")')
+  await p.waitForSelector('text=Avisar al chofer por WhatsApp')
+  const msgRech = await p.locator('[data-aviso-wa] pre').innerText()
+  ok(msgRech.includes('no aceptó la solicitud de turno de la unidad DP151') && msgRech.includes('Motivo: Duplicada con otra solicitud'), 'al rechazar se abre el WhatsApp al chofer con el motivo')
+  ok(await p.locator('[data-aviso-wa] a[href*="wa.me/593980000002"]').count() === 1, 'el botón va al celular del chofer de DP151')
+  await p.click('button:has-text("Listo")')
   await p.waitForSelector('[data-lista-rechazados] [data-camion-turno="DP151"]')
   ok(sql("select estado || '|' || rechazo_motivo from sid_turnos where sid_id = 9002") === 'rechazado|Duplicada con otra solicitud', 'queda rechazada con su motivo y aparece en la zona Rechazar')
 

@@ -5,6 +5,13 @@
 --  · exponer en la vista la fecha del último cambio (para mostrar los rechazados recientes).
 -- Programar, rechazar y avisar a SID siguen igual (sid_programar, sid_rechazar).
 
+-- Necesita el 076 (columna turno, cupos por día y noche). Si falta, se avisa claro y no se cambia nada.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sid_turnos' and column_name = 'turno') then
+    raise exception 'Falta correr primero 075_flota_cada_5_minutos.sql y 076_sid_cupos_whatsapp.sql (cupos y turno de noche). Córralos y vuelva a correr este 090.';
+  end if;
+end $$;
+
 alter table sid_turnos add column if not exists reagendado_veces integer not null default 0;
 alter table sid_turnos add column if not exists reagendado_en timestamptz;
 alter table sid_turnos add column if not exists hora_anterior timestamptz;
