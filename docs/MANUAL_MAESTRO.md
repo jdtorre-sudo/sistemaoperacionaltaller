@@ -785,6 +785,18 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - **Qué es inventario (049):** inventario = artículos **CONTABLES** del kardex del sistema (no anulados). En los meses con regla por partida, una OC de *Mantenimiento camiones* (o *Mantenimiento montacarga*) a un centro de costo genérico (DP, DR, DC sin número) cuenta como **inventario recibido** solo si su código de producto es un artículo contable del kardex; si no tiene código de inventario (ej. materiales de GERONETO, código MC011) es **gasto**: correctivo, preventivo o lavado según su código (llantas aparte), y entra al indicador del mes. El tablero pide la lista con `costo_km_codigos_inventario()` (solo maestro). Los meses anteriores a la regla por partida siguen por código, como los Excel. Si el kardex no tiene artículos contables (o el HTML se abre suelto), se usa la regla anterior. Parámetros muestra cuántos códigos contables leyó.
 - Necesita internet: el tablero carga `xlsx` y `chart.js` desde cdn.jsdelivr.net, igual que el original.
 
+## 17f. Conector para asistentes de IA (MCP, 099)
+
+- **Qué es:** un servidor MCP en `https://sistemaoperacionaltaller.pages.dev/mcp` para que asistentes como ChatGPT consulten el SOT. Pedido por gerencia de mantenimiento (asistente «ARI / DOTS»).
+- **Quién:** cualquier usuario activo del SOT se conecta con **su** correo y contraseña (OAuth 2.1 con PKCE). El asistente hereda **exactamente sus permisos** (las mismas reglas RLS de la app).
+- **Solo lectura, desde el servidor:** el conector solo hace lecturas `GET` a la base (que la base ejecuta en modo solo lectura), sobre una **lista cerrada** de 35 fuentes, con campos validados. No hay SQL libre ni herramientas para crear, editar o anular.
+- **Datos que nunca salen:** teléfonos, celulares, cédulas, correos, contacto de emergencia, claves, tokens (se quitan de toda respuesta y no se pueden pedir ni filtrar).
+- **Fuera de la lista:** usuarios, conductores, nómina, chat, claves, configuración y eventos de SID, respaldos y bitácora.
+- **Sesión:** el asistente recibe tokens propios del conector, cifrados con `MCP_CLAVE` (Cloudflare). Dentro va la sesión de Supabase del usuario; el asistente no puede leerla. Se renueva sola (refresh token) para consultas programadas, mientras el usuario siga activo. Cambiar `MCP_CLAVE` corta todas las conexiones.
+- **Herramientas:** `estado_taller`, `ver_ot`, `ver_unidad`, `fuentes_de_datos`, `describir_fuente`, `consultar` (filtros, búsqueda, fechas, paginación, consulta incremental `modificado_desde`) y `resumir` (contar, suma, promedio, mínimo, máximo por grupos y por día/semana/mes).
+- **Base (099):** vista `v_trabajos_por_tecnico` (una fila por técnico y trabajo, con sus horas y la fecha de cambio), con los permisos del usuario (`security_invoker`).
+- **Código:** `lib_servidor/mcp.js` (lógica) y rutas `functions/mcp.js`, `functions/oauth/*`, `functions/.well-known/*`. Documentación para el usuario técnico del asistente: `docs/MCP_ASISTENTES.md`.
+
 ## 18. Seguridad y respaldos
 
 - Reglas por rol en cada tabla (RLS) y funciones con validación propia.
@@ -892,6 +904,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 099 | Conector MCP para asistentes de IA (ChatGPT): `/mcp` con OAuth por usuario del SOT, solo lectura, 7 herramientas, vista `v_trabajos_por_tecnico`. | Pedido de gerencia (ARI/DOTS): el asistente entra como el usuario y hereda sus permisos; estrictamente solo lectura desde el servidor; sin SQL libre ni datos personales; consultas incrementales por fecha de cambio. |
 
 ---
 
@@ -911,3 +924,4 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 - Corte definitivo del kardex anterior (importación final).
 - Rotar las claves después de entregar el sistema a un desarrollador.
 - **Avisos al celular:** poner `VAPID_PUBLICA`, `VAPID_PRIVADA` y `AVISOS_CLAVE` en Cloudflare y crear el webhook en Supabase (`docs/AVISOS_CELULAR.md`), primero en pruebas.
+- **Conector de asistentes (099):** crear `MCP_CLAVE` en Cloudflare antes de conectar ChatGPT. Más adelante, si se pide, herramientas de escritura con aprobación (hoy es solo lectura).

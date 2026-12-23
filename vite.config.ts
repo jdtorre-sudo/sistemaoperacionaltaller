@@ -26,7 +26,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/costo-km\.html/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/costo-km\.html/, /^\/oauth\//, /^\/mcp/, /^\/\.well-known\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff,ttf}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // avisos al celular (push): ver public/avisos-sw.js
