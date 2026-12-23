@@ -61,10 +61,36 @@ async function paginado(tabla: string, columnas = '*', filtro?: (q: any) => any,
 const TIPO_VEH: Record<string, string> = { Cabezal: 'Cabezal', Plataforma: 'Plataforma', Recolector: 'Plataforma', Montacargas: 'Montacarga' }
 const ESTADO_VEH: Record<string, string> = { activo: 'Activo', parado: 'Parado', venta: 'Venta', tramite: 'Tramite' }
 
+// 098: todo el kardex en UN viaje (foto_kardex) y después solo lo que cambió. Se guarda en memoria mientras la app
+// está abierta; cada 15 minutos se vuelve a bajar completo. Si la base todavía no tiene el 098, se lee como antes.
+const COLS_FOTO = ['id', 'fecha', 'articulo_id', 'entrada', 'salida', 'ot_referencia', 'ot_numero', 'orden_trabajo_id', 'movil', 'km', 's3', 'e2',
+  'factura', 'proveedor', 'ajuste', 'ajuste_mes', 'kit_embrague', 'frenos', 'aceite', 'motivo_llanta', 'inyeccion', 'llanta', 'observacion',
+  'registro', 'modificado_en', 'origen', 'anulado'] as const
+let cacheKardex: { movs: Map<string, R>; hasta: string; completo: number } | null = null
+supabase.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') cacheKardex = null })
+
+async function leerKardexRapido(): Promise<{ movs: R[]; odos: R[] } | null> {
+  const ahora = Date.now()
+  const c = cacheKardex && ahora - cacheKardex.completo < 15 * 60e3 ? cacheKardex : null
+  const desde = c ? new Date(new Date(c.hasta).getTime() - 10 * 60e3).toISOString() : null
+  const r = await supabase.rpc('foto_kardex', { p_desde: desde })
+  if (r.error || !r.data) return null
+  const d = r.data as { hasta: string; movs: unknown[][]; odos: unknown[][] }
+  const base = c || { movs: new Map<string, R>(), hasta: d.hasta, completo: ahora }
+  for (const a of d.movs) {
+    const f: R = {}; COLS_FOTO.forEach((k, i) => { f[k] = a[i] })
+    if (f.anulado) base.movs.delete(f.id); else base.movs.set(f.id, f)
+  }
+  base.hasta = d.hasta; cacheKardex = base
+  const movs = [...base.movs.values()].sort((x, y) => x.id < y.id ? -1 : x.id > y.id ? 1 : 0)
+  return { movs, odos: d.odos.map(([fecha, codigo, km]) => ({ fecha, codigo, km })) }
+}
+
 export async function cargarFoto(): Promise<Foto> {
+  const rapido = leerKardexRapido().catch(() => null)
   const [sal, movs, conteos, cierres, cambios, veh, recorrido, planes, tomas, lineas, sist, par, listas, compras, herr, perdidas, odos] = await Promise.all([
     paginado('v_saldos_articulo', 'id, codigo, nombre, tipo, costo, minimo, maximo, saldo_inicial, status_codigo, ubicacion', q => q.eq('anulado', false)),
-    paginado('v_movimientos_inventario', 'id, fecha, articulo_id, entrada, salida, ot_referencia, ot_numero, orden_trabajo_id, movil, km, s3, e2, factura, proveedor, ajuste, ajuste_mes, kit_embrague, frenos, aceite, motivo_llanta, inyeccion, llanta, observacion, registro, modificado_en, origen', q => q.eq('anulado', false)),
+    rapido.then(x => x ? x.movs : paginado('v_movimientos_inventario', 'id, fecha, articulo_id, entrada, salida, ot_referencia, ot_numero, orden_trabajo_id, movil, km, s3, e2, factura, proveedor, ajuste, ajuste_mes, kit_embrague, frenos, aceite, motivo_llanta, inyeccion, llanta, observacion, registro, modificado_en, origen', q => q.eq('anulado', false))),
     paginado('inv_conteos_mes'),
     paginado('inv_cierres'),
     paginado('cambios_componentes', '*', q => q.eq('anulado', false)),
@@ -79,7 +105,7 @@ export async function cargarFoto(): Promise<Foto> {
     paginado('compras', '*', q => q.eq('anulado', false)),
     paginado('herramientas_prestamos', '*', q => q.eq('anulado', false)),
     paginado('perdidas_insumos', '*', q => q.eq('anulado', false)),
-    paginado('v_odometro_diario', 'id, fecha, codigo, km').catch(() => [] as R[])
+    rapido.then(x => x ? x.odos : paginado('v_odometro_diario', 'id, fecha, codigo, km').catch(() => [] as R[]))
   ])
   const items = new Map<string, R>(), byCod = new Map<string, R>(), byName = new Map<string, R>(), ini = new Map<string, number>(), iniStatus = new Map<string, string>()
   for (const s of sal) {

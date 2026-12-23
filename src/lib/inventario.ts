@@ -115,9 +115,12 @@ export async function leerOpciones(): Promise<Opciones> {
 
 /** Todos los movimientos (para exportar), en páginas de 1000. */
 export async function leerTodosMovimientos(): Promise<Movimiento[]> {
+  // 098: la vista liviana (sin los saldos, que el Excel no usa) es mucho más rápida; sin el 098 se usa la de siempre
+  const prueba = await supabase.from('v_movimientos_base').select('id').limit(1)
+  const vista = prueba.error ? 'v_movimientos_inventario' : 'v_movimientos_base'
   const filas: Movimiento[] = []
   for (let desde = 0; ; desde += 1000) {
-    const datos = ok(await supabase.from('v_movimientos_inventario').select('*').eq('anulado', false).order('fecha').order('id').range(desde, desde + 999)) as Movimiento[]
+    const datos = ok(await supabase.from(vista).select('*').eq('anulado', false).order('fecha').order('id').range(desde, desde + 999)) as Movimiento[]
     filas.push(...datos)
     if (datos.length < 1000) break
   }
