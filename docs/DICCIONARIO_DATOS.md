@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 093. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 094. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -1629,6 +1629,7 @@ Intervenciones de cada componente (cápsula), con su tiempo estándar en horas-h
 | `codigo` | text | no | Código del trabajo en el tempario (opcional). |
 | `grupo` | text | no | Sub-categoría dentro de la cápsula (ej. Checklist, Eléctricos puntuales, Electrónicos). Ordena y agrupa la lista. |
 | `nota` | text | no | Nota visible al elegir el trabajo (ej. duración total estimada con esperas). |
+| `horas_4x4` | numeric(7,3) | no | Montacargas: horas del tempario para equipos 4x4 (Hangcha). Vacío = las mismas horas normales (094). |
 
 ## inv_cierres
 

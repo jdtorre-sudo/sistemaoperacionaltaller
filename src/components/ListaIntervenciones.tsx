@@ -35,6 +35,7 @@ export default function ListaIntervenciones({ invs, onElegir, deshabilitado, con
                     {i.nota && <span className="block text-[10px] font-normal text-slate-500">{i.nota}</span>}
                   </span>
                   <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded-md font-mono shrink-0">{tiempoTxt(i.horas_estandar)}{conLapiz && <i className="fa-solid fa-pen text-[8px] text-industrial-blue ml-1" />}</span>
+                  {i.horas_4x4 != null && <span data-chip-4x4 title="Tiempo para Hangcha 4x4" className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md font-mono shrink-0">4x4 {tiempoTxt(i.horas_4x4)}</span>}
                 </button>
               ))}
             </div>

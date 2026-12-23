@@ -23,6 +23,7 @@ export interface Intervencion {
   id: string; sistema_id: string; nombre: string; horas_estandar: number
   sistema_preventivo_id: string | null; orden: number; activo: boolean
   codigo: string | null; grupo: string | null; nota: string | null
+  horas_4x4?: number | null  // 094: montacargas Hangcha 4x4
 }
 export interface SistemaPreventivo { id: string; codigo: string; nombre: string; activo: boolean; incluye?: string | null; excluye?: string | null }
 export interface Cliente { id: string; nombre: string; activo: boolean }

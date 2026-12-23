@@ -79,7 +79,7 @@ export default function CatalogoTrabajos({ taller, equipo = 'camion' }: { taller
     const filas: FilaExcel[] = []
     for (const s of d!.sistemas) {
       for (const e of elems(s.id)) filas.push({ COMPONENTE: s.nombre, TIPO: 'ELEMENTO', NOMBRE: e.nombre, HORAS: null, PREVENTIVO: '', 'APLICA COMPLEJIDAD': s.aplica_complejidad ? 'SI' : 'NO', ACTIVO: e.activo && s.activo ? 'SI' : 'NO' })
-      for (const i of invs(s.id)) filas.push({ COMPONENTE: s.nombre, TIPO: 'INTERVENCION', NOMBRE: i.nombre, HORAS: Number(i.horas_estandar), PREVENTIVO: d!.preventivos.find(p => p.id === i.sistema_preventivo_id)?.codigo || '', GRUPO: i.grupo || '', CODIGO: i.codigo || '', NOTA: i.nota || '', 'APLICA COMPLEJIDAD': s.aplica_complejidad ? 'SI' : 'NO', ACTIVO: i.activo && s.activo ? 'SI' : 'NO' })
+      for (const i of invs(s.id)) filas.push({ COMPONENTE: s.nombre, TIPO: 'INTERVENCION', NOMBRE: i.nombre, HORAS: Number(i.horas_estandar), PREVENTIVO: d!.preventivos.find(p => p.id === i.sistema_preventivo_id)?.codigo || '', GRUPO: i.grupo || '', CODIGO: i.codigo || '', NOTA: i.nota || '', 'HORAS 4X4': i.horas_4x4 ?? null, 'APLICA COMPLEJIDAD': s.aplica_complejidad ? 'SI' : 'NO', ACTIVO: i.activo && s.activo ? 'SI' : 'NO' })
       if (!elems(s.id).length && !invs(s.id).length) filas.push({ COMPONENTE: s.nombre, TIPO: 'COMPONENTE', NOMBRE: '', HORAS: null, PREVENTIVO: '', 'APLICA COMPLEJIDAD': s.aplica_complejidad ? 'SI' : 'NO', ACTIVO: s.activo ? 'SI' : 'NO' })
     }
     const libro = XLSX.utils.book_new()
@@ -117,9 +117,9 @@ export default function CatalogoTrabajos({ taller, equipo = 'camion' }: { taller
         if (f.TIPO === 'INTERVENCION' && f.NOMBRE) {
           const prev = d!.preventivos.find(p => p.codigo === f.PREVENTIVO)?.id || null
           const existe = d!.intervenciones.find(i => i.sistema_id === s!.id && i.nombre.toLowerCase() === f.NOMBRE.toLowerCase())
-          if (!existe) { d!.intervenciones.push(ok(await supabase.from('intervenciones').insert({ sistema_id: s.id, nombre: f.NOMBRE, horas_estandar: f.HORAS ?? 0, sistema_preventivo_id: prev, grupo: f.GRUPO || null, codigo: f.CODIGO || null, nota: f.NOTA || null, orden: invs(s.id).length + 1 }).select('*').single()) as Intervencion); nuevos++ }
-          else if (Number(existe.horas_estandar) !== Number(f.HORAS ?? existe.horas_estandar) || existe.sistema_preventivo_id !== prev) {
-            ok(await supabase.from('intervenciones').update({ horas_estandar: f.HORAS ?? existe.horas_estandar, sistema_preventivo_id: prev }).eq('id', existe.id)); cambiados++
+          if (!existe) { d!.intervenciones.push(ok(await supabase.from('intervenciones').insert({ sistema_id: s.id, nombre: f.NOMBRE, horas_estandar: f.HORAS ?? 0, sistema_preventivo_id: prev, grupo: f.GRUPO || null, codigo: f.CODIGO || null, nota: f.NOTA || null, ...(equipo === 'montacargas' ? { horas_4x4: f['HORAS 4X4'] ?? null } : {}), orden: invs(s.id).length + 1 }).select('*').single()) as Intervencion); nuevos++ }
+          else if (Number(existe.horas_estandar) !== Number(f.HORAS ?? existe.horas_estandar) || existe.sistema_preventivo_id !== prev || (equipo === 'montacargas' && (existe.horas_4x4 == null ? null : Number(existe.horas_4x4)) !== (f['HORAS 4X4'] ?? null))) {
+            ok(await supabase.from('intervenciones').update({ horas_estandar: f.HORAS ?? existe.horas_estandar, sistema_preventivo_id: prev, ...(equipo === 'montacargas' ? { horas_4x4: f['HORAS 4X4'] ?? null } : {}) }).eq('id', existe.id)); cambiados++
           }
         }
       }
@@ -262,15 +262,16 @@ export default function CatalogoTrabajos({ taller, equipo = 'camion' }: { taller
 }
 
 // ------------------------------------------------------------------ Excel
-const COLUMNAS = ['COMPONENTE', 'TIPO', 'NOMBRE', 'HORAS', 'PREVENTIVO', 'GRUPO', 'CODIGO', 'NOTA', 'APLICA COMPLEJIDAD', 'ACTIVO']
-interface FilaExcel { COMPONENTE: string; TIPO: 'ELEMENTO' | 'INTERVENCION' | 'COMPONENTE'; NOMBRE: string; HORAS: number | null; PREVENTIVO: string; GRUPO?: string; CODIGO?: string; NOTA?: string; 'APLICA COMPLEJIDAD': string; ACTIVO: string }
+const COLUMNAS = ['COMPONENTE', 'TIPO', 'NOMBRE', 'HORAS', 'PREVENTIVO', 'GRUPO', 'CODIGO', 'NOTA', 'APLICA COMPLEJIDAD', 'ACTIVO', 'HORAS 4X4']
+interface FilaExcel { COMPONENTE: string; TIPO: 'ELEMENTO' | 'INTERVENCION' | 'COMPONENTE'; NOMBRE: string; HORAS: number | null; PREVENTIVO: string; GRUPO?: string; CODIGO?: string; NOTA?: string; 'HORAS 4X4'?: number | null; 'APLICA COMPLEJIDAD': string; ACTIVO: string }
 function normalizarFila(r: Record<string, unknown>): FilaExcel | null {
   const g = (k: string) => String(Object.entries(r).find(([c]) => c.trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '') === k)?.[1] ?? '').trim()
   const comp = g('COMPONENTE'), tipo = g('TIPO').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   if (!comp || !['ELEMENTO', 'INTERVENCION', 'COMPONENTE'].includes(tipo)) return null
   const h = g('HORAS').replace(',', '.')
+  const h4 = g('HORAS 4X4').replace(',', '.')
   return { COMPONENTE: comp, TIPO: tipo as FilaExcel['TIPO'], NOMBRE: g('NOMBRE'), HORAS: h === '' || isNaN(Number(h)) ? null : Number(h),
-    PREVENTIVO: g('PREVENTIVO').toLowerCase(), GRUPO: g('GRUPO'), CODIGO: g('CODIGO'), NOTA: g('NOTA'), 'APLICA COMPLEJIDAD': g('APLICA COMPLEJIDAD').toUpperCase() || 'SI', ACTIVO: g('ACTIVO').toUpperCase() || 'SI' }
+    PREVENTIVO: g('PREVENTIVO').toLowerCase(), GRUPO: g('GRUPO'), CODIGO: g('CODIGO'), NOTA: g('NOTA'), 'HORAS 4X4': h4 === '' || isNaN(Number(h4)) ? null : Number(h4), 'APLICA COMPLEJIDAD': g('APLICA COMPLEJIDAD').toUpperCase() || 'SI', ACTIVO: g('ACTIVO').toUpperCase() || 'SI' }
 }
 
 // ------------------------------------------------------------------ Ventanas de edición
@@ -328,17 +329,22 @@ function ModalElemento({ e: inicial, onGuardar, onCerrar, error }: { e: Partial<
 
 function ModalIntervencion({ i: inicial, preventivos, sistemas, onGuardar, onCerrar, error }: { i: Partial<Intervencion>; preventivos: SistemaPreventivo[]; sistemas: Sistema[]; onGuardar: (i: Partial<Intervencion>) => void; onCerrar: () => void; error: string }) {
   const [i, setI] = useState({ ...inicial, horas_estandar: inicial.horas_estandar ?? ('' as unknown as number) })
+  const esMc = sistemas.find(s => s.id === i.sistema_id)?.equipo === 'montacargas'
+  const n4 = (v: unknown) => { const s = String(v ?? '').replace(',', '.').trim(); return s === '' || isNaN(Number(s)) ? null : Number(s) }
   return (
     <Modal titulo={i.id ? 'Editar intervención' : 'Nueva intervención'} icono="fa-clock" onCerrar={onCerrar} pie={<PieGuardar onCerrar={onCerrar} form="f-intervencion" />}>
       <form id="f-intervencion" className="space-y-4" onSubmit={ev => {
         ev.preventDefault()
         onGuardar({ id: i.id, sistema_id: i.sistema_id, nombre: i.nombre?.trim(), horas_estandar: Number(String(i.horas_estandar).replace(',', '.')), sistema_preventivo_id: i.sistema_preventivo_id || null, orden: Number(i.orden) || 0, activo: i.activo,
-          grupo: i.grupo?.trim() || null, codigo: i.codigo?.trim() || null, nota: i.nota?.trim() || null })
+          grupo: i.grupo?.trim() || null, codigo: i.codigo?.trim() || null, nota: i.nota?.trim() || null, ...(esMc ? { horas_4x4: n4(i.horas_4x4) } : {}) })
       }}>
         <Campo etiqueta="Nombre de la intervención *"><input required autoFocus className="campo-texto" placeholder="Ej. Resoldar" value={i.nombre || ''} onChange={x => setI({ ...i, nombre: x.target.value })} /></Campo>
         <Campo etiqueta="Tiempo estándar (horas-hombre totales) *" ayuda="Si el trabajo exige dos personas, ponga el tiempo ya multiplicado (ej. 2 h × 2 personas = 4).">
           <input required className="campo-texto font-bold" inputMode="decimal" value={i.horas_estandar ?? ''} onChange={x => setI({ ...i, horas_estandar: x.target.value as unknown as number })} />
         </Campo>
+        {esMc && <Campo etiqueta="Tiempo Hangcha 4x4 (opcional)" ayuda="Si el montacargas es Hangcha 4x4 se usa este tiempo. Vacío = el mismo tiempo normal.">
+          <input className="campo-texto font-bold" inputMode="decimal" data-horas-4x4 value={i.horas_4x4 ?? ''} onChange={x => setI({ ...i, horas_4x4: x.target.value as unknown as number })} />
+        </Campo>}
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Grupo (opcional)" ayuda="Sub-categoría para ordenar la cápsula (ej. Checklist)."><input className="campo-texto" value={i.grupo || ''} onChange={x => setI({ ...i, grupo: x.target.value })} /></Campo>
           <Campo etiqueta="Código (opcional)"><input className="campo-texto" value={i.codigo || ''} onChange={x => setI({ ...i, codigo: x.target.value })} /></Campo>
@@ -399,7 +405,7 @@ function ModalCatalogo({ d, taller, edita, error, onCerrar, onAgregar }: {
               <div key={s.id} className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
                 <h5 className="font-bold text-slate-800 text-xs">{s.nombre.toUpperCase()} <span className="text-slate-400 font-normal">({s.aplica_complejidad ? 'Con complejidad' : 'Sin complejidad'})</span></h5>
                 <div className="flex flex-wrap gap-1 mt-1">
-                  {iv.length ? iv.map(i => <span key={i.id} className="bg-white border border-slate-200 px-2 py-0.5 rounded text-[11px] text-slate-700 font-medium">{i.nombre}: <strong className="text-industrial-blue">{horas(i.horas_estandar)}</strong></span>)
+                  {iv.length ? iv.map(i => <span key={i.id} className="bg-white border border-slate-200 px-2 py-0.5 rounded text-[11px] text-slate-700 font-medium">{i.codigo ? <b className="font-mono mr-1">{i.codigo}</b> : null}{i.nombre}: <strong className="text-industrial-blue">{horas(i.horas_estandar)}</strong>{i.horas_4x4 != null && <span className="text-amber-700 font-bold" data-chip-4x4> · 4x4 {horas(i.horas_4x4)}</span>}</span>)
                     : <span className="text-[11px] text-slate-400 italic">Sin intervenciones — agregar en Maestros</span>}
                 </div>
               </div>
