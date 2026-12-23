@@ -1,4 +1,6 @@
 -- Datos inventados para probar el tablero de turnos (090). Antes: reiniciar_bd.sh.
+-- 095: por defecto solo entran los turnos del coordinador; esta prueba usa también inspecciones reprobadas.
+update sid_config set origenes = array['COORDINADOR','INSPECCION_REPROBADA'] where id = 1;
 \set ON_ERROR_STOP 1
 insert into sid_turnos (id, sid_id, origen, prioridad, movil_codigo, vehiculo_id, chofer_nombre, chofer_telefono, fallas, estado, fecha_solicitud)
 select ('90909090-0000-0000-0000-00000000000' || n)::uuid, 9000 + n, 'INSPECCION_REPROBADA', (array['ALTA','MEDIA',null,'BAJA','ALTA'])[n],

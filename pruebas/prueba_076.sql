@@ -1,5 +1,7 @@
 -- Prueba del 076: cupo de turnos por día y turno nocturno al programar solicitudes de SID.
 -- Antes: reiniciar_bd.sh. Datos inventados.
+-- 095: por defecto solo entran los turnos del coordinador; esta prueba usa también inspecciones reprobadas.
+update sid_config set origenes = array['COORDINADOR','INSPECCION_REPROBADA'] where id = 1;
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 update configuracion set valor = '2' where clave = 'cupo_turnos_dia';

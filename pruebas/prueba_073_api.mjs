@@ -26,7 +26,7 @@ const sid = http.createServer((req, res) => {
 }).listen(54400)
 
 sql("insert into vehiculos (codigo, placa, tipo_vehiculo_id, estado) select 'DP-A73', 'TST-A73', id, 'activo' from tipos_vehiculo limit 1 on conflict do nothing")
-sql("update sid_config set activo = true, desde = now() - interval '1 day', ultimo_server_time = null, ultimo_intento = null where id = 1")
+sql("update sid_config set activo = true, desde = now() - interval '1 day', ultimo_server_time = null, ultimo_intento = null, origenes = array['COORDINADOR','INSPECCION_REPROBADA'] where id = 1")
 const env = { SUPABASE_URL: 'http://localhost:54321', SUPABASE_SERVICE_ROLE_KEY: firmar({ role: 'service_role' }), SUPABASE_ANON_KEY: firmar({ role: 'anon' }),
   SID_URL: 'http://localhost:54400/', SID_API_KEY: 'k-prueba', SID_CRON_CLAVE: 'cron-prueba' }
 const pedir = (h, cuerpo = {}) => onRequestPost({ request: new Request('http://x/api/sid', { method: 'POST', headers: h, body: JSON.stringify(cuerpo) }), env })

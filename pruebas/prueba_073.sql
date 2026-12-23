@@ -1,5 +1,7 @@
 -- Prueba del 073: solicitudes de flota (SID) → programar / rechazar → OT con las fallas → avisos a SID.
 -- Antes: reiniciar_bd.sh. Datos inventados (no son choferes reales).
+-- 095: por defecto solo entran los turnos del coordinador; esta prueba usa también inspecciones reprobadas.
+update sid_config set origenes = array['COORDINADOR','INSPECCION_REPROBADA','CHOFER'] where id = 1;
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 insert into vehiculos (id, codigo, placa, tipo_vehiculo_id, lectura_actual, propiedad)

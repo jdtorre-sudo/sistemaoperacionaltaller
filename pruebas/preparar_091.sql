@@ -3,6 +3,8 @@
 -- · OT B (DP151) abierta hoy a las 10:00 (de día).
 -- · SID: una de «chofer liberado», una de «asignada a mantenimiento» y dos por inspección visual de hoy (orden 1.º y 2.º).
 -- · Cuadrilla: una revisión de hoy hecha por Pablo Control y un cambio de estado hecho por él.
+-- 095: por defecto solo entran los turnos del coordinador; esta prueba usa también inspecciones reprobadas.
+update sid_config set origenes = array['COORDINADOR','INSPECCION_REPROBADA'] where id = 1;
 \set ON_ERROR_STOP 1
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
