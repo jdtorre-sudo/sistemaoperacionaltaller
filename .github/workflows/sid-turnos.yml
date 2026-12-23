@@ -1,0 +1,26 @@
+# Conexión con SID (flota): cada 5 minutos manda los avisos pendientes del taller
+# y trae las solicitudes de turno nuevas (inspecciones reprobadas, coordinador) y la flota (075).
+# GitHub a veces se atrasa unos minutos en horas de mucho uso; con la app abierta se actualiza cada minuto.
+# Así funciona aunque nadie tenga abierta la app. Necesita 2 secretos en GitHub
+# (Settings > Secrets and variables > Actions):
+#   SITIO_URL       dirección de la app en Cloudflare (ej. https://taller-xxx.pages.dev)
+#   SID_CRON_CLAVE  el mismo texto que se puso en Cloudflare con ese nombre
+name: Conexion con SID
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  sid:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a /api/sid
+        env:
+          SITIO: ${{ secrets.SITIO_URL }}
+          CLAVE: ${{ secrets.SID_CRON_CLAVE }}
+        run: |
+          if [ -z "$SITIO" ] || [ -z "$CLAVE" ]; then echo "Faltan los secretos SITIO_URL o SID_CRON_CLAVE."; exit 0; fi
+          codigo=$(curl -s -o respuesta.json -w "%{http_code}" -X POST "${SITIO%/}/api/sid" \
+            -H "X-Clave-Cron: $CLAVE" -H "Content-Type: application/json" -d '{}')
+          echo "Respuesta: $codigo"; cat respuesta.json; echo
+          if [ "$codigo" != "200" ]; then exit 1; fi
