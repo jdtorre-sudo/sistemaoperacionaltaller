@@ -22,12 +22,15 @@ const FranjaPruebas = () => !PRUEBAS ? null : (
 ReactDOM.createRoot(document.getElementById('raiz')!).render(
   <React.StrictMode>
     <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <ProveedorSesion>
-        <ProveedorToast>
-          <FranjaPruebas />
-          <Protector completo><App /></Protector>
-        </ProveedorToast>
-      </ProveedorSesion>
+      {/* 103: también protegido el inicio de sesión (si falla, aviso con el error en vez de página en blanco) */}
+      <Protector completo>
+        <ProveedorSesion>
+          <ProveedorToast>
+            <FranjaPruebas />
+            <Protector completo><App /></Protector>
+          </ProveedorToast>
+        </ProveedorSesion>
+      </Protector>
     </HashRouter>
   </React.StrictMode>
 )

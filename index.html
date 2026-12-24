@@ -10,6 +10,31 @@
   </head>
   <body>
     <div id="raiz"></div>
+    <!-- 103: si el sistema no arranca (por ejemplo, el navegador guardó una versión vieja tras una actualización),
+         en vez de una página en blanco se muestra un aviso con un botón que borra lo guardado y recarga. -->
+    <script>
+      window.__sotRescate = function () {
+        var r = document.getElementById('raiz')
+        if (!r || r.childElementCount > 0 || document.getElementById('sot-rescate')) return
+        var d = document.createElement('div'); d.id = 'sot-rescate'
+        d.style.cssText = 'font-family:system-ui,sans-serif;max-width:460px;margin:15vh auto;padding:24px;border:1px solid #fecaca;background:#fef2f2;border-radius:16px;color:#1e293b'
+        d.innerHTML = '<h2 style="margin:0 0 8px;color:#b91c1c;font-size:18px">El sistema no terminó de cargar</h2>' +
+          '<p style="margin:0 0 16px;font-size:14px">Suele pasar justo después de una actualización. Toque el botón para traer la versión nueva.</p>' +
+          '<button id="sot-recargar" style="background:#dc2626;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px">Recargar el sistema</button>'
+        document.body.appendChild(d)
+        document.getElementById('sot-recargar').onclick = function () {
+          var listo = function () { location.reload() }
+          var tareas = []
+          if (navigator.serviceWorker) tareas.push(navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (x) { return x.unregister() })) }))
+          if (window.caches) tareas.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n) })) }))
+          Promise.all(tareas).then(listo, listo)
+        }
+      }
+      // Si una pieza del sistema no se pudo descargar, o a los 12 segundos no apareció nada, se ofrece recargar.
+      window.addEventListener('error', function (e) { if (e && e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) setTimeout(window.__sotRescate, 1500) }, true)
+      window.addEventListener('vite:preloadError', function () { setTimeout(window.__sotRescate, 1500) })
+      setTimeout(window.__sotRescate, 12000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
