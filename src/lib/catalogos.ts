@@ -9,14 +9,40 @@ export interface Catalogos {
   personal?: Tecnico[]
   ejes: ConfigEjes[]; clientes: Cliente[]; centros: CentroCosto[]; preventivos: SistemaPreventivo[]; turnos: Turno[]
   config: Record<string, string>; actualizado: string
+  /** Usuario dueño de la copia guardada en el equipo (104). */
+  uid?: string
 }
 
 let memoria: Catalogos | null = null
+let enCurso: Promise<Catalogos> | null = null
+let sucio = false // se editó un catálogo en esta sesión: la próxima lectura baja todo de nuevo
 const CLAVE = 'catalogos-v3'
+const VIGENCIA_MS = 4 * 3600 * 1000
 
-/** Descarga los catálogos y los guarda en el equipo para usarlos sin conexión. */
+/**
+ * Catálogos (vehículos, choferes, técnicos, sistemas…). 104: si el equipo tiene una copia del MISMO usuario de
+ * menos de 4 horas, se usa al instante y se actualiza por detrás (la pantalla siguiente ya ve lo nuevo).
+ * Con forzar (después de crear o editar algo de los catálogos) siempre se baja de nuevo.
+ */
 export async function cargarCatalogos(forzar = false): Promise<Catalogos> {
-  if (memoria && !forzar) return memoria
+  const uid = (await supabase.auth.getSession()).data.session?.user.id
+  if (forzar || sucio) return descargar(uid)
+  if (memoria && memoria.uid === uid) return memoria
+  const guardado = await get<Catalogos>(CLAVE).catch(() => undefined)
+  if (guardado && uid && guardado.uid === uid && Date.now() - new Date(guardado.actualizado).getTime() < VIGENCIA_MS) {
+    memoria = guardado
+    void descargar(uid).catch(() => undefined)
+    return guardado
+  }
+  return descargar(uid)
+}
+
+function descargar(uid: string | undefined): Promise<Catalogos> {
+  if (!enCurso) enCurso = bajar(uid).finally(() => { enCurso = null })
+  return enCurso
+}
+
+async function bajar(uid: string | undefined): Promise<Catalogos> {
   try {
     const [vehiculos, tipos, conductores, items, sistemas, areas, tecnicos, repuestos, usuarios, ejes, config, clientes, centros, preventivos, turnos] = await Promise.all([
       supabase.from('vehiculos').select('*').order('codigo'),
@@ -44,18 +70,20 @@ export async function cargarCatalogos(forzar = false): Promise<Catalogos> {
       preventivos: ok(preventivos) as SistemaPreventivo[],
       turnos: (turnos.error ? [] : turnos.data) as Turno[],
       config: Object.fromEntries((ok(config) as { clave: string; valor: string }[]).map(c => [c.clave, c.valor])),
-      actualizado: new Date().toISOString()
+      actualizado: new Date().toISOString(), uid
     }
+    sucio = false
     await set(CLAVE, memoria).catch(() => undefined)
     return memoria
   } catch (e) {
+    // Sin señal: la copia guardada del mismo usuario (o la de antes del 104, que no tenía dueño)
     const guardado = await get<Catalogos>(CLAVE).catch(() => undefined)
-    if (guardado) { memoria = guardado; return guardado }
+    if (guardado && (!guardado.uid || guardado.uid === uid)) { memoria = guardado; return guardado }
     throw e
   }
 }
 
-export function invalidarCatalogos() { memoria = null }
+export function invalidarCatalogos() { memoria = null; sucio = true }
 
 export const tipoDe = (c: Catalogos, v?: Vehiculo | null) => c.tipos.find(t => t.id === v?.tipo_vehiculo_id)
 export const nombreConductor = (x?: Conductor | null) => (x ? `${x.nombres} ${x.apellidos}` : '')

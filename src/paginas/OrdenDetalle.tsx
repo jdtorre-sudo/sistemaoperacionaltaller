@@ -44,23 +44,28 @@ export default function OrdenDetalle() {
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(false)
+  const [costos, setCostos] = useState<Record<string, any> | null>(null)
   const [modal, setModal] = useState<null | { editar: Trabajo } | { nr: Trabajo } | { anular: Trabajo } | { cerrarSol: { id: string; estado: string } } | { descartarH: string } | 'hallazgo' | 'solicitud' | 'receta' | 'tipo'>(null)
 
   async function cargar() {
     try {
-      const c = cat || await cargarCatalogos(); setCat(c)
-      const [base, extra, trabajos, imprevistos, ctx, checklist, danos, observaciones, historial, inspecciones] = await Promise.all([
+      // 104: catálogos y datos de la OT se piden a la vez (antes la OT esperaba a los catálogos)
+      const catP = cat ? Promise.resolve(cat) : cargarCatalogos()
+      const [c, base, extra, trabajos, imprevistos, ctx, checklist, danos, observaciones, historial, inspecciones, cst] = await Promise.all([
+        catP,
         supabase.from('v_ot_lista').select('*').eq('id', id).single().then(r => ok(r)),
         supabase.from('ordenes_trabajo').select('*').eq('id', id).single().then(r => ok(r)),
         leerTrabajos(id),
         supabase.from('ot_imprevistos').select('*').eq('orden_trabajo_id', id).order('creado_en').then(r => ok(r) as Imprevisto[]),
-        cargarContextoOT(id, c.tecnicos, leerLista),
+        catP.then(c => cargarContextoOT(id, c.tecnicos, leerLista)),
         supabase.from('ot_checklist').select('*').eq('orden_trabajo_id', id).then(r => ok(r) as any[]),
         supabase.from('danos_vehiculo').select('*').eq('orden_trabajo_id', id).eq('anulado', false).order('numero_marca').then(r => ok(r) as any[]),
         supabase.from('v_observaciones_ot').select('*').eq('orden_trabajo_id', id).order('fecha_hora').then(r => ok(r) as any[]),
         supabase.from('historial_estados_ot').select('*').eq('orden_trabajo_id', id).order('fecha_hora').then(r => ok(r) as any[]),
-        supabase.from('ot_inspecciones').select('sistema_id').eq('orden_trabajo_id', id).eq('anulado', false).then(r => ok(r) as any[])
+        supabase.from('ot_inspecciones').select('sistema_id').eq('orden_trabajo_id', id).eq('anulado', false).then(r => ok(r) as any[]),
+        tiene('ver_costos') ? supabase.from('v_ot_costos').select('*').eq('orden_trabajo_id', id).maybeSingle().then(r => r.data as any) : Promise.resolve(null)
       ])
+      setCat(c); setCostos(cst)
       setD({ ot: { ...(extra as any), ...(base as any) }, trabajos, imprevistos, ctx, checklist, danos, observaciones, historial, inspecciones })
     } catch (e) { setError(mensajeError(e)) }
   }
@@ -78,11 +83,6 @@ export default function OrdenDetalle() {
   // 077: pestaña abierta (queda en la dirección) y totales de la cabecera
   const [pestana, setPestana] = useFiltroUrl('pestana', perfil?.rol === 'ventas' ? '$' : tiene('bodega') && !opera ? '6' : '1')
   const [agregar, setAgregar] = useState<Origen | null>(null)
-  const [costos, setCostos] = useState<Record<string, any> | null>(null)
-  useEffect(() => {
-    if (!d || !tiene('ver_costos')) return
-    void supabase.from('v_ot_costos').select('*').eq('orden_trabajo_id', id).maybeSingle().then(r => setCostos(r.data as any))
-  }, [d, id])
   if (error) return <Aviso tipo="mal">{error}</Aviso>
   if (!d || !cat) return <Cargando />
   const { ot, trabajos, ctx } = d

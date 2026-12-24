@@ -34,12 +34,25 @@ export function ok<T>(r: { data: T; error: unknown }): T {
 
 /** Lee todas las filas de una tabla en páginas de 1000. */
 export async function leerTodo<T = Record<string, unknown>>(tabla: string, orden = 'id'): Promise<T[]> {
-  const filas: T[] = []
-  for (let desde = 0; ; desde += 1000) {
-    const r = await supabase.from(tabla).select('*').order(orden).range(desde, desde + 999)
-    const datos = ok(r) as T[]
-    filas.push(...datos)
-    if (datos.length < 1000) break
+  return leerPaginas<T>(c => supabase.from(tabla).select('*', c).order(orden))
+}
+
+/**
+ * Lee una consulta completa en páginas de 1000 pidiendo TODAS las páginas a la vez (104): la primera trae
+ * cuántas filas hay y el resto se pide junto, en vez de esperar una página tras otra.
+ * `armar` recibe las opciones de conteo y devuelve la consulta ya filtrada y ordenada (sin .range).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function leerPaginas<T = Record<string, unknown>>(armar: (c?: { count: 'exact' }) => any, tam = 1000): Promise<T[]> {
+  const primera = await armar({ count: 'exact' }).range(0, tam - 1)
+  const filas = [...(ok(primera) as T[])]
+  if (filas.length < tam) return filas
+  const total: number | null = primera.count
+  if (total == null) { // sin conteo: como antes, una página tras otra
+    for (let d = tam; ; d += tam) { const r = ok(await armar().range(d, d + tam - 1)) as T[]; filas.push(...r); if (r.length < tam) return filas }
   }
+  const desdes: number[] = []; for (let d = tam; d < total; d += tam) desdes.push(d)
+  const resto = await Promise.all(desdes.map(d => armar().range(d, d + tam - 1).then((r: { data: T[]; error: unknown }) => ok(r))))
+  for (const r of resto) filas.push(...r)
   return filas
 }

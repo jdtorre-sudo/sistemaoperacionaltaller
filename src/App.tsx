@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSesion } from './lib/sesion'
 import { useCola } from './lib/cola'
@@ -10,47 +10,66 @@ import Campanita from './components/Campanita'
 import ListasMoviles from './components/ListasMoviles'
 import { Aviso, Cargando } from './components/ui'
 import Ingreso from './paginas/Ingreso'
-import Inicio from './paginas/Inicio'
-import Maestros from './paginas/Maestros'
-import MiPerfil from './paginas/MiPerfil'
-import Ordenes from './paginas/Ordenes'
-import NuevaOrden from './paginas/NuevaOrden'
-import OrdenDetalle from './paginas/OrdenDetalle'
 import Protector from './components/Protector'
-import Ambiente from './paginas/Ambiente'
-import MisTrabajos from './paginas/MisTrabajos'
-import Inventarios from './paginas/Inventarios'
-import Bodega from './paginas/Bodega'
-import Personal from './paginas/Personal'
-import EstadoTecnicos from './paginas/EstadoTecnicos'
-import ChoferesNuevos from './paginas/ChoferesNuevos'
-import MiCalendario from './paginas/MiCalendario'
-import MiProduccion, { MiHistorial } from './paginas/Produccion'
-import Tempario from './paginas/Tempario'
-import Contactos from './paginas/Contactos'
-import Mensajes from './paginas/Mensajes'
 import { useSinLeer } from './lib/chat'
-import Tableros from './paginas/Tableros'
-import Compras from './paginas/Compras'
-import CompraDetalle from './paginas/CompraDetalle'
-import ActasModulo from './paginas/ActasModulo'
-import ActaNueva from './paginas/ActaNueva'
-import ActaFicha from './paginas/ActaFicha'
-import BodegaSoldadura from './paginas/BodegaSoldadura'
-import Friccion from './paginas/Friccion'
-import BodegaControlistas from './paginas/BodegaControlistas'
-import Nomina from './paginas/Nomina'
-import Ventas from './paginas/Ventas'
-import Flota from './paginas/Flota'
-import TableroDia from './paginas/TableroDia'
-import Cartera from './paginas/Cartera'
-import Manual from './paginas/Manual'
-import Bitacora from './paginas/Bitacora'
-import Rescates from './paginas/Rescates'
-import PortalProveedor from './paginas/PortalProveedor'
-import CostoKm from './paginas/CostoKm'
-import Montacargas from './paginas/Montacargas'
-import Comisiones from './paginas/Comisiones'
+
+// Cada pantalla se descarga recién cuando se abre (el sistema abre más rápido y cada actualización baja menos).
+// Si falla la descarga (versión vieja guardada tras una actualización), recarga una sola vez para traer la nueva.
+function perezosa<T extends ComponentType<any>>(f: () => Promise<{ default: T }>) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return lazy(() => f().then(m => { sessionStorage.removeItem('sot_recargo'); return m }).catch(e => {
+    if (!sessionStorage.getItem('sot_recargo')) { sessionStorage.setItem('sot_recargo', '1'); location.reload(); return new Promise<{ default: T }>(() => undefined) }
+    throw e
+  }))
+}
+
+// Las pantallas más usadas se bajan por detrás apenas el usuario entra, para que abran sin esperar
+const PRECARGAR = [() => import('./paginas/Inicio'), () => import('./paginas/Ordenes'), () => import('./paginas/OrdenDetalle'),
+  () => import('./paginas/ActasModulo'), () => import('./paginas/ActaFicha'), () => import('./paginas/Inventarios'), () => import('./paginas/Bodega')]
+function precargarPantallas() {
+  const ir = () => { for (const f of PRECARGAR) void f().catch(() => undefined) }
+  const w = window as Window & { requestIdleCallback?: (f: () => void) => void }
+  if (w.requestIdleCallback) w.requestIdleCallback(ir); else setTimeout(ir, 1500)
+}
+const Inicio = perezosa(() => import('./paginas/Inicio'))
+const Maestros = perezosa(() => import('./paginas/Maestros'))
+const MiPerfil = perezosa(() => import('./paginas/MiPerfil'))
+const Ordenes = perezosa(() => import('./paginas/Ordenes'))
+const NuevaOrden = perezosa(() => import('./paginas/NuevaOrden'))
+const OrdenDetalle = perezosa(() => import('./paginas/OrdenDetalle'))
+const Ambiente = perezosa(() => import('./paginas/Ambiente'))
+const MisTrabajos = perezosa(() => import('./paginas/MisTrabajos'))
+const Inventarios = perezosa(() => import('./paginas/Inventarios'))
+const Bodega = perezosa(() => import('./paginas/Bodega'))
+const Personal = perezosa(() => import('./paginas/Personal'))
+const EstadoTecnicos = perezosa(() => import('./paginas/EstadoTecnicos'))
+const ChoferesNuevos = perezosa(() => import('./paginas/ChoferesNuevos'))
+const MiCalendario = perezosa(() => import('./paginas/MiCalendario'))
+const MiProduccion = perezosa(() => import('./paginas/Produccion'))
+const MiHistorial = perezosa(() => import('./paginas/Produccion').then(m => ({ default: m.MiHistorial })))
+const Tempario = perezosa(() => import('./paginas/Tempario'))
+const Contactos = perezosa(() => import('./paginas/Contactos'))
+const Mensajes = perezosa(() => import('./paginas/Mensajes'))
+const Tableros = perezosa(() => import('./paginas/Tableros'))
+const Compras = perezosa(() => import('./paginas/Compras'))
+const CompraDetalle = perezosa(() => import('./paginas/CompraDetalle'))
+const ActasModulo = perezosa(() => import('./paginas/ActasModulo'))
+const ActaNueva = perezosa(() => import('./paginas/ActaNueva'))
+const ActaFicha = perezosa(() => import('./paginas/ActaFicha'))
+const BodegaSoldadura = perezosa(() => import('./paginas/BodegaSoldadura'))
+const Friccion = perezosa(() => import('./paginas/Friccion'))
+const BodegaControlistas = perezosa(() => import('./paginas/BodegaControlistas'))
+const Nomina = perezosa(() => import('./paginas/Nomina'))
+const Ventas = perezosa(() => import('./paginas/Ventas'))
+const Flota = perezosa(() => import('./paginas/Flota'))
+const TableroDia = perezosa(() => import('./paginas/TableroDia'))
+const Cartera = perezosa(() => import('./paginas/Cartera'))
+const Manual = perezosa(() => import('./paginas/Manual'))
+const Bitacora = perezosa(() => import('./paginas/Bitacora'))
+const Rescates = perezosa(() => import('./paginas/Rescates'))
+const PortalProveedor = perezosa(() => import('./paginas/PortalProveedor'))
+const CostoKm = perezosa(() => import('./paginas/CostoKm'))
+const Montacargas = perezosa(() => import('./paginas/Montacargas'))
+const Comisiones = perezosa(() => import('./paginas/Comisiones'))
 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
@@ -65,6 +84,7 @@ export default function App() {
   const loc = useLocation()
   // Globito de mensajes sin leer (todos; los proveedores, con compras)
   const sinLeer = useSinLeer(!!perfil)
+  useEffect(() => { if (perfil) precargarPantallas() }, [perfil])
 
   if (!configurado) return <div className="p-6"><Aviso tipo="mal">Falta configurar la conexión con Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY). Vea el LEEME.</Aviso></div>
   if (cargando) return <Cargando />
@@ -162,7 +182,7 @@ export default function App() {
           perfil.rol === 'rrhh' && !['rrhh', 'actas', 'perfil', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/rrhh" replace /> :
           /* El analista de información solo ve el tablero de costo por km (086) */
           perfil.rol === 'analista' && !['costo-km', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/costo-km" replace /> :
-          <Routes>
+          <Suspense fallback={<Cargando />}><Routes>
             <Route path="/" element={perfil.rol === 'proveedor' ? <Navigate to="/proveedor" replace /> : <Inicio />} />
             <Route path="/perfil" element={<MiPerfil />} />
             <Route path="/maestros" element={<Maestros />} />
@@ -221,7 +241,7 @@ export default function App() {
             <Route path="/comisiones" element={<Comisiones />} />
             <Route path="/costo-km" element={perfil.rol === 'maestro' || perfil.rol === 'analista' ? <CostoKm /> : <Navigate to={inicio} replace />} />
             <Route path="*" element={<Navigate to={inicio} replace />} />
-          </Routes>}
+          </Routes></Suspense>}
           </Protector>
         </main>
         {cuenta && <MiCuenta onCerrar={() => setCuenta(false)} />}

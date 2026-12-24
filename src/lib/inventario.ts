@@ -1,5 +1,5 @@
 // Datos del módulo Inventarios (kardex de bodega).
-import { supabase, ok, mensajeError } from './supabase'
+import { supabase, ok, mensajeError, leerPaginas } from './supabase'
 
 export interface SaldoArticulo {
   id: string; id_kardex: string | null; codigo: string | null; nombre: string; tipo: 'CONTABLE' | 'EXTRACONTABLE'
@@ -76,14 +76,17 @@ export function sumarDias(f: string, n: number) { const d = new Date(f + 'T12:00
 export function inicioSemana(f: string) { const d = new Date(f + 'T12:00:00'); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d.toISOString().slice(0, 10) }
 
 /** Todos los artículos con su saldo (en páginas de 1000). Los códigos inhabilitados (051) solo con conInhabilitados. */
+// 104: si dos pantallas piden los saldos al mismo tiempo (lista y kardex completo), se bajan una sola vez
+let saldosEnCurso: Promise<SaldoArticulo[]> | null = null
 export async function leerSaldos(conInhabilitados = false): Promise<SaldoArticulo[]> {
-  const filas: SaldoArticulo[] = []
-  for (let desde = 0; ; desde += 1000) {
-    const datos = ok(await supabase.from('v_saldos_articulo').select('*').eq('anulado', false).order('nombre').range(desde, desde + 999)) as SaldoArticulo[]
-    filas.push(...datos.map(r => ({ ...r, saldo: Number(r.saldo), saldo_inicial: Number(r.saldo_inicial), entradas: Number(r.entradas), salidas: Number(r.salidas), costo: r.costo === null ? null : Number(r.costo), valor: r.valor === null ? null : Number(r.valor) })))
-    if (datos.length < 1000) break
-  }
+  if (!saldosEnCurso) saldosEnCurso = bajarSaldos().finally(() => { saldosEnCurso = null })
+  const filas = await saldosEnCurso
   return conInhabilitados ? filas : filas.filter(r => !r.inhabilitado)
+}
+async function bajarSaldos(): Promise<SaldoArticulo[]> {
+  const datos = await leerPaginas<SaldoArticulo>(c => supabase.from('v_saldos_articulo').select('*', c).eq('anulado', false).order('nombre').order('id'))
+  const filas: SaldoArticulo[] = datos.map(r => ({ ...r, saldo: Number(r.saldo), saldo_inicial: Number(r.saldo_inicial), entradas: Number(r.entradas), salidas: Number(r.salidas), costo: r.costo === null ? null : Number(r.costo), valor: r.valor === null ? null : Number(r.valor) }))
+  return filas
 }
 
 /** Inhabilita un código (queda en rojo, con motivo; no se borra) o lo vuelve a habilitar (051). */
@@ -118,13 +121,7 @@ export async function leerTodosMovimientos(): Promise<Movimiento[]> {
   // 098: la vista liviana (sin los saldos, que el Excel no usa) es mucho más rápida; sin el 098 se usa la de siempre
   const prueba = await supabase.from('v_movimientos_base').select('id').limit(1)
   const vista = prueba.error ? 'v_movimientos_inventario' : 'v_movimientos_base'
-  const filas: Movimiento[] = []
-  for (let desde = 0; ; desde += 1000) {
-    const datos = ok(await supabase.from(vista).select('*').eq('anulado', false).order('fecha').order('id').range(desde, desde + 999)) as Movimiento[]
-    filas.push(...datos)
-    if (datos.length < 1000) break
-  }
-  return filas
+  return leerPaginas<Movimiento>(c => supabase.from(vista).select('*', c).eq('anulado', false).order('fecha').order('id'))
 }
 
 /** Campos que se guardan en movimientos_inventario. */
