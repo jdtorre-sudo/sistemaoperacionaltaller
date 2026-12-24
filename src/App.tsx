@@ -153,6 +153,8 @@ export default function App() {
           {perfil.rol === 'supervisor_montacargas' && !['montacargas', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/montacargas" replace /> :
           /* El administrativo de Solumar solo ve las revisiones 360 de montacargas (089) */
           perfil.rol === 'solumar' && !['montacargas', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/montacargas" replace /> :
+          /* El bodeguero de soldadura (101): su bodega, compras y OT; nunca bodega matriz ni inventarios */
+          perfil.rol === 'bodega_soldadura' && !['', 'bodega-soldadura', 'compras', 'ot', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/bodega-soldadura" replace /> :
           /* El analista de información solo ve el tablero de costo por km (086) */
           perfil.rol === 'analista' && !['costo-km', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/costo-km" replace /> :
           <Routes>

@@ -59,7 +59,8 @@ Principios que se respetan en todo el sistema:
 | **Supervisor** | Asesor de servicio / jefe de patio | Abre y cierra OT, trabajos, imprevistos, terceros, asistencia, actas, parados, tablero del día. Montacargas y líneas libres solo si el maestro le da el permiso (067) | Costos (salvo permiso), nómina, cartera |
 | **Líder de taller** | Ojos del supervisor en mecánica o soldadura | Trabajos, técnicos, novedades (no las aprueba), inspección, calidad **solo de su taller**; bodega de soldadura | Abrir/cerrar OT, terceros, rescates, compras, costos |
 | **Técnico** | Mecánicos, soldadores y técnico de fricción | Ve sus trabajos, escribe observaciones, su producción, historial, calendario, rescates y el **tempario** (solo consulta). El de fricción entra directo a su taller e inicia/termina sus piezas | Cambiar estados, ver costos; sacar insumos del kardex |
-| **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a soldadura, llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
+| **Bodega** | Bodeguero | Despacha repuestos a OT y rescates, devoluciones, inventario, transfiere a la bodega de soldadura (entra como ingreso a su kardex), llena fichas técnicas, ve el análisis de compras y aplica el mín/máx sugerido | Aprobar ajustes y cambios (salvo permiso); ver el gasto de compras |
+| **Bodeguero de soldadura** (101) | Bodeguero de la bodega de soldadura | Kardex de soldadura: crea sus artículos con códigos propios, ingresos y ajustes, despachos a OT y uso general, devoluciones; pide compras para su bodega y las recibe; ve las OT (pestaña Repuestos → Bodega de soldadura). Al entrar va a su bodega | Bodega matriz, Inventarios, Bodega · OT abiertas, operar la OT, costos de otras áreas |
 | **Compras** | Persona de compras | Solicitudes, cotizaciones, aprueba hasta $500, factura, caja chica, proveedores, análisis de compras (cuánto comprar, precios y gasto); **lee** el kardex | Aprobar más de $500; modificar el kardex o el mín/máx |
 | **Controlista** | Cuadrilla de control | Actas de entrega y recepción, revisión de cuadrilla, parados | OT, bodega, costos |
 | **Coordinador de flota** (059) | Coordinación de la flota | **Solo consulta:** actas realizadas (historial, por unidad, por chofer, fichas, fotos y PDF), alertas de actas, órdenes de trabajo, atención del día y flota | Crear o cambiar actas, OT, catálogos; enviar actas al chofer; cargar recetas |
@@ -302,13 +303,23 @@ Flota → **Piezas entre unidades** (y en la ficha de cada unidad). Cuando se sa
 - Queda **por reponer** hasta que se marca **Repuesta** (con cómo se repuso) o **No se repone** (con motivo). Se puede reabrir o anular con motivo.
 - No mueve el kardex (la pieza ya estaba montada en la otra unidad); es un control para que ninguna unidad se quede sin su pieza.
 
-### Bodega de soldadura
+### Bodega de soldadura (kardex propio desde el 101)
 
 ```
-Bodega principal ──transferencia──► Bodega soldadura ──uso (OT o general)──► costo de la OT
-                  ◄────devolución────
+Bodega matriz ──transferencia──► (ingreso) KARDEX DE SOLDADURA ──despacho──► OT (costo de repuestos de soldadura)
+Compras (bodega destino = soldadura) ──recepción──►        │        ──uso general──► (gasto del taller)
+Ingreso / ajuste (con motivo) ─────────────────►        │        ──devolución──► bodega matriz (solo artículos ligados)
+                                      ◄── devolución desde la OT (lo que no se usó)
 ```
-La transferencia sale del kardex; la devolución vuelve al kardex. El uso para una OT suma al costo de repuestos de soldadura de esa OT. Lo registran el líder de soldadura o el supervisor.
+- **Tablas:** `soldadura_articulos` (código propio único, nombre, tipo INSUMO/REPUESTO/HERRAMIENTA, unidad, mínimo, costo promedio, `articulo_matriz_id` si también existe en bodega matriz, inhabilitado con motivo) y `soldadura_movimientos` (entrada o salida, `origen`: saldo_inicial, transferencia, compra, ingreso, ajuste, despacho_ot, consumo, devolucion_ot, devolucion_matriz, devolucion_proveedor; OT, trabajo, técnico, despacho de origen, movimiento de bodega matriz ligado, documento, proveedor). Nada se borra: se anula con motivo.
+- **Costo:** promedio ponderado; cada entrada con costo recalcula el costo del artículo (trigger `tg_soldadura_costo`). Las salidas salen al costo promedio; la devolución desde la OT vuelve al mismo costo del despacho.
+- **Transferencia** (`transferir_a_soldadura`, la hace bodega matriz): salida en `movimientos_inventario` (origen transferencia) + entrada en soldadura al costo del kardex matriz. Si el artículo no existe en soldadura se crea con el mismo código y queda ligado; también se puede elegir un artículo de soldadura sin ligar.
+- **Despacho** (`despachar_soldadura`): con OT abierta (trabajo y técnico opcionales) = `despacho_ot`; sin OT = `consumo` (uso general). Lo registran el bodeguero de soldadura, el líder de soldadura y los jefes. **Devolución desde la OT** (`devolver_soldadura_ot`) hasta lo que queda neto de ese despacho. **A bodega matriz** (`devolver_soldadura_a_matriz`): solo artículos ligados; también el líder de soldadura y bodega matriz.
+- **Anular** (`anular_movimiento_soldadura`): no deja anular lo que vino de compras (se anula la recepción en Compras), ni un despacho con devoluciones, ni una entrada que ya salió (saldo negativo). Anular una transferencia anula también su movimiento en bodega matriz. El saldo inicial solo lo anula el maestro.
+- **Costo de la OT:** `v_ot_costos` y `v_costos_trabajo` leen `_v_soldadura_ot` = consumos de la bodega anterior + despachos del kardex nuevo menos devoluciones.
+- **Migración:** el saldo que tenía la bodega anterior (`bodega_soldadura`, del 023) pasó como `saldo_inicial` con su costo promedio, a artículos de soldadura ligados con el mismo código. La tabla anterior queda solo de consulta (filtro «Bodega anterior»); sus funciones (`consumir_soldadura`, `devolver_de_soldadura`, `anular_mov_soldadura`) ya no mueven nada y avisan que se use el kardex nuevo.
+- **Compras para soldadura:** `compras_solicitudes.bodega_destino` = `matriz` (por defecto) o `soldadura`. El bodeguero de soldadura solo pide para su bodega (taller soldadura); compras y jefes eligen. Las líneas usan `soldadura_articulo_id` (o texto libre). Al recibir, entra a `soldadura_movimientos` (origen compra, al precio de la cotización); la devolución al proveedor y la anulación de la recepción mueven el kardex de soldadura. El bodeguero de soldadura ve en Compras solo las solicitudes de su bodega (`ve_compra`).
+- **En la OT:** pestaña Repuestos con dos espacios: «Bodega de repuestos (matriz)» y «Bodega de soldadura». El PDF de la OT lista lo despachado de soldadura neto de devoluciones.
 
 ### Taller de fricción
 
@@ -914,6 +925,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 101 | Bodega de soldadura con kardex propio (artículos con códigos propios, transferencias de bodega matriz como ingreso, despachos a OT y devoluciones), rol **bodeguero de soldadura** sin acceso a bodega matriz, compras con bodega de destino, y la pestaña Repuestos de la OT con dos espacios. | Pedido del dueño (16 puntos, puntos 1-3). Decisiones: es una copia del kardex solo para soldadura; lo comprado para soldadura entra a su kardex; el saldo de la bodega anterior pasa como saldo inicial y su historial queda de consulta. |
 | 100 | OT de unidades paradas en rojo con filtro, revisión de 20 puntos del mecánico, marca de llanta al despachar, tiempo sumado, día por trabajo, novedad al pasar el estándar y OT de reparación para stock. | Pedido del dueño (16 puntos, tanda «OT primero»). Decisiones: la revisión de 20 puntos reemplaza del todo el control de calidad de mecánica; el exceso de tiempo se registra en el momento como novedad y cuenta cuando el jefe la aprueba; el ingreso a bodega de lo reparado lo hace el bodeguero desde la OT. |
 | 099 | Conector MCP para asistentes de IA (ChatGPT): `/mcp` con OAuth por usuario del SOT, solo lectura, 7 herramientas, vista `v_trabajos_por_tecnico`. | Pedido de gerencia (ARI/DOTS): el asistente entra como el usuario y hereda sus permisos; estrictamente solo lectura desde el servidor; sin SQL libre ni datos personales; consultas incrementales por fecha de cambio. |
 
@@ -921,7 +933,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 
 ## 20. Pendientes conocidos
 
-- **Tandas siguientes del pedido de 16 puntos (100):** bodega de soldadura con kardex propio y bodeguero de soldadura (puntos 1-3); personitas para el estado de técnicos, producción con semáforo, personal y autocompletar en búsquedas (8, 9, 11, 15); revisiones 360 para los técnicos de montacargas y usuario de RRHH con choferes nuevos (12, 13).
+- **Tandas siguientes del pedido de 16 puntos (100/101):** la bodega de soldadura ya está (101); faltan personitas para el estado de técnicos, producción con semáforo, personal y autocompletar en búsquedas (8, 9, 11, 15); revisiones 360 para los técnicos de montacargas y usuario de RRHH con choferes nuevos (12, 13).
+- **Bodega de soldadura (101):** crear el usuario del bodeguero de soldadura (Maestros → Usuarios, rol Bodeguero de soldadura) y revisar con él los códigos de los artículos que pasaron de la bodega anterior (salen con el código de bodega matriz; se pueden cambiar con el lápiz). Poner el mínimo de cada artículo.
 - **Revisión de 20 puntos (100):** revisar con el jefe de taller el texto de los 20 puntos en Maestros → Listas (checklist de control de calidad, mecánica) y ajustarlos si hace falta.
 
 - **Comisiones (061):** decidir si las líneas libres de ventas en la OT (que no tienen factura en el sistema) deben sumar a la venta del vendedor; hoy no cuentan. Decidir si se quitan los saltos de la tabla (tramos escalonados).

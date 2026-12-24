@@ -25,7 +25,7 @@ async function ingresar(p, usuario) {
   sql(`update ot_trabajos set modo_horas = 'bloques', horas_unitarias = 1.0/6, horas_tempario = 0.5, cantidad = 2, estado = 'en_proceso' where orden_trabajo_id = '${ot}'`)
 
   await ingresar(p, 'jefe')
-  await p.goto(BASE + '#/ot'); await p.waitForSelector('[data-filtro-parados]')
+  await p.goto(BASE + '#/ot'); await p.waitForSelector('[data-filtro-parados]'); await p.waitForSelector('[data-pildora-parado]')
   ok(await p.locator('[data-pildora-parado]').count() === 1, 'la OT de la unidad parada sale con la etiqueta UNIDAD PARADA')
   await p.click('[data-filtro-parados]'); await p.waitForTimeout(300)
   ok(await p.locator('[data-pildora-parado]').count() === 1 && (await p.content()).includes('DP176'), 'el botón Parados deja solo esa OT')

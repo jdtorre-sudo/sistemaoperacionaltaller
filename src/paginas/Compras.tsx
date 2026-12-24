@@ -28,20 +28,24 @@ const filtrar = (c: Compra, f: string) => f === 'todas' ? true : f === 'cerradas
 export function usePermisosCompra() {
   const { perfil, tiene } = useSesion()
   const jefe = !!perfil && ['maestro', 'gerente', 'supervisor'].includes(perfil.rol)
-  return { compras: tiene('compras'), jefe, maestro: perfil?.rol === 'maestro', facturacion: perfil?.rol === 'maestro' || tiene('compras'), bodega: tiene('bodega'), pide: tiene('compras') || tiene('operar_ot') || tiene('bodega'), precios: tiene('compras') || jefe || tiene('ver_costos') }
+  const bodegaSoldadura = tiene('bodega_soldadura')
+  // 101: el bodeguero de soldadura solo pide y recibe para su bodega (no ve bodega matriz)
+  const soloSoldadura = bodegaSoldadura && !tiene('compras') && !tiene('bodega') && !tiene('operar_ot') && !jefe
+  return { compras: tiene('compras'), jefe, maestro: perfil?.rol === 'maestro', facturacion: perfil?.rol === 'maestro' || tiene('compras'), bodega: tiene('bodega'), bodegaSoldadura, soloSoldadura,
+    pide: tiene('compras') || tiene('operar_ot') || tiene('bodega') || bodegaSoldadura, precios: tiene('compras') || jefe || tiene('ver_costos') }
 }
 
 export default function Compras() {
   const { pestana } = useParams()
   const nav = useNavigate()
   const P = usePermisosCompra()
-  if (!P.compras && !P.jefe && !P.bodega) return <Aviso tipo="alerta">Compras es para la persona de compras, los jefes y bodega.</Aviso>
+  if (!P.compras && !P.jefe && !P.bodega && !P.bodegaSoldadura) return <Aviso tipo="alerta">Compras es para la persona de compras, los jefes y bodega.</Aviso>
   const actual = PESTANAS.find(p => p.k === (pestana || 'solicitudes'))
-  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe) || (!['solicitudes', 'indicadores', 'analisis'].includes(actual.k) && !P.facturacion)) return <Navigate to="/compras" replace />
+  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe) || (P.soloSoldadura && actual.k !== 'solicitudes') || (!['solicitudes', 'indicadores', 'analisis'].includes(actual.k) && !P.facturacion)) return <Navigate to="/compras" replace />
   return (
     <section className="space-y-5">
       <TituloSeccion icono="fa-cart-shopping" titulo="Compras" subtitulo={`Solicitud → cotizaciones → aprobación (hasta $500 compras; más, el maestro) → OC de Alpwin → recepción (entra sola al kardex) → factura.`} />
-      {(P.compras || P.jefe || P.bodega) && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 w-fit max-w-full overflow-x-auto custom-scrollbar">
+      {(P.compras || P.jefe || P.bodega) && !P.soloSoldadura && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 w-fit max-w-full overflow-x-auto custom-scrollbar">
         {PESTANAS.filter(p => P.facturacion || ['solicitudes', 'analisis'].includes(p.k) || (p.k === 'indicadores' && (P.compras || P.jefe))).map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
       </div>}
       {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'analisis' ? <AnalisisCompras /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : actual.k === 'caja' ? <CajaChica /> : <Indicadores />}
@@ -56,9 +60,13 @@ function Lista() {
   const toast = useToast()
   const nav = useNavigate()
   const [lista, setLista] = useState<Compra[] | null>(null)
-  const [f, setF] = useFiltroUrl('ver', P.maestro ? 'por_aprobar' : P.bodega && !P.compras ? 'recibir' : 'abiertas')
+  const [f, setF] = useFiltroUrl('ver', P.maestro ? 'por_aprobar' : (P.bodega || P.soloSoldadura) && !P.compras ? 'recibir' : 'abiertas')
   const [q, setQ] = useFiltroUrl('buscar', '')
-  const [nueva, setNueva] = useState(false)
+  // ?nueva=soldadura (desde la bodega de soldadura) abre la solicitud una vez, para esa bodega
+  const [nuevaUrl, setNuevaUrl] = useFiltroUrl('nueva', '')
+  const [destinoNueva] = useState(nuevaUrl === 'soldadura' ? 'soldadura' as const : undefined)
+  const [nueva, setNueva] = useState(!!nuevaUrl)
+  useEffect(() => { if (nuevaUrl) setNuevaUrl('') }, [])
   const cargar = () => leerCompras().then(setLista).catch(e => toast('No se pudo leer', (e as Error).message, 'alerta'))
   useEffect(() => { void cargar() }, [])
   const vis = (lista || []).filter(c => filtrar(c, f) && (!q || `${c.numero} ${c.detalle} ${c.ot_numero || ''} ${c.vehiculo || ''} ${c.proveedor || ''} ${c.oc_numero || ''}`.toLowerCase().includes(q.toLowerCase())))
@@ -83,6 +91,7 @@ function Lista() {
             <Link key={c.id} to={`/compras/sc/${c.id}`} data-compra={c.numero} className="tarjeta p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs hover:shadow-md transition">
               <span className="font-mono font-bold text-industrial-navy">{c.numero}</span>
               <Pildora tipo={e.tono}>{e.n}</Pildora>
+              {c.bodega_destino === 'soldadura' && <Pildora tipo="alerta"><i className="fa-solid fa-fire-burner mr-1" />BODEGA SOLDADURA</Pildora>}
               {c.prioridad === 'alta' && <Pildora tipo="mal">PRIORIDAD ALTA</Pildora>}
               {c.vehiculo_parado && <Pildora tipo="mal"><i className="fa-solid fa-truck-ramp-box mr-1" />UNIDAD PARADA</Pildora>}
               <span className="text-slate-500">{fecha(c.fecha)} · {nombreTipoCompra(c.tipo)}</span>
@@ -96,7 +105,7 @@ function Lista() {
           {!vis.length && <p className="text-xs text-slate-400 font-semibold">No hay solicitudes con ese filtro.</p>}
         </div>
       )}
-      {nueva && <ModalSolicitud onCerrar={() => setNueva(false)} onGuardado={id => { toast('Solicitud registrada'); nav(`/compras/sc/${id}`) }} />}
+      {nueva && <ModalSolicitud destinoInicial={destinoNueva} onCerrar={() => setNueva(false)} onGuardado={id => { toast('Solicitud registrada'); nav(`/compras/sc/${id}`) }} />}
     </div>
   )
 }
@@ -112,9 +121,12 @@ export function tipoDeLineas(ls: { tipo: string }[]): string {
   return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'repuesto'
 }
 
-export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }: { ot?: { id: string; numero: string; inmovilizado?: boolean; estado?: string }; inicial?: { c: Compra; lineas: R[] }; sugeridas?: { articulo_id: string; texto: string; cantidad: number; observacion?: string }[]; onCerrar: () => void; onGuardado: (id: string) => void }) {
+export function ModalSolicitud({ ot, inicial, sugeridas, destinoInicial, onCerrar, onGuardado }: { destinoInicial?: 'matriz' | 'soldadura'; ot?: { id: string; numero: string; inmovilizado?: boolean; estado?: string }; inicial?: { c: Compra; lineas: R[] }; sugeridas?: { articulo_id: string; texto: string; cantidad: number; observacion?: string }[]; onCerrar: () => void; onGuardado: (id: string) => void }) {
   const msg = useMensaje()
   const { tiene } = useSesion()
+  const P = usePermisosCompra()
+  // 101: bodega que recibe la compra. El bodeguero de soldadura siempre pide para su bodega; los demás eligen.
+  const [destino, setDestino] = useState<'matriz' | 'soldadura'>(P.soloSoldadura ? 'soldadura' : inicial?.c.bodega_destino || destinoInicial || 'matriz')
   const [arts, setArts] = useState<SaldoArticulo[]>([])
   const [vehs, setVehs] = useState<{ id: string; codigo: string }[]>([])
   const [ocupado, setOcupado] = useState(false)
@@ -122,9 +134,14 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
   useEffect(() => { if (inicial?.c.id) supabase.from('compras_solicitudes').select('proveedor_id').eq('id', inicial.c.id).single().then(r => setProveedor((r.data as R)?.proveedor_id || '')) }, [])
   const [v, setV] = useState({ tipo: inicial?.c.tipo || (sugeridas?.length ? 'insumo' : 'repuesto'), prioridad: inicial?.c.prioridad || (ot?.inmovilizado ? 'alta' : 'media'), taller: inicial?.c.taller || '',
     vehiculo_id: inicial?.c.vehiculo_id || '', justificacion: inicial?.c.justificacion || (sugeridas?.length ? 'Reposición sugerida por el análisis de compras (consumo, tiempo de entrega y mantenimientos próximos)' : ''), esperando: !!ot && ot.estado !== 'esperando_repuestos' })
-  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: medidaCompra(l.unidad), observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia('insumo'), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
+  const [lineas, setLineas] = useState<LineaForm[]>(() => inicial ? inicial.lineas.map(l => inicial.c.bodega_destino === 'soldadura' ? { id: l.id, articulo_id: l.soldadura_articulo_id || '', texto: l.soldadura_articulo_id ? `${l.soldadura_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: medidaCompra(l.unidad), observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' } : ({ id: l.id, articulo_id: l.articulo_id || '', texto: l.articulo_id ? `${l.articulo_codigo || ''} · ${l.descripcion}` : l.descripcion, cantidad: String(l.cantidad), unidad: medidaCompra(l.unidad), observacion: l.observacion || '', tipo: l.tipo || inicial.c.tipo, veh: l.vehiculo_codigo || '' })) : sugeridas?.length ? sugeridas.map(x => ({ ...lineaVacia('insumo'), articulo_id: x.articulo_id, texto: x.texto, cantidad: String(x.cantidad), observacion: x.observacion || '' })) : [lineaVacia()])
   useEffect(() => {
-    leerSaldos().then(setArts).catch(() => setArts([]))
+    if (destino === 'soldadura') supabase.from('v_soldadura_saldos').select('id, codigo, nombre, saldo, minimo').eq('inhabilitado', false).order('nombre')
+      .then(r => setArts(((r.data || []) as R[]).map(a => ({ ...a, maximo: null, minimo: Number(a.minimo) > 0 ? a.minimo : null }) as SaldoArticulo)))
+    else if (P.soloSoldadura) setArts([])
+    else leerSaldos().then(setArts).catch(() => setArts([]))
+  }, [destino])
+  useEffect(() => {
     cargarCatalogos().then(c => setVehs((c as any).vehiculos?.map((x: R) => ({ id: x.id, codigo: x.codigo })) || [])).catch(() => undefined)
   }, [])
   // En compras de una OT todas las líneas son de la unidad de la OT
@@ -153,8 +170,8 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
     setOcupado(true)
     try {
       const r = await accion('guardar_solicitud_compra', { p: { id: inicial?.c.id || null, orden_trabajo_id: ot?.id || inicial?.c.orden_trabajo_id || null, tipo: tipoDeLineas(ls), prioridad: v.prioridad,
-        taller: v.taller || null, vehiculo_id: unidades.length === 1 ? unidades[0] : null, justificacion: v.justificacion, esperando_repuestos: v.esperando,
-        lineas: ls.map(l => ({ id: l.id || null, articulo_id: l.articulo_id || null, descripcion: l.articulo_id ? null : l.texto.trim(), cantidad: l.cantidad.replace(',', '.'), unidad: l.unidad, observacion: l.observacion, tipo: l.tipo, vehiculo_id: ot ? null : idVeh(l.veh) || null })) } }) as R
+        taller: v.taller || (destino === 'soldadura' ? 'soldadura' : null), vehiculo_id: unidades.length === 1 ? unidades[0] : null, justificacion: v.justificacion, esperando_repuestos: v.esperando, bodega_destino: destino,
+        lineas: ls.map(l => ({ id: l.id || null, [destino === 'soldadura' ? 'soldadura_articulo_id' : 'articulo_id']: l.articulo_id || null, descripcion: l.articulo_id ? null : l.texto.trim(), cantidad: l.cantidad.replace(',', '.'), unidad: l.unidad, observacion: l.observacion, tipo: l.tipo, vehiculo_id: ot ? null : idVeh(l.veh) || null })) } }) as R
       if (proveedor || inicial) await accion('asignar_proveedor_solicitud', { p_id: r.id, p_proveedor: proveedor || null }).catch(() => undefined)
       onGuardado(r.id); onCerrar()
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
@@ -166,13 +183,16 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
         <Campo etiqueta="Prioridad"><select className="campo-texto" value={v.prioridad} onChange={e => setV({ ...v, prioridad: e.target.value })}>{PRIORIDADES.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select></Campo>
         <Campo etiqueta="Taller"><select className="campo-texto" value={v.taller} onChange={e => setV({ ...v, taller: e.target.value })}><option value="">—</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option></select></Campo>
         {ot && <Campo etiqueta="Unidad"><p className="campo-texto bg-slate-50">De la {ot.numero}</p></Campo>}
+        <Campo etiqueta="Entra a la bodega">{P.soloSoldadura ? <p className="campo-texto bg-slate-50" data-destino-compra="soldadura">Bodega de soldadura</p> :
+          <select aria-label="Entra a la bodega" className="campo-texto" data-destino-compra={destino} value={destino} onChange={e => { setDestino(e.target.value as 'matriz' | 'soldadura'); setLineas(ls => ls.map(l => ({ ...l, articulo_id: '', texto: l.articulo_id ? '' : l.texto }))) }}>
+            <option value="matriz">Bodega matriz (repuestos)</option><option value="soldadura">Bodega de soldadura</option></select>}</Campo>
       </div>
       <datalist id="dl-veh-compra">{vehs.map(x => <option key={x.id} value={x.codigo} />)}</datalist>
       {tipoDeLineas(lineas) === 'reparacion' && <Campo etiqueta="Proveedor que hace la reparación"><SelectorProveedor valor={proveedor} onChange={setProveedor} /></Campo>}
       <Campo etiqueta="Para qué / justificación"><input className="campo-texto" value={v.justificacion} onChange={e => setV({ ...v, justificacion: e.target.value })} placeholder="Ej. No hay en bodega; la unidad está parada" /></Campo>
       <div className="space-y-2">
         <div className="flex items-center gap-2"><p className="etiqueta !mb-0">Qué se compra</p><span className="text-[10px] text-slate-500">Cada línea con su tipo (repuesto, insumo…){conUnidad ? ' y para qué unidad es' : ''}.</span><span className="flex-1" />
-          {tiene('bodega') && !ot && bajoMinimo.length > 0 && <button type="button" className="btn-gris !py-1 text-[11px]" onClick={agregarBajoMinimo}><i className="fa-solid fa-arrow-trend-down" />Agregar {bajoMinimo.length} bajo mínimo</button>}
+          {(destino === 'soldadura' ? P.bodegaSoldadura || P.jefe : tiene('bodega')) && !ot && bajoMinimo.length > 0 && <button type="button" className="btn-gris !py-1 text-[11px]" onClick={agregarBajoMinimo}><i className="fa-solid fa-arrow-trend-down" />Agregar {bajoMinimo.length} bajo mínimo</button>}
         </div>
         <datalist id="dl-art-compra">{arts.map(a => <option key={a.id} value={etiqueta(a)} />)}</datalist>
         <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-400">
@@ -190,7 +210,7 @@ export function ModalSolicitud({ ot, inicial, sugeridas, onCerrar, onGuardado }:
             {conUnidad && <input aria-label="Para qué unidad" className="campo-texto col-span-4 md:col-span-2" list="dl-veh-compra" placeholder="Unidad (ej. DP176)" value={l.veh} onChange={e => poner(i, 'veh', e.target.value.toUpperCase())} />}
             <input aria-label="Observación" className={"campo-texto md:col-span-2 " + (conUnidad ? "col-span-7" : "col-span-3")} placeholder="Marca, medida, nota…" value={l.observacion} onChange={e => poner(i, 'observacion', e.target.value)} />
             <button type="button" className="col-span-1 text-slate-400 hover:text-industrial-red" aria-label="Quitar línea" onClick={() => setLineas(ls => ls.length > 1 ? ls.filter((_, j) => j !== i) : [lineaVacia(l.tipo, l.veh)])}><i className="fa-solid fa-xmark" /></button>
-            {l.texto && <p className="col-span-12 -mt-1 text-[10px] text-slate-500">{l.articulo_id ? <><i className="fa-solid fa-boxes-stacked text-emerald-600 mr-1" />Artículo del kardex: al recibir entra solo a bodega.</> : 'Descripción libre (no entra al kardex).'}</p>}
+            {l.texto && <p className="col-span-12 -mt-1 text-[10px] text-slate-500">{l.articulo_id ? <><i className="fa-solid fa-boxes-stacked text-emerald-600 mr-1" />{destino === 'soldadura' ? 'Artículo de la bodega de soldadura: al recibir entra solo a su kardex.' : 'Artículo del kardex: al recibir entra solo a bodega.'}</> : 'Descripción libre (no entra al kardex).'}</p>}
           </div>
         ))}
         <button type="button" className="text-industrial-blue text-xs font-bold hover:underline" onClick={() => setLineas(ls => [...ls, lineaVacia(ls[ls.length - 1]?.tipo, ls[ls.length - 1]?.veh)])}>+ Agregar línea</button>

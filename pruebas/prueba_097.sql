@@ -11,6 +11,11 @@ reset role;
 update ot_trabajos set estado = 'terminado' where orden_trabajo_id = :'ot';
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+-- Desde el 100 se pide la revisión de 20 puntos del mecánico para cerrar
+select registrar_revision_mecanico(jsonb_build_object('orden_trabajo_id', :'ot', 'items',
+  (select jsonb_agg(jsonb_build_object('item', valor, 'grupo', descripcion, 'estado', 'bien')) from listas_valores where lista='checklist_calidad' and taller='mecanica' and activo))) is not null as revision;
 select cambiar_estado_ot(:'ot', 'listo_entrega');
 select cambiar_estado_ot(:'ot', 'entregado');
 

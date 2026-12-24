@@ -576,7 +576,10 @@ async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
     supabase.from('ot_control_calidad').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).then(r => r.data || []),
     supabase.from('ot_actas_entrega').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).maybeSingle().then(r => r.data),
     supabase.from('v_observaciones_ot').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('fecha_hora').then(r => r.data || []),
-    supabase.from('v_bodega_soldadura').select('*').eq('orden_trabajo_id', ot.id).eq('tipo', 'consumo').eq('anulado', false).then(r => r.data || []),
+    // Lo de la bodega anterior (consumos) + lo despachado del kardex de soldadura (101), neto de lo devuelto
+    Promise.all([supabase.from('v_bodega_soldadura').select('*').eq('orden_trabajo_id', ot.id).eq('tipo', 'consumo').eq('anulado', false).then(r => (r.data || []) as R[]),
+      supabase.from('v_soldadura_movimientos').select('*').eq('orden_trabajo_id', ot.id).eq('origen', 'despacho_ot').eq('anulado', false).then(r => (r.data || []) as R[])])
+      .then(([a, b]) => [...a, ...b.map(m => ({ ...m, cantidad: Number(m.salida) - Number(m.devuelto || 0) })).filter(m => m.cantidad > 0)]),
     supabase.from('v_ot_lista').select('*').eq('id', ot.id).maybeSingle().then(r => r.data as R)
   ])
   const t = (cab: string[], filas: unknown[][], num: number[] = []) => `<table><thead><tr>${cab.map((h, i) => `<th class="${num.includes(i) ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${filas.map(f => `<tr>${f.map((c, i) => `<td class="${num.includes(i) ? 'n' : ''}">${c ?? ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}" class="vacio">Sin registros</td></tr>`}</tbody></table>`

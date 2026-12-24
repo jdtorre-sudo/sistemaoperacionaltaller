@@ -30,14 +30,14 @@ export const PRIORIDADES = [{ k: 'alta', n: 'Alta' }, { k: 'media', n: 'Media' }
 export const ORIGENES: Record<string, string> = { ot: 'Desde la OT', bodega: 'Bodega', manual: 'Manual' }
 
 export interface Compra {
-  id: string; numero: string; fecha: string; origen: string; orden_trabajo_id: string | null; ot_numero: string | null; vehiculo_id: string | null; vehiculo: string | null
+  id: string; numero: string; fecha: string; origen: string; bodega_destino?: 'matriz' | 'soldadura'; orden_trabajo_id: string | null; ot_numero: string | null; vehiculo_id: string | null; vehiculo: string | null
   taller: string | null; tipo: string; prioridad: string; justificacion: string | null; estado: string; anulado: boolean; oc_numero: string | null; oc_fecha: string | null
   fecha_entrega_estimada: string | null; factura_numero: string | null; factura_fecha: string | null; aprobado_nivel: string | null; aprobado_en: string | null
   comentario_aprobacion: string | null; creado_en: string; solicitante: string | null; aprobado_por_nombre: string | null; proveedor: string | null; cotizacion_id: string | null
   monto_aprobado: number | null; factura_valor: number | null; total_propuesto: number | null; lineas: number; detalle: string | null; cotizaciones: number
   ultima_recepcion: string | null; vehiculo_parado: boolean; dias_abierta: number; creado_por?: string
 }
-export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number; tipo?: string; vehiculo_codigo?: string | null }
+export interface LineaCompra { id: string; solicitud_id: string; numero_linea: number; articulo_id: string | null; articulo_codigo: string | null; descripcion: string; cantidad: number; unidad: string; observacion: string | null; recibido: number; pendiente: number; cancelado?: number; cancelado_motivo?: string | null; devuelto?: number; tipo?: string; vehiculo_codigo?: string | null; soldadura_articulo_id?: string | null; soldadura_codigo?: string | null }
 
 export async function leerCompras(filtro?: { ot?: string }): Promise<Compra[]> {
   let q = supabase.from('v_compras').select('*').eq('anulado', false).order('fecha', { ascending: false }).order('numero', { ascending: false }).limit(1000)

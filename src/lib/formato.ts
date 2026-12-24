@@ -122,6 +122,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'supervisor', n: 'Supervisor', d: 'Asesor de servicios / jefe de patio: abre y cierra OT, hallazgos, trabajos, técnicos, imprevistos y asistencia. Las OT de montacargas no las ve: las maneja el jefe de montacargas (salvo que el maestro le dé el permiso Montacargas).' },
   { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
+  { k: 'bodega_soldadura', n: 'Bodeguero de soldadura', d: 'Lleva el kardex de la bodega de soldadura: crea sus artículos con códigos propios, registra ingresos, despachos a las OT y devoluciones, pide compras para su bodega y las recibe. No ve la bodega matriz ni Inventarios.' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
   { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },
   { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
@@ -136,6 +137,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
 ]
 export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'bodega', n: 'Bodega', d: 'Despachar repuestos y usar Inventarios (ej. supervisor de turno el domingo).' },
+  { k: 'bodega_soldadura', n: 'Bodega de soldadura', d: 'Llevar el kardex de la bodega de soldadura y pedir compras para ella.' },
   { k: 'aprobar_ajustes', n: 'Aprobar ajustes', d: 'Aprobar ajustes del kardex con la clave de aprobación.' },
   { k: 'gestion_personal', n: 'Gestión de personal', d: 'Asistencia, novedades, días libres y vacaciones.' },
   { k: 'ver_costos', n: 'Ver costos', d: 'Ver costos de repuestos, mano de obra, tarifas y terceros.' },

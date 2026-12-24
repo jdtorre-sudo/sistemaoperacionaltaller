@@ -1,10 +1,10 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 100. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 101. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, técnico, compras, controlista, proveedor, líder de taller, gerente, ventas) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, bodeguero de soldadura, técnico, compras, controlista, proveedor, líder de taller, gerente, ventas) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
@@ -142,6 +142,8 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`sid_turnos`](#sid_turnos) — Solicitudes de flota (073): turnos del sistema SID (inspección visual reprobada, coordinador). nuevo → programado (SID avisa al chofer) o rechazado → en_ot (OT abierta con las fallas en Solicitud del chofer) → cerrado al entregar.
 - [`sistemas`](#sistemas) — Sistemas o componentes de cada taller. Cada uno es una cápsula en los ambientes Mecánica y Soldadura.
 - [`sistemas_preventivos`](#sistemas_preventivos) — Sistemas del registro de componentes y pronóstico del kardex, con sus intervalos. Son los “intervalos preventivos” de Parámetros.
+- [`soldadura_articulos`](#soldadura_articulos) — 101: artículos del kardex de la bodega de soldadura, con códigos propios. articulo_matriz_id = su par en el kardex de bodega matriz (para transferencias y devoluciones).
+- [`soldadura_movimientos`](#soldadura_movimientos) — 101: kardex de la bodega de soldadura. Entradas: saldo inicial, transferencia de bodega matriz, compra, ingreso manual, ajuste, devolución desde una OT. Salidas: despacho a OT, consumo general, devolución a bodega matriz o al proveedor, ajuste.
 - [`tablero_costo_km`](#tablero_costo_km) — Datos del tablero Costo de mantenimiento vs km (JSON comprimido con gzip, en base64). Solo el maestro, por costo_km_leer y costo_km_guardar.
 - [`tarifas_tecnico`](#tarifas_tecnico) — Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve quien tiene el permiso ver_costos.
 - [`tecnicos`](#tecnicos) — Personal que ejecuta trabajos, con o sin usuario propio.
@@ -1003,6 +1005,7 @@ Lo que se devuelve al proveedor (fallado, equivocado, sobrante…). reposicion =
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `soldadura_movimiento_id` | uuid | no |  |
 
 ## compras_lineas
 
@@ -1030,6 +1033,7 @@ Qué se compra: artículo del kardex (entra solo a bodega al recibir) o descripc
 | `cancelado_motivo` | text | no |  |
 | `tipo` | text | no | Tipo de lo que se compra en esta línea (repuesto, insumo, herramienta, epp, servicio, reparacion, otro). Si viene vacío toma el de la solicitud. |
 | `vehiculo_id` | uuid | no | Para qué unidad (vehículo) es esta línea. En compras de una OT, la unidad de la OT. |
+| `soldadura_articulo_id` | uuid | no | 101: artículo del kardex de soldadura (compras con bodega_destino = soldadura). |
 
 ## compras_recepcion_items
 
@@ -1046,6 +1050,7 @@ Cantidad recibida por línea y la entrada del kardex que generó.
 | `creado_por` | uuid | no |  |
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
+| `soldadura_movimiento_id` | uuid | no |  |
 
 ## compras_recepciones
 
@@ -1116,6 +1121,7 @@ Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicit
 | `factura_clave_acceso` | text | no | Clave de acceso de la factura electrónica. |
 | `proveedor_id` | uuid | no | Proveedor elegido al pedir (en reparaciones: a quién se manda la pieza). Se propone al cotizar. |
 | `solicitud_origen_id` | uuid | no | Si se dividió al elegir proveedores por línea: la solicitud de la que salió. |
+| `bodega_destino` | text | sí | 101: bodega que recibe lo comprado: matriz (kardex principal) o soldadura (kardex de soldadura). |
 
 ## conductores
 
@@ -3264,6 +3270,57 @@ Sistemas del registro de componentes y pronóstico del kardex, con sus intervalo
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## soldadura_articulos
+
+101: artículos del kardex de la bodega de soldadura, con códigos propios. articulo_matriz_id = su par en el kardex de bodega matriz (para transferencias y devoluciones).
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `codigo` | text | sí |  |
+| `nombre` | text | sí |  |
+| `tipo` | text | sí |  |
+| `unidad` | text | sí |  |
+| `articulo_matriz_id` | uuid | no |  |
+| `costo` | numeric(14,4) | sí | Costo promedio ponderado: se recalcula con cada entrada que trae costo. |
+| `minimo` | numeric(14,3) | no |  |
+| `inhabilitado` | boolean | sí |  |
+| `inhabilitado_motivo` | text | no |  |
+| `creado_en` | timestamp with time zone | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamp with time zone | no |  |
+| `actualizado_por` | uuid | no |  |
+
+## soldadura_movimientos
+
+101: kardex de la bodega de soldadura. Entradas: saldo inicial, transferencia de bodega matriz, compra, ingreso manual, ajuste, devolución desde una OT. Salidas: despacho a OT, consumo general, devolución a bodega matriz o al proveedor, ajuste.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `fecha` | date | sí |  |
+| `articulo_id` | uuid | sí |  |
+| `entrada` | numeric(14,3) | sí |  |
+| `salida` | numeric(14,3) | sí |  |
+| `origen` | text | sí |  |
+| `costo_unitario` | numeric(14,4) | no |  |
+| `orden_trabajo_id` | uuid | no |  |
+| `trabajo_id` | uuid | no |  |
+| `tecnico_id` | uuid | no |  |
+| `despacho_id` | uuid | no | En una devolución desde la OT: el despacho que se devuelve (toma su costo). |
+| `movimiento_matriz_id` | uuid | no | Transferencia o devolución a bodega matriz: el movimiento en el kardex de bodega matriz. |
+| `documento` | text | no |  |
+| `proveedor` | text | no |  |
+| `observacion` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamp with time zone | no |  |
+| `creado_en` | timestamp with time zone | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamp with time zone | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## tablero_costo_km
 

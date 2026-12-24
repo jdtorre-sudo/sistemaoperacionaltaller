@@ -14,6 +14,7 @@ const USUARIOS = {
   'jefe@taller.local': { id: '11111111-1111-1111-1111-111111111111', clave: 'prueba123' },
   'tecnico@taller.local': { id: '22222222-2222-2222-2222-222222222222', clave: 'prueba123' },
   'bodega@taller.local': { id: '33333333-3333-3333-3333-333333333333', clave: 'prueba123' },
+  'bodsold@taller.local': { id: '10101010-1010-1010-1010-101010101010', clave: 'prueba123' },
   'compras@taller.local': { id: '44444444-4444-4444-4444-444444444444', clave: 'prueba123' },
   'control@taller.local': { id: '55555555-5555-5555-5555-555555555555', clave: 'prueba123' },
   'lider@taller.local': { id: '77777777-7777-7777-7777-777777777777', clave: 'prueba123' },

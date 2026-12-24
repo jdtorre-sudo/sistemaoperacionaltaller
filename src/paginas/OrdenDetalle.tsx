@@ -20,6 +20,7 @@ import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { IngresoReparado } from '../components/ot/IngresoReparado'
+import { SoldaduraOT } from '../components/ot/SoldaduraOT'
 import { FriccionEnOT } from './Friccion'
 import { FichaRescate, ModalRescate } from './Rescates'
 import ModalReceta from '../components/ot/Receta'
@@ -363,7 +364,11 @@ export default function OrdenDetalle() {
 
       {actual === '6' && <>
         {otSinUnidad(ot.motivo_ingreso) && <IngresoReparado ot={ot} />}
-        <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
+        <div className="tarjeta p-4 space-y-3 border-l-4 border-l-industrial-blue" data-repuestos-matriz>
+          <h4 className="font-extrabold text-sm text-industrial-navy"><i className="fa-solid fa-boxes-stacked text-industrial-blue mr-1" />Bodega de repuestos (matriz)</h4>
+          <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
+        </div>
+        <SoldaduraOT ot={{ id: ot.id, numero: ot.numero }} abierta={!cerrada && !ot.anulado} />
         <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
       </>}
       {actual === '7' && <SegmentoTerceros ot={ot} cerrada={cerrada} trabajos={trabajos} cat={cat} onCambio={cargar} />}

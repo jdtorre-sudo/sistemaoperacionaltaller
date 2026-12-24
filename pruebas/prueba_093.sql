@@ -9,6 +9,12 @@ select guardar_trabajo(jsonb_build_object('orden_trabajo_id',:'ot','intervencion
   'cantidad',1,'origen','preventivo','tecnicos',jsonb_build_array(jsonb_build_object('tecnico_id',(select id from tecnicos where codigo='M01'))))) is not null as trabajo;
 reset role;
 update ot_trabajos set estado = 'terminado' where orden_trabajo_id = :'ot';
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+-- Desde el 100 se pide la revisión de 20 puntos del mecánico para cerrar
+select registrar_revision_mecanico(jsonb_build_object('orden_trabajo_id', :'ot', 'items',
+  (select jsonb_agg(jsonb_build_object('item', valor, 'grupo', descripcion, 'estado', 'bien')) from listas_valores where lista='checklist_calidad' and taller='mecanica' and activo))) is not null as revision;
+reset role;
 -- Cotizaciones de Ventas: una de la unidad, una del cliente sin unidad, una rechazada
 insert into ventas_cotizaciones (id, numero, cliente_id, vehiculo_id, estado, total)
 select '09309309-1111-0000-0000-000000000001', 'CV-T093-1', cliente_id, id, 'aceptada', 120 from vehiculos where codigo = 'DP1034';

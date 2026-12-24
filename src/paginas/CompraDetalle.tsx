@@ -38,6 +38,8 @@ export default function CompraDetalle() {
   if (!d) return <Cargando />
   const { c, lineas, cots, items, recs, ritems, invs, devs, hijas } = d
   const e = estadoCompra(c.estado)
+  // 101: bodega matriz recibe lo suyo; el bodeguero de soldadura, lo de su bodega
+  const recibe = P.compras || P.bodega || (c.bodega_destino === 'soldadura' && P.bodegaSoldadura)
   const precio = (cot: string, linea: string) => items.find(i => i.cotizacion_id === cot && i.linea_id === linea)?.precio_unitario
   const minimo = cots.length ? Math.min(...cots.map(x => Number(x.total))) : null
   const hacer = async (fn: string, args: Record<string, unknown>, ok: string, det?: string) => {
@@ -61,7 +63,7 @@ export default function CompraDetalle() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={volver} className="text-slate-300 hover:text-white text-xs"><i className="fa-solid fa-arrow-left mr-1" />Compras</button>
           <span className="font-mono text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-lg">{c.numero}</span>
-          <Pildora tipo={e.tono}>{e.n.toUpperCase()}</Pildora>
+          <Pildora tipo={e.tono}>{e.n.toUpperCase()}</Pildora>{c.bodega_destino === 'soldadura' && <Pildora tipo="alerta"><i className="fa-solid fa-fire-burner mr-1" />PARA BODEGA DE SOLDADURA</Pildora>}
           {c.prioridad === 'alta' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">PRIORIDAD ALTA</span>}
           {c.vehiculo_parado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600">UNIDAD PARADA</span>}
           <span className="flex-1" />
@@ -152,7 +154,7 @@ export default function CompraDetalle() {
 
       {/* OC ALPWIN */}
       {/* ENVÍO (reparación) */}
-      {c.tipo === 'reparacion' && <Bloque n={4} titulo="Envío al proveedor" extra={(P.compras || P.bodega) && c.estado !== 'facturado' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('envio')}><i className="fa-solid fa-truck-arrow-right" />{c.envio_fecha ? 'Corregir envío' : 'Registrar envío'}</button>}>
+      {c.tipo === 'reparacion' && <Bloque n={4} titulo="Envío al proveedor" extra={recibe && c.estado !== 'facturado' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('envio')}><i className="fa-solid fa-truck-arrow-right" />{c.envio_fecha ? 'Corregir envío' : 'Registrar envío'}</button>}>
         {c.envio_fecha ? <p className="text-xs">Salió el <b>{fecha(c.envio_fecha)}</b>{c.envio_guia ? <> · guía <b>{c.envio_guia}</b></> : ''}. Al volver reparado se registra en Recepción y entra al kardex.</p>
           : <p className="text-xs text-slate-400 italic">El repuesto dañado todavía no sale hacia el proveedor. No sale del kardex: entra cuando vuelve reparado.</p>}
       </Bloque>}
@@ -167,16 +169,16 @@ export default function CompraDetalle() {
 
       {/* RECEPCIONES */}
       <Bloque n={5} titulo="Recepción" extra={<span className="flex flex-wrap gap-1">
-        {(P.compras || P.bodega) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}
+        {recibe && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" className="btn-rojo !py-1 text-xs" onClick={() => setModal('recepcion')}><i className="fa-solid fa-truck-ramp-box" />Registrar recepción</button>}
         {P.compras && c.estado === 'recibido_parcial' && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => { const m = prompt('¿Por qué no va a llegar lo pendiente? (ej. el proveedor no tiene más stock)'); if (m) void hacer('cerrar_pendiente_compra', { p_id: c.id, p_motivo: m }, 'Pendiente cerrado', 'La compra queda recibida con lo que llegó y el monto baja a eso.') }}><i className="fa-solid fa-ban" />Cerrar lo pendiente</button>}
         {(P.compras || P.maestro) && ['aprobado', 'ordenado', 'recibido_parcial'].includes(c.estado) && <button type="button" data-ingreso-manual className="btn-gris !py-1 text-xs" onClick={() => { const m = prompt('Bodega ya ingresó esto a mano al kardex (Movimientos). Se cierra la SC como recibida SIN volver a sumar al kardex.\n\nEscriba el motivo o referencia (ej. ingreso manual del 10/12):'); if (m) void hacer('cerrar_compra_ingreso_manual', { p_id: c.id, p_motivo: m }, 'Compra cerrada', 'Quedó recibida. El kardex no se tocó (ya estaba ingresado a mano).') }}><i className="fa-solid fa-box-archive" />Ya ingresó a mano en bodega</button>}
-        {(P.compras || P.bodega) && ['recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('devolucion')}><i className="fa-solid fa-rotate-left" />Devolver al proveedor</button>}
+        {recibe && ['recibido_parcial', 'recibido', 'facturado'].includes(c.estado) && <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setModal('devolucion')}><i className="fa-solid fa-rotate-left" />Devolver al proveedor</button>}
       </span>}>
         {!recs.length ? <p className="text-xs text-slate-400 italic">{['solicitado', 'cotizando', 'por_aprobar'].includes(c.estado) ? 'Se recibe después de aprobar.' : 'Nada recibido todavía.'}</p> : recs.map(r => (
           <div key={r.id} className={'border border-slate-200 rounded-xl p-3 text-xs space-y-1 ' + (r.anulado ? 'opacity-50' : '')}>
             <div className="flex flex-wrap items-center gap-2"><b>{fecha(r.fecha)}</b>{r.documento && <span>Doc. {r.documento}</span>}{r.e2 && <span>E2 {r.e2}</span>}{r.ingreso_manual && <Pildora tipo="alerta">INGRESO MANUAL EN BODEGA · no movió el kardex</Pildora>}{r.anulado && <Pildora tipo="mal">ANULADA · {r.anulado_motivo}</Pildora>}
-              <span className="flex-1" />{!r.anulado && (P.compras || P.bodega) && <BotonAnular texto="Anular recepción" onAnular={async m => { await hacer('anular_recepcion_compra', { p_id: r.id, p_motivo: m }, 'Recepción anulada', 'Las entradas del kardex de esa recepción quedaron anuladas.') }} />}</div>
-            {ritems.filter(i => i.recepcion_id === r.id).map(i => { const l = lineas.find(x => x.id === i.linea_id); return <p key={i.id}>{fN(i.cantidad)} {l?.unidad} · {l?.descripcion}{i.movimiento_id && <span className="text-emerald-700"> · entrada en el kardex</span>}</p> })}
+              <span className="flex-1" />{!r.anulado && recibe && <BotonAnular texto="Anular recepción" onAnular={async m => { await hacer('anular_recepcion_compra', { p_id: r.id, p_motivo: m }, 'Recepción anulada', 'Las entradas del kardex de esa recepción quedaron anuladas.') }} />}</div>
+            {ritems.filter(i => i.recepcion_id === r.id).map(i => { const l = lineas.find(x => x.id === i.linea_id); return <p key={i.id}>{fN(i.cantidad)} {l?.unidad} · {l?.descripcion}{i.movimiento_id && <span className="text-emerald-700"> · entrada en el kardex</span>}{i.soldadura_movimiento_id && <span className="text-orange-600"> · entrada en la bodega de soldadura</span>}</p> })}
             {r.observacion && <p className="text-slate-500">{r.observacion}</p>}
           </div>))}
         {c.estado === 'recibido_parcial' && <p className="text-[11px] text-amber-700">Falta llegar una parte: queda <b>pendiente</b> hasta que llegue. Si el proveedor ya no lo va a entregar, compras toca <b>Cerrar lo pendiente</b>.</p>}
@@ -322,7 +324,7 @@ function ModalRecepcion({ sol, lineas, onCerrar, onGuardado }: { sol: string; li
       <table className="w-full text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="w-14 text-left py-1">Llegó</th><th className="text-left py-1">Línea</th><th className="text-right">Pendiente</th><th className="text-right">Llega ahora</th></tr></thead>
         <tbody>{pend.map(l => <tr key={l.id} data-recibir={l.descripcion} className={'border-t border-slate-100 ' + (llego[l.id] ? '' : 'opacity-60')}>
           <td><input type="checkbox" className="w-5 h-5 accent-industrial-blue" aria-label={`Llegó ${l.descripcion}`} checked={!!llego[l.id]} onChange={e => setLlego({ ...llego, [l.id]: e.target.checked })} /></td>
-          <td className="py-1.5">{l.descripcion}{l.articulo_id && <span className="text-emerald-700 text-[10px] block">entra al kardex</span>}</td><td className="text-right">{fN(l.pendiente)} {l.unidad}</td>
+          <td className="py-1.5">{l.descripcion}{l.soldadura_articulo_id ? <span className="text-orange-600 text-[10px] block">entra a la bodega de soldadura</span> : l.articulo_id && <span className="text-emerald-700 text-[10px] block">entra al kardex</span>}</td><td className="text-right">{fN(l.pendiente)} {l.unidad}</td>
           <td className="text-right">{llego[l.id] ? <input aria-label={`Cantidad ${l.descripcion}`} className="campo-texto w-24 text-right !py-1 inline-block" inputMode="decimal" value={cant[l.id]} onChange={e => setCant({ ...cant, [l.id]: e.target.value })} /> : <span className="text-amber-700 font-bold">No llegó · sigue pendiente</span>}</td></tr>)}</tbody></table>
       <p className="text-[11px] text-slate-500">Quite el visto a lo que no llegó. Si de un ítem llega solo una parte, ponga esa cantidad. Lo que falta queda pendiente y la compra queda “Recibido parcial” hasta completar.</p>
       {tiene('ver_costos') && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={v.costo} onChange={e => setV({ ...v, costo: e.target.checked })} />Actualizar el costo del kardex con el precio de esta compra</label>}

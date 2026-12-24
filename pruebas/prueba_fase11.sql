@@ -46,24 +46,26 @@ do $$ declare ok boolean := false; begin
 end $$;
 select transferir_a_soldadura('{"articulo_id":"aaaaaaaa-1111-0000-0000-000000000001","cantidad":4}')->>'saldo_principal' as queda_6;
 do $$ begin assert (select saldo from v_saldos_articulo where id = 'aaaaaaaa-1111-0000-0000-000000000001') = 6, 'salió del kardex principal'; end $$;
+-- Desde el 101 la bodega de soldadura tiene kardex propio: despachar_soldadura y devolver_soldadura_a_matriz
+\set sart '(select id from soldadura_articulos where articulo_matriz_id = ''aaaaaaaa-1111-0000-0000-000000000001'')'
 set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
-select consumir_soldadura(jsonb_build_object('articulo_id','aaaaaaaa-1111-0000-0000-000000000001','cantidad',1,
-  'trabajo_id',(select id from ot_trabajos where orden_trabajo_id = :ot and taller = 'soldadura'),'tecnico_id',(select id from tecnicos where codigo='S01')))->>'saldo_soldadura' as queda_3;
-select consumir_soldadura('{"articulo_id":"aaaaaaaa-1111-0000-0000-000000000001","cantidad":1,"observacion":"Uso general del taller"}')->>'saldo_soldadura' as queda_2;
+select despachar_soldadura(jsonb_build_object('articulo_id',:sart,'cantidad',1,'orden_trabajo_id',:ot,
+  'trabajo_id',(select id from ot_trabajos where orden_trabajo_id = :ot and taller = 'soldadura'),'tecnico_id',(select id from tecnicos where codigo='S01')))->>'saldo' as queda_3;
+select despachar_soldadura(jsonb_build_object('articulo_id',:sart,'cantidad',1,'observacion','Uso general del taller'))->>'saldo' as queda_2;
 do $$ declare ok boolean := false; begin
-  begin perform consumir_soldadura('{"articulo_id":"aaaaaaaa-1111-0000-0000-000000000001","cantidad":5}'); exception when others then ok := true; end;
+  begin perform despachar_soldadura(jsonb_build_object('articulo_id',(select id from soldadura_articulos where articulo_matriz_id = 'aaaaaaaa-1111-0000-0000-000000000001'),'cantidad',5)); exception when others then ok := true; end;
   assert ok, 'no se usa más de lo que hay en soldadura';
 end $$;
-select devolver_de_soldadura('{"articulo_id":"aaaaaaaa-1111-0000-0000-000000000001","cantidad":1}')->>'saldo_soldadura' as queda_1;
+select devolver_soldadura_a_matriz(jsonb_build_object('articulo_id',:sart,'cantidad',1))->>'saldo' as queda_1;
 do $$ begin
-  assert (select saldo from v_saldos_soldadura where articulo_id = 'aaaaaaaa-1111-0000-0000-000000000001') = 1, 'saldo de soldadura 4 − 1 − 1 − 1 = 1';
-  assert (select count(*) from v_bodega_soldadura) = 4, 'el líder ve sus movimientos';
+  assert (select saldo from v_soldadura_saldos where articulo_matriz_id = 'aaaaaaaa-1111-0000-0000-000000000001') = 1, 'saldo de soldadura 4 − 1 − 1 − 1 = 1';
+  assert (select count(*) from v_soldadura_movimientos) = 4, 'el líder ve sus movimientos';
 end $$;
 reset role;
 do $$ begin assert (select sum(entrada) - sum(salida) from movimientos_inventario where articulo_id = 'aaaaaaaa-1111-0000-0000-000000000001' and not anulado) = 7, 'la devolución volvió al kardex: 7'; end $$;
 set role authenticated;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
-do $$ begin assert (select count(*) from v_bodega_soldadura) = 0, 'el técnico no ve la bodega de soldadura'; end $$;
+do $$ begin assert (select count(*) from v_soldadura_saldos) = 0 and (select count(*) from v_soldadura_movimientos where orden_trabajo_id is null) = 0, 'el técnico no ve la bodega de soldadura'; end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 do $$ begin
   assert (select repuestos_soldadura from v_ot_costos where orden_trabajo_id = (select id from ordenes_trabajo where id_local='11111111-0000-0000-0000-00000000f011')) = 3,
