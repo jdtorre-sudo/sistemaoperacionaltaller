@@ -40,7 +40,7 @@ const sumar = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDa
   // ------------------------------------------------ Supervisor: asistencia del día
   await ingresar(pc, 'jefe')
   await pc.click('nav a:has-text("Gestión de personal")'); await pc.waitForSelector('text=Guardar asistencia')
-  await pc.waitForSelector('tr[data-tec="M01"]')
+  await pc.click('button:has-text("Ver como tabla")'); await pc.waitForSelector('tr[data-tec="M01"]')
   ok(await pc.locator('text=Feriado de prueba').count() > 0, 'aviso de feriado: se trabaja y suma un día libre')
   ok(await pc.locator('text=Sin guardar').count() === 1, 'el día empieza sin guardar, con valores por defecto')
   await pc.locator('tr[data-tec="M02"] button[title="Falta"]').click()
@@ -51,7 +51,7 @@ const sumar = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDa
   await pc.waitForSelector('text=Guardada'); ok(true, 'asistencia guardada para todos los técnicos'); await foto(pc, 'asistencia')
 
   // Saldos: M01 trabajó el feriado → 1 día libre a favor
-  await pc.click('button:has-text("Saldos")'); await pc.waitForSelector('text=Saldo vacaciones')
+  await pc.click('button:has-text("Saldos")'); await pc.click('button:has-text("Ver como tabla")'); await pc.waitForSelector('text=Saldo vacaciones')
   const filaM01 = pc.locator('tr').filter({ hasText: 'Carlos Mora' })
   ok((await filaM01.locator('td').nth(6).innerText()).trim().startsWith('1'), 'M01 trabajó el feriado → 1 día libre a favor')
   ok(await pc.locator('text=falta el saldo de arranque').count() > 0, 'aviso: técnicos sin saldo de arranque'); await foto(pc, 'saldos')
@@ -93,7 +93,7 @@ const sumar = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDa
   await pc.click('button:has-text("Registrar")'); await pc.waitForSelector('text=Novedad registrada')
   await pc.waitForSelector('td:has-text("Capacitación")'); ok(true, 'novedad registrada'); await foto(pc, 'novedades')
   await pc.click('button:has-text("Horas y utilización")'); await pc.waitForSelector('text=Utilización del taller')
-  await pc.click('button:has-text("Diario")'); await pc.waitForTimeout(800)
+  await pc.click('button:has-text("Diario")'); await pc.click('button:has-text("Ver como tabla")'); await pc.waitForTimeout(800)
   const fS01 = pc.locator('tr').filter({ hasText: 'Diego Vera' })
   ok((await fS01.locator('td').nth(5).innerText()).trim() === '7:30', 'utilización diaria: S01 con 7,5 h presentes')
   ok((await pc.locator('tr').filter({ hasText: 'Pedro Zambrano' }).locator('td').nth(3).innerText()).trim() === '1', 'M02 con 1 falta'); await foto(pc, 'utilizacion')

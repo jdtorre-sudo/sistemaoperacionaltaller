@@ -22,6 +22,7 @@ import MisTrabajos from './paginas/MisTrabajos'
 import Inventarios from './paginas/Inventarios'
 import Bodega from './paginas/Bodega'
 import Personal from './paginas/Personal'
+import EstadoTecnicos from './paginas/EstadoTecnicos'
 import MiCalendario from './paginas/MiCalendario'
 import MiProduccion, { MiHistorial } from './paginas/Produccion'
 import Tempario from './paginas/Tempario'
@@ -172,6 +173,7 @@ export default function App() {
             <Route path="/bodega/:id" element={<Bodega />} />
             <Route path="/inventarios/:pestana" element={<Inventarios />} />
             <Route path="/personal" element={<Personal />} />
+            <Route path="/tecnicos" element={<EstadoTecnicos />} />
             <Route path="/personal/:pestana" element={<Personal />} />
             <Route path="/mi-calendario" element={<MiCalendario />} />
             <Route path="/mi-produccion" element={<MiProduccion />} />

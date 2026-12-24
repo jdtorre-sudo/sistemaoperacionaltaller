@@ -14,6 +14,7 @@ import { horasTurno } from './Turnos'
 import { Aviso, BotonAnular, Campo, Cargando, MarcaJornada, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { CalendarioPersonal } from '../components/CalendarioPersonal'
+import { Cara, Leyenda, Personita, RejillaPersonas, colorSemaforo, useFotosPerfil, type ColorPersona } from '../components/Personitas'
 
 type R = any
 const PESTANAS = [
@@ -35,7 +36,9 @@ export default function Personal() {
   if (!actual) return <Navigate to="/personal/asistencia" replace />
   return (
     <section className="space-y-5">
-      <TituloSeccion icono="fa-users-gear" titulo="Gestión de personal" subtitulo="Asistencia, novedades, vacaciones y días libres, saldos y horas disponibles de los técnicos." />
+      <TituloSeccion icono="fa-users-gear" titulo="Gestión de personal" subtitulo="Asistencia, novedades, vacaciones y días libres, saldos y horas disponibles de los técnicos.">
+        <button type="button" className="btn-gris" onClick={() => nav('/tecnicos')}><i className="fa-solid fa-people-group" />Estado de técnicos</button>
+      </TituloSeccion>
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto custom-scrollbar">
         {PESTANAS.map(p => (
           <button key={p.k} onClick={() => nav(`/personal/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap shrink-0 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}>
@@ -57,6 +60,9 @@ export default function Personal() {
 }
 
 // ======================================================================= Asistencia del día
+/** Color de la personita según la asistencia del día. */
+const COLOR_ASIST: Record<string, ColorPersona> = { presente: 'verde', atraso: 'amarillo', falta: 'rojo', permiso: 'naranja', licencia_medica: 'naranja', dia_libre: 'azul', vacaciones: 'azul', no_programado: 'gris' }
+
 function Asistencia({ cat }: { cat: Catalogos }) {
   const toast = useToast()
   const [dia, setDia] = useState(hoyISO())
@@ -65,6 +71,8 @@ function Asistencia({ cat }: { cat: Catalogos }) {
   const [guardado, setGuardado] = useState(false)
   const [feriado, setFeriado] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [comoTabla, setComoTabla] = useState(false)
+  const [editar, setEditar] = useState<string | null>(null)
   // Todo el personal: técnicos y personal de apoyo (compras, bodega, controlistas…)
   const tecnicos = todoElPersonal(cat).filter(t => t.activo)
   const turnos = cat.turnos.filter(t => t.activo)
@@ -94,6 +102,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dia])
   const vis = tecnicos.filter(t => !taller || grupoPersona(cat, t) === taller)
+  const { fotos } = useFotosPerfil(tecnicos.map(t => t.id))
   const poner = (id: string, k: string, v: string) => setFilas(f => ({ ...f!, [id]: { ...f![id], [k]: v } }))
   const horas = (r: R) => {
     if (!['presente', 'atraso', 'permiso'].includes(r.estado)) return 0
@@ -121,13 +130,20 @@ function Asistencia({ cat }: { cat: Catalogos }) {
         {guardado ? <Pildora tipo="ok">Guardada</Pildora> : <Pildora tipo="alerta">Sin guardar</Pildora>}
         <ChipsFiltro opciones={[['', `Todos (${tecnicos.length})`], ...gruposPersonal(cat).map(g => [g, g] as [string, string])]} valor={taller} onChange={setTaller} />
         <span className="flex-1" />
+        <button type="button" className="btn-gris" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
         <button type="button" className="btn-rojo" disabled={ocupado || !filas} onClick={() => void guardar()}><i className="fa-solid fa-floppy-disk" />Guardar asistencia</button>
       </div>
       {feriado && <Aviso tipo="alerta"><b>Feriado: {feriado}.</b> Se trabaja; a quien esté presente se le suma <b>1 día libre</b> para devolvérselo entre semana.</Aviso>}
       {dsem >= 6 && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-slate-500">Fin de semana: marque quién vino con el botón de su grupo (o fila por fila):</span>
         {turnos.filter(t => t.dias.includes(dsem)).map(t => <button key={t.id} type="button" className="btn-gris !py-1" onClick={() => marcarTurno(t.id)}>Todos en {nombreTurno(t)}</button>)}</div>}
       <div className="flex flex-wrap gap-2">{ESTADOS_ASIST.filter(e => resumen[e.k]).map(e => <Pildora key={e.k} tipo={e.tono}>{e.n}: {resumen[e.k]}</Pildora>)}</div>
-      {!filas ? <Cargando /> : (
+      {!filas ? <Cargando /> : !comoTabla ? (
+        <div className="tarjeta p-3">
+          <RejillaPersonas vacio={vis.length ? undefined : 'Nadie en este grupo.'}>{vis.map(t => { const r = filas[t.id]; const e = ESTADOS_ASIST.find(x => x.k === r.estado)
+            return <Personita key={t.id} nombre={t.nombres} codigo={t.codigo} foto={fotos[t.id]} color={COLOR_ASIST[r.estado] || 'gris'} onClick={() => setEditar(t.id)}
+              insignia={e?.corto} detalle={r.estado === 'presente' && horas(r) ? `${hm(horas(r))} h` : e?.n || r.estado} /> })}</RejillaPersonas>
+        </div>
+      ) : (
         <div className="tarjeta overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Persona</th><th className="p-2 text-left">Estado</th><th className="p-2 text-left">Turno</th><th className="p-2">Entrada</th><th className="p-2">Salida</th><th className="p-2">Descuento (h)</th><th className="p-2 text-right">Horas</th><th className="p-2 text-left">Comentario</th></tr></thead>
@@ -149,6 +165,24 @@ function Asistencia({ cat }: { cat: Catalogos }) {
           </table>
         </div>
       )}
+      {editar && filas?.[editar] && (() => { const t = tecnicos.find(x => x.id === editar)!; const r = filas[editar]; return (
+        <Modal titulo={`${t.codigo} · ${t.nombres}`} icono="fa-user-clock" ancho="max-w-lg" onCerrar={() => setEditar(null)}
+          pie={<button type="button" className="btn-rojo" onClick={() => setEditar(null)}>Listo</button>}>
+          <div className="space-y-3" data-editar-asistencia={t.codigo}>
+            <div className="flex items-center gap-3"><Cara foto={fotos[t.id]} color={COLOR_ASIST[r.estado] || 'gris'} tam={56} /><div className="text-xs text-slate-500">{grupoPersona(cat, t)}<br />Toque el estado; se guarda con «Guardar asistencia».</div></div>
+            <div className="grid grid-cols-2 gap-1.5">{ESTADOS_ASIST.map(e => (
+              <button key={e.k} type="button" title={e.n} onClick={() => poner(t.id, 'estado', e.k)}
+                className={'px-2 py-2 rounded-lg text-xs font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.n}</button>))}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <Campo etiqueta="Turno"><select className="campo-texto" value={r.turno_id} onChange={e => poner(t.id, 'turno_id', e.target.value)}><option value="">—</option>{turnos.map(x => <option key={x.id} value={x.id}>{nombreTurno(x)}</option>)}</select></Campo>
+              <Campo etiqueta="Descuento (h)"><input className="campo-texto" inputMode="decimal" value={r.horas_descuento} onChange={e => poner(t.id, 'horas_descuento', e.target.value)} /></Campo>
+              <Campo etiqueta="Entrada"><input type="time" className="campo-texto" value={r.hora_entrada} onChange={e => poner(t.id, 'hora_entrada', e.target.value)} /></Campo>
+              <Campo etiqueta="Salida"><input type="time" className="campo-texto" value={r.hora_salida} onChange={e => poner(t.id, 'hora_salida', e.target.value)} /></Campo>
+            </div>
+            <Campo etiqueta="Comentario"><input className="campo-texto" value={r.comentario} onChange={e => poner(t.id, 'comentario', e.target.value)} /></Campo>
+            <p className="text-xs font-bold text-industrial-navy">Horas del día: {hm(horas(r))}</p>
+          </div>
+        </Modal>) })()}
       <p className="text-[11px] text-slate-500">Estados: {ESTADOS_ASIST.map(e => `${e.corto} = ${e.n}`).join(' · ')}. Las horas salen del turno, o de la entrada y salida si se escriben, menos el descuento (atraso o permiso por horas).</p>
     </div>
   )
@@ -292,11 +326,21 @@ function Novedades({ cat }: { cat: Catalogos }) {
 // ======================================================================= Saldos
 function Saldos() {
   const [lista, setLista] = useState<Saldo[] | null>(null)
+  const [comoTabla, setComoTabla] = useState(false)
   useEffect(() => { leerSaldos().then(setLista).catch(() => setLista([])) }, [])
+  const { fotos } = useFotosPerfil((lista || []).map(s => s.tecnico_id))
   if (!lista) return <Cargando />
   return (
     <div className="space-y-3">
       <p className="text-xs text-slate-500">Vacaciones: saldo de arranque (Maestros → Técnicos) + 15 días calendario por año − vacaciones aprobadas. Días libres: feriados trabajados (más el saldo de arranque) − días libres aprobados.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Leyenda items={[['verde', 'Con saldo'], ['rojo', 'Saldo en contra (tomó más de lo ganado)'], ['gris', 'Falta el saldo de arranque']]} />
+        <span className="flex-1" />
+        <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
+      </div>
+      {!comoTabla ? <div className="tarjeta p-3"><RejillaPersonas>{lista.map(s => { const sv = Number(s.vacaciones_ganadas) - Number(s.vacaciones_tomadas), sl = Number(s.libres_ganados) - Number(s.libres_tomados)
+        return <Personita key={s.tecnico_id} nombre={s.nombres} codigo={s.codigo} foto={fotos[s.tecnico_id]} color={sv < 0 || sl < 0 ? 'rojo' : !s.saldo_vacaciones_fecha ? 'gris' : 'verde'}
+          insignia={`${fN(sv, 1)} vac.`} detalle={`${fN(sl, 1)} días libres${Number(s.vacaciones_pendientes) ? ` · ${fN(s.vacaciones_pendientes, 1)} por aprobar` : ''}`} /> })}</RejillaPersonas></div> : (
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Técnico</th><th className="p-2 text-left">Taller</th><th className="p-2 text-right">Vacaciones ganadas</th><th className="p-2 text-right">Tomadas</th><th className="p-2 text-right">Saldo vacaciones</th><th className="p-2 text-right">Pendientes de aprobar</th><th className="p-2 text-right">Días libres a favor</th><th className="p-2 text-right">Libres tomados</th><th className="p-2 text-right">Saldo libres</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{lista.map(s => { const sv = Number(s.vacaciones_ganadas) - Number(s.vacaciones_tomadas), sl = Number(s.libres_ganados) - Number(s.libres_tomados); return (
@@ -305,6 +349,7 @@ function Saldos() {
             <td className={'p-2 text-right font-black ' + (sv < 0 ? 'text-industrial-red' : 'text-industrial-navy')}>{fN(sv, 1)}</td><td className="p-2 text-right">{fN(s.vacaciones_pendientes, 1)}</td>
             <td className="p-2 text-right">{fN(s.libres_ganados, 1)}</td><td className="p-2 text-right">{fN(s.libres_tomados, 1)}</td><td className={'p-2 text-right font-black ' + (sl < 0 ? 'text-industrial-red' : '')}>{fN(sl, 1)}</td></tr>) })}</tbody>
       </table></div>
+      )}
     </div>
   )
 }
@@ -316,6 +361,8 @@ function Utilizacion({ cat }: { cat: Catalogos }) {
   const [modo, setModo] = useState('periodo')
   const [ref, setRef] = useState(hoy)
   const [filas, setFilas] = useState<R[] | null>(null)
+  const [comoTabla, setComoTabla] = useState(false)
+  const { fotos } = useFotosPerfil((filas || []).map(f => f.tecnico_id))
   const [desde, hasta] = modo === 'dia' ? [ref, ref] : modo === 'semana' ? [inicioSemana(ref), sumar(inicioSemana(ref), 6)] : periodoProduccion(ref, corte)
   useEffect(() => { setFilas(null); rpc('utilizacion_personal', { p_desde: desde, p_hasta: hasta }).then(r => setFilas(r as R[])).catch(() => setFilas([])) }, [desde, hasta])
   const tot = (t?: string) => { const l = (filas || []).filter(f => !t || f.especialidad === t); const hp = l.reduce((a, f) => a + Number(f.horas_presentes), 0), he = l.reduce((a, f) => a + Number(f.horas_estandar), 0); return { hp, he, u: hp ? he / hp * 100 : null } }
@@ -333,7 +380,14 @@ function Utilizacion({ cat }: { cat: Catalogos }) {
         <Tarjeta k="Soldadura" v={S.u == null ? '—' : fN(S.u, 1) + '%'} s={`${fN(S.he, 1)} ÷ ${hm(S.hp)} h`} />
         <Tarjeta k="Horas presentes" v={hm(T.hp)} s="según la asistencia" />
       </div>
-      {!filas ? <Cargando /> : (
+      <div className="flex flex-wrap items-center gap-3">
+        <Leyenda items={[['verde', `Está bien (desde ${cat.config.semaforo_utilizacion_verde || 85} %)`], ['amarillo', 'Debe mejorar'], ['rojo', `Está mal (menos de ${cat.config.semaforo_utilizacion_amarillo || 70} %)`], ['gris', 'Sin asistencia']]} />
+        <span className="flex-1" />
+        <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
+      </div>
+      {!filas ? <Cargando /> : !comoTabla ? <div className="tarjeta p-3"><RejillaPersonas vacio={filas.length ? undefined : 'Sin técnicos.'}>{filas.map(f => (
+        <Personita key={f.tecnico_id} nombre={f.nombres} codigo={f.codigo} foto={fotos[f.tecnico_id]} color={colorSemaforo(f.utilizacion, cat.config)}
+          insignia={f.utilizacion == null ? '—' : fN(f.utilizacion, 0) + ' %'} detalle={`${hm(f.horas_estandar)} de ${hm(f.horas_presentes)} h${Number(f.faltas) ? ` · ${f.faltas} F` : ''}${Number(f.atrasos) ? ` · ${f.atrasos} A` : ''}`} />))}</RejillaPersonas></div> : (
         <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Técnico</th><th className="p-2 text-left">Taller</th><th className="p-2 text-right">Días presente</th><th className="p-2 text-right">Faltas</th><th className="p-2 text-right">Atrasos</th><th className="p-2 text-right">Horas presentes</th><th className="p-2 text-right">Horas estándar</th><th className="p-2 text-right">Imprevistos aprobados</th><th className="p-2 text-right">Utilización</th></tr></thead>
           <tbody className="divide-y divide-slate-100">{filas.map(f => (

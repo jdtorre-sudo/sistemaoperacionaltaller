@@ -12,6 +12,7 @@ import { exportarExcel, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH } from '../components/Tableros'
+import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
 
 type R = any
 export const ESTADOS_FR: Record<string, { n: string; tono: 'alerta' | 'info' | 'ok' | 'mal' | 'neutro' }> = {
@@ -137,7 +138,7 @@ export function ModalPieza({ ot, inicial, onCerrar, onGuardado }: { ot?: { id: s
       <div className="grid grid-cols-3 gap-3">
         <Campo etiqueta="Cantidad"><input className="campo-texto" aria-label="Cantidad" inputMode="numeric" value={v.cantidad} onChange={e => setV({ ...v, cantidad: e.target.value.replace(/\D/g, '') })} /></Campo>
         {!ot && <Campo etiqueta="OT (si viene de una)"><input className="campo-texto" aria-label="OT" placeholder="Vacío = para stock" value={v.ot} onChange={e => setV({ ...v, ot: e.target.value })} /></Campo>}
-        <Campo etiqueta="Técnico"><select className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">El de fricción</option>{tecs.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Técnico"><Autocompletar etiqueta="Técnico" vacio="El de fricción" placeholder="Vacío = el de fricción" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })} opciones={opcionesPersonas(tecs)} /></Campo>
       </div>
       <Campo etiqueta="Detalle"><input className="campo-texto" aria-label="Detalle" placeholder="Ej. zapatas traseras, medida, estado en que llega" value={v.descripcion} onChange={e => setV({ ...v, descripcion: e.target.value })} /></Campo>
       {!tecs.length && <p className="text-[11px] text-amber-700">No hay técnico con especialidad “Fricción”: póngala en Maestros → Técnicos.</p>}

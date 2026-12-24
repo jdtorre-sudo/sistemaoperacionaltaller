@@ -345,10 +345,19 @@ export const MANUAL: Grupo[] = [
   ] },
 
   { titulo: 'Personal y nómina', icono: 'fa-users-gear', fichas: [
+    { id: 'estado_tecnicos', titulo: 'Estado de los técnicos (personitas)', icono: 'fa-people-group', roles: ['supervisor', 'lider_taller', 'maestro', 'gerente', 'bodega'], ruta: '/tecnicos',
+      para: 'Ver en vivo qué hace cada técnico: trabajando, asignado, disponible o ausente, con su foto.',
+      flujo: ['Naranja: trabajando (un trabajo en proceso)', 'Azul: asignado (trabajos por empezar)', 'Verde: disponible', 'Gris: ausente'],
+      pasos: ['Menú Estado de técnicos (o el botón en Gestión de personal).', 'Arriba toque un color para ver solo ese grupo, o escriba el nombre en «Buscar técnico».', 'Toque una personita: sale la OT, la unidad y los trabajos que tiene, con el botón Abrir OT.', 'Foto: en esa misma ventana, Poner o cambiar foto (supervisor, maestro, gerente o gestión de personal). El técnico también la pone desde su Perfil.'],
+      ojo: ['Se actualiza solo cada minuto.', 'Los trabajos programados para otro día no lo ocupan hasta ese día.', 'Ausente sale de la asistencia del día o de vacaciones, permisos y licencias aprobadas.'] },
+    { id: 'autocompletar', titulo: 'Buscar escribiendo (autocompletar)', icono: 'fa-keyboard', roles: ['supervisor', 'lider_taller', 'maestro', 'gerente', 'bodega', 'bodega_soldadura', 'compras'], ruta: '/',
+      para: 'Al elegir un técnico, una persona, una OT o un proveedor ya no hay que buscar en una lista larga: se escribe y aparecen las coincidencias.',
+      pasos: ['Toque la casilla y escriba parte del código o del nombre (sin tildes también sirve).', 'Toque la sugerencia o use las flechas y Enter.', 'Para quitar lo elegido, toque la ✕.'],
+      ojo: ['Al asignar técnicos a un trabajo de la OT hay una casilla arriba de los botones: escriba y Enter para agregar al primero que coincida.'] },
     { id: 'asistencia', titulo: 'Asistencia del día', icono: 'fa-user-check', roles: ['supervisor', 'maestro', 'gerente'], ruta: '/personal/asistencia',
       para: 'Quién vino, con qué turno y cuántas horas.',
       flujo: ['Todos presentes', 'Marcar solo lo distinto', 'Guardar asistencia'],
-      pasos: ['Gestión de personal → Asistencia del día.', 'Arriba elija el grupo (Técnicos de mecánica, Compras, Bodega, Controlistas…) o Todos.', 'Marque faltas, atrasos (con horas) o permisos.', 'Guardar asistencia.'],
+      pasos: ['Gestión de personal → Asistencia del día.', 'Arriba elija el grupo (Técnicos de mecánica, Compras, Bodega, Controlistas…) o Todos.', 'Cada persona es una personita: verde presente, amarillo atraso, rojo falta, azul libre o vacaciones, naranja permiso, gris no le toca.', 'Toque a quien no vino o llegó tarde y marque falta, atraso (con las horas de descuento) o permiso → Listo.', 'Guardar asistencia.'],
       ojo: ['Aparece todo el personal: técnicos y personal de apoyo (compras, bodega, controlistas, ventas, supervisión…). Proveedores no.', 'El personal de apoyo entra solo al crear su usuario; no cuenta para producción, indicador ni nómina del taller.', 'En vacaciones, libres, novedades y horas extras también se elige primero el grupo y luego la persona.', '☀ = turno de día y sábados. 🌙 = noche y domingos.', 'Feriado trabajado = +1 día libre.'] },
     { id: 'hx', titulo: 'Horas extras', icono: 'fa-business-time', roles: ['supervisor', 'maestro', 'gerente'], ruta: '/personal/horas_extras',
       para: 'Registrar las horas extras para la nómina.',
@@ -466,7 +475,12 @@ export const MANUAL: Grupo[] = [
       ojo: ['Lo que ya existe se actualiza, no se duplica.', 'Las celdas vacías no borran lo guardado.', 'Unidad rentada: la columna Cliente es obligatoria; propia: Centro de costo.'] },
     { id: 'tableros', titulo: 'Tableros y reportes', icono: 'fa-chart-pie', roles: JEFES, ruta: '/tableros',
       para: 'Indicadores del taller, producción, mecánica, soldadura, bodega y clientes.',
-      pasos: ['Menú Tableros y reportes → pestaña.', 'Elija el período.', 'Botones Excel y PDF.'] }
+      pasos: ['Menú Tableros y reportes → pestaña.', 'Elija el período.', 'Botones Excel y PDF.'] },
+    { id: 'produccion_semaforo', titulo: 'Producción por técnico con semáforo', icono: 'fa-traffic-light', roles: ['supervisor', 'maestro', 'gerente'], ruta: '/tableros',
+      para: 'Ver de un vistazo cómo rinde cada técnico en el período, con su foto y un color.',
+      flujo: ['Verde: está bien', 'Amarillo: debe mejorar', 'Rojo: está mal', 'Gris: sin asistencia'],
+      pasos: ['Tableros y reportes → Producción por técnico → elija el período.', 'Cada técnico es una personita con su % de utilización (horas estándar ÷ horas presentes).', 'Tóquela para ver su producción e historial, o escriba su código o nombre en «Ver el detalle de».', 'Ver como tabla: la lista de siempre; Excel y PDF igual que antes.'],
+      ojo: ['Los límites se cambian en Parámetros: semaforo_utilizacion_verde (85 %) y semaforo_utilizacion_amarillo (70 %).', 'En Gestión de personal → Horas y utilización se ve igual.'] }
   ] }
 ]
 

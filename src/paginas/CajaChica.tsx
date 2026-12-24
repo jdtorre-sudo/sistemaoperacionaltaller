@@ -15,6 +15,7 @@ import { exportarExcel, exportarPDF, type Kpi, type Seccion } from '../lib/table
 import { Aviso, Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
+import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
 
 type R = any
 const COMPROBANTES = [{ k: 'factura', n: 'Factura' }, { k: 'nota_venta', n: 'Nota de venta' }, { k: 'recibo', n: 'Recibo' }, { k: 'otro', n: 'Otro' }]
@@ -207,7 +208,7 @@ function ModalGasto({ caja, saldo, vale, cat, onCerrar, onGuardado }: { caja: R;
       <div className="border-t border-slate-100 pt-2 space-y-2"><p className="text-xs font-bold text-industrial-navy">¿Para qué unidad? (es costo de la unidad)</p>
         <div className="grid sm:grid-cols-3 gap-3">
           <Campo etiqueta="Unidad"><BuscadorVehiculo cat={cat} valor={veh} onChange={setVeh} /></Campo>
-          <Campo etiqueta="OT abierta"><select aria-label="OT" className="campo-texto" value={v.orden_trabajo_id} onChange={e => setV({ ...v, orden_trabajo_id: e.target.value })}><option value="">—</option>{ots.filter(o => !veh || o.vehiculo_id === veh.id).map(o => <option key={o.id} value={o.id}>{o.numero}</option>)}</select></Campo>
+          <Campo etiqueta="OT abierta"><Autocompletar etiqueta="OT" placeholder="Número de OT…" valor={v.orden_trabajo_id} onChange={x => setV({ ...v, orden_trabajo_id: x })} opciones={ots.filter(o => !veh || o.vehiculo_id === veh.id).map(o => ({ id: o.id, texto: o.numero }))} /></Campo>
           <Campo etiqueta="Rescate"><select aria-label="Rescate" className="campo-texto" value={v.rescate_id} onChange={e => setV({ ...v, rescate_id: e.target.value })}><option value="">—</option>{rescs.map(o => <option key={o.id} value={o.id}>{o.numero} · {o.vehiculo}</option>)}</select></Campo>
         </div></div>
       <label className="flex items-center gap-2 text-xs font-bold text-industrial-navy"><input type="checkbox" checked={bodega} onChange={e => setBodega(e.target.checked)} />Es repuesto o insumo: entra a bodega (después bodega lo despacha a la OT o al rescate)</label>
@@ -238,7 +239,7 @@ function ModalVale({ caja, saldo, cat, onCerrar, onGuardado }: { caja: R; saldo:
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" onClick={() => void guardar()}>Entregar</button></>}>
       <p className="text-xs text-slate-500">Efectivo disponible: {fM(saldo.efectivo)}. Quien recibe el vale trae los comprobantes y el vuelto.</p>
       <Campo etiqueta="¿A quién?"><select className="campo-texto" value={v.quien} onChange={e => setV({ ...v, quien: e.target.value })}><option value="tecnico">Técnico</option><option value="conductor">Chofer</option><option value="otro">Otra persona</option></select></Campo>
-      {v.quien === 'tecnico' ? <Campo etiqueta="Técnico"><select aria-label="Técnico" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>{cat.tecnicos.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+      {v.quien === 'tecnico' ? <Campo etiqueta="Técnico"><Autocompletar etiqueta="Técnico" vacio="— Elija —" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })} opciones={opcionesPersonas(cat.tecnicos)} /></Campo>
         : v.quien === 'conductor' ? <Campo etiqueta="Chofer"><BuscadorChofer conductores={cat.conductores} valor={v.conductor_id} onChange={id => setV({ ...v, conductor_id: id })} inactivos /></Campo>
         : <Campo etiqueta="Nombre"><input className="campo-texto" value={v.entregado_a} onChange={e => setV({ ...v, entregado_a: e.target.value })} /></Campo>}
       <div className="grid grid-cols-2 gap-3">

@@ -14,6 +14,8 @@ import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 import { CtxInventario } from './Inventarios'
 import Resumen from './inventario/Resumen'
 import { HistorialTecnico, ProduccionTecnico } from './Produccion'
+import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
+import { Leyenda, Personita, RejillaPersonas, colorSemaforo, useFotosPerfil } from '../components/Personitas'
 
 type R = any
 const PESTANAS = [
@@ -145,6 +147,9 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
   const [filas, setFilas] = useState<R[] | null>(null)
   const [tec, setTec] = useState('')
   const [vista, setVista] = useState<'prod' | 'hist'>('prod')
+  const [comoTabla, setComoTabla] = useState(false)
+  const { fotos } = useFotosPerfil((filas || []).map(f => f.tecnico_id))
+  const verde = Number(cat.config.semaforo_utilizacion_verde || 85), amarillo = Number(cat.config.semaforo_utilizacion_amarillo || 70)
   const ex = useExport('Producción por técnico', `produccion_tecnicos_${per.desde}`)
   useEffect(() => { if (tiene('gestion_personal')) { setFilas(null); leer<R[]>('utilizacion_personal', { p_desde: per.desde, p_hasta: per.hasta }).then(setFilas).catch(() => setFilas([])) } else setFilas([]) }, [per.desde, per.hasta])
   const sec = (): Seccion[] => [{ titulo: 'Producción por técnico', cab: ['Código', 'Técnico', 'Taller', 'Horas estándar', 'Imprevistos aprobados (h)', 'Horas presentes', 'Utilización %', 'Días presente', 'Faltas', 'Atrasos'], num: [3, 4, 5, 6, 7, 8, 9],
@@ -153,12 +158,21 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
   return (
     <div className="space-y-4">
       <Cabecera per={per} listo={!!filas} onExcel={() => ex.excel(per.label, [['Horas estándar del taller', tot]], sec())} onPdf={() => ex.pdf(per.label, [['Horas estándar del taller', Math.round(tot * 100) / 100]], sec())} />
-      {!filas ? <Cargando /> : <Panel titulo="Todos los técnicos"><Tabla s={sec()[0]} render={(f, i) => f.map((c, j) => j === 1 ? <button key={j} type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setTec(filas[i].tecnico_id)}>{c as string}</button> : j === 6 ? (c === '' ? '—' : fN(c as number, 1) + '%') : typeof c === 'number' ? fN(c, j >= 7 ? 0 : 2) : String(c))} /></Panel>}
+      {!filas ? <Cargando /> : <Panel titulo="Todos los técnicos">
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <Leyenda items={[['verde', `Está bien (desde ${verde} %)`], ['amarillo', `Debe mejorar (${amarillo} a ${verde} %)`], ['rojo', `Está mal (menos de ${amarillo} %)`], ['gris', 'Sin asistencia']]} />
+          <span className="flex-1" />
+          <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
+        </div>
+        {comoTabla ? <Tabla s={sec()[0]} render={(f, i) => f.map((c, j) => j === 1 ? <button key={j} type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setTec(filas[i].tecnico_id)}>{c as string}</button> : j === 6 ? (c === '' ? '—' : fN(c as number, 1) + '%') : typeof c === 'number' ? fN(c, j >= 7 ? 0 : 2) : String(c))} />
+          : <RejillaPersonas vacio={filas.length ? undefined : 'Sin técnicos en el período.'}>{filas.map(f => (
+            <Personita key={f.tecnico_id} nombre={f.nombres} codigo={f.codigo} foto={fotos[f.tecnico_id]} color={colorSemaforo(f.utilizacion, cat.config)} marcada={tec === f.tecnico_id}
+              insignia={f.utilizacion == null ? '—' : fN(f.utilizacion, 0) + ' %'} onClick={() => setTec(f.tecnico_id)}
+              detalle={`${hm(Number(f.horas_estandar))} de ${hm(Number(f.horas_presentes))} h${Number(f.faltas) ? ` · ${f.faltas} falta${Number(f.faltas) > 1 ? 's' : ''}` : ''}`} />))}</RejillaPersonas>}
+      </Panel>}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-slate-600">Ver el detalle de:</span>
-        <select aria-label="Técnico" className="campo-texto w-auto !py-1.5" value={tec} onChange={e => setTec(e.target.value)}>
-          <option value="">— Elija un técnico —</option>{cat.tecnicos.filter(t => t.activo).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}
-        </select>
+        <div className="w-64"><Autocompletar etiqueta="Técnico" vacio="— Elija un técnico —" valor={tec} onChange={setTec} opciones={opcionesPersonas(cat.tecnicos)} /></div>
         {tec && <div className="flex gap-1">{([['prod', 'Producción'], ['hist', 'Historial']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setVista(k)} className={'py-1 px-2.5 border rounded-lg text-[11px] font-bold ' + (vista === k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white')}>{n}</button>)}</div>}
       </div>
       {tec && (vista === 'prod' ? <ProduccionTecnico key={tec} tecnicoId={tec} corte={corte} /> : <HistorialTecnico key={tec} tecnicoId={tec} corte={corte} />)}

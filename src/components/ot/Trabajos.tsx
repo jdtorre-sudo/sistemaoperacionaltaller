@@ -84,6 +84,9 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
   const mult = aplicaComplejidad ? Number(ctx.complejidades.find(c => c.id === d.complejidad_id)?.multiplicador || 1) : 1
   const total = Math.round(horasUnitarias * d.cantidad * mult * 100) / 100
   const tecnicos = ctx.tecnicos.filter(t => t.activo && (todos || t.especialidad === taller || t.especialidad === 'ambas' || d.tecnicos.some(x => x.tecnico_id === t.id)))
+  const [buscaTec, setBuscaTec] = useState('')
+  const sinTilde = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  const tecVis = buscaTec.trim() ? tecnicos.filter(t => sinTilde(`${t.codigo} ${t.nombres}`).includes(sinTilde(buscaTec.trim()))) : tecnicos
   const iguales = (ids: string[]) => {
     const base = Math.floor(10000 / Math.max(1, ids.length)) / 100
     return ids.map((id, i) => ({ tecnico_id: id, porcentaje: i === 0 ? Math.round((100 - base * (ids.length - 1)) * 100) / 100 : base }))
@@ -128,8 +131,10 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
           <label className="font-bold text-slate-600 uppercase">Técnicos asignados:</label>
           <label className="flex items-center gap-1 text-[11px] text-slate-500"><input type="checkbox" checked={todos} onChange={e => setTodos(e.target.checked)} />Ver todos</label>
         </div>
+        <input aria-label="Escribir técnico" className="campo-texto !py-1 !text-xs mb-1.5" autoComplete="off" placeholder="Código o nombre y Enter para agregar…" value={buscaTec}
+          onChange={e => setBuscaTec(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (tecVis[0]) { alternar(tecVis[0].id); setBuscaTec('') } } }} />
         <div className="flex flex-wrap gap-1.5">
-          {tecnicos.map(t => {
+          {tecVis.map(t => {
             const on = d.tecnicos.some(x => x.tecnico_id === t.id)
             return <button type="button" key={t.id} onClick={() => alternar(t.id)} className={'py-1 px-2.5 border rounded-xl text-xs font-bold ' + (on ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-700 border-slate-200')}>{t.codigo} · {t.nombres.split(' ')[0]}</button>
           })}

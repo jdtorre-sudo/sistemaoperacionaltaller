@@ -8,6 +8,7 @@ import { fecha, hoyISO } from '../../lib/formato'
 import { fM, fN, norm, pNum } from '../../lib/inventario'
 import { rpc } from '../../lib/personal'
 import { Campo, Modal, Pildora, useMensaje, useToast } from '../ui'
+import Autocompletar, { opcionesPersonas } from '../Autocompletar'
 
 type R = any
 
@@ -69,12 +70,11 @@ export function ModalDespachoSoldadura({ otFija, inicial, onCerrar, onListo }: {
         <Campo etiqueta="Fecha"><input type="date" className="campo-texto" max={hoyISO()} value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        {!otFija && <Campo etiqueta="OT (vacío = uso general del taller)"><select aria-label="OT" className="campo-texto" value={v.orden_trabajo_id} onChange={e => setV({ ...v, orden_trabajo_id: e.target.value, trabajo_id: '' })}><option value="">— Uso general —</option>
-          {ots.map(o => <option key={o.id} value={o.id}>{o.numero} · {o.vehiculos?.codigo || 'sin unidad'}</option>)}</select></Campo>}
+        {!otFija && <Campo etiqueta="OT (vacío = uso general del taller)"><Autocompletar etiqueta="OT" vacio="— Uso general —" placeholder="Número de OT o unidad (vacío = uso general)" valor={v.orden_trabajo_id} onChange={x => setV({ ...v, orden_trabajo_id: x, trabajo_id: '' })}
+          opciones={ots.map(o => ({ id: o.id, texto: `${o.numero} · ${o.vehiculos?.codigo || 'sin unidad'}` }))} /></Campo>}
         <Campo etiqueta="Trabajo (opcional)"><select aria-label="Trabajo" className="campo-texto" value={v.trabajo_id} disabled={!v.orden_trabajo_id} onChange={e => setV({ ...v, trabajo_id: e.target.value })}><option value="">—</option>
           {trabajos.map(t => <option key={t.id} value={t.id}>#{t.numero_linea} · {t.taller === 'soldadura' ? 'Soldadura' : 'Mecánica'} · {t.intervencion_nombre}</option>)}</select></Campo>
-        <Campo etiqueta="Técnico que lo recibe (opcional)"><select aria-label="Técnico" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">—</option>
-          {tecnicos.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Técnico que lo recibe (opcional)"><Autocompletar etiqueta="Técnico" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })} opciones={opcionesPersonas(tecnicos)} /></Campo>
       </div>
       <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
       {msg.vista}

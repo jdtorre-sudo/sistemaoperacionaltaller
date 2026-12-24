@@ -55,6 +55,8 @@ export const MENU: ItemMenu[] = [
   { k: 'rescates', n: 'Rescates en ruta', icono: 'fa-truck-medical', ruta: '/rescates', ver: (r, t) => (r !== 'lider_taller' && r !== 'jefe_montacargas' && t('operar_ot')) || t('bodega'),
     descripcion: 'Unidades varadas en ruta: técnicos asignados, bitácora, repuestos llevados y liquidación.' },
   { k: 'misrescates', n: 'Mis rescates', icono: 'fa-truck-medical', ruta: '/rescates', ver: r => r === 'tecnico' },
+  { k: 'tecnicos', n: 'Estado de técnicos', icono: 'fa-people-group', ruta: '/tecnicos', ver: (r, t) => operan(r) || t('operar_ot') || t('gestion_personal') || t('bodega'),
+    descripcion: 'Cada técnico como una personita con su foto: trabajando, asignado, disponible o ausente. Al tocarla, la OT y la unidad en la que trabaja.' },
   { k: 'personal', n: 'Gestión de personal', icono: 'fa-users-gear', ruta: '/personal', ver: (r, t) => operan(r) || t('gestion_personal'),
     descripcion: 'Asistencia diaria, novedades, días libres, vacaciones con saldo y calendario del taller, horas disponibles y utilización.' },
   { k: 'costo_km', n: 'Costo mnto. vs km', icono: 'fa-chart-line', ruta: '/costo-km', ver: r => r === 'maestro' || r === 'analista',

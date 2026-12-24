@@ -22,7 +22,7 @@ async function firmar(p, lienzo) { await lienzo.scrollIntoViewIfNeeded(); const 
   pc.on('pageerror', e => errores.push(String(e)))
 
   // 1. Asistencia con todo el personal (compras, bodega, controlistas…) y filtro por grupo
-  await ingresar(pc, 'jefe'); await pc.goto(BASE + '#/personal'); await pc.waitForSelector('tr[data-tec]')
+  await ingresar(pc, 'jefe'); await pc.goto(BASE + '#/personal'); await pc.click('button:has-text("Ver como tabla")'); await pc.waitForSelector('tr[data-tec]')
   const compras = sql("select codigo from tecnicos t join usuarios u on u.id = t.usuario_id where u.correo = 'compras@taller.local'")
   ok(await pc.locator(`tr[data-tec="${compras}"]`).count() === 1 && await pc.locator('tr[data-tec="M01"]').count() === 1, 'la asistencia trae técnicos y personal de apoyo (Ana Compras)')
   await pc.locator('button', { hasText: /^Bodega$/ }).first().click(); await pc.waitForTimeout(300)

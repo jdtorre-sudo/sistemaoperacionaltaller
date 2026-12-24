@@ -12,6 +12,7 @@ import { exportarExcel } from '../lib/tableros'
 import { Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
+import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
 
 type R = any
 const EST: Record<string, [string, 'alerta' | 'ok' | 'neutro']> = { por_reponer: ['Por reponer', 'alerta'], repuesta: ['Repuesta', 'ok'], no_se_repone: ['No se repone', 'neutro'] }
@@ -116,7 +117,7 @@ function ModalPieza({ cat, vehiculoId, onCerrar, onListo }: { cat: Catalogos; ve
       </div>
       <Campo etiqueta="Por qué"><input aria-label="Motivo" className="campo-texto" placeholder="Ej. la otra está parada esperando repuesto; esta tiene viaje" value={v.motivo} onChange={e => setV({ ...v, motivo: e.target.value })} /></Campo>
       <div className="grid sm:grid-cols-2 gap-3">
-        <Campo etiqueta="Técnico que la pasó (opcional)"><select className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">—</option>{cat.tecnicos.filter(t => t.activo).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Técnico que la pasó (opcional)"><Autocompletar etiqueta="Técnico que la pasó" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })} opciones={opcionesPersonas(cat.tecnicos)} /></Campo>
         <Campo etiqueta="Fecha"><input type="date" className="campo-texto" max={hoyISO()} value={v.fecha} onChange={e => setV({ ...v, fecha: e.target.value })} /></Campo>
       </div>
       <p className="text-[11px] text-slate-500">Si la unidad que se repara tiene una OT abierta, se liga sola. La pieza queda “por reponer” en la unidad de origen.</p>

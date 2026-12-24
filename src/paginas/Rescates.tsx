@@ -14,6 +14,7 @@ import { rpc } from '../lib/personal'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
+import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
 
 type R = any
 const ESTADOS: Record<string, [string, 'alerta' | 'info' | 'ok' | 'mal' | 'neutro' | 'marino']> = {
@@ -200,8 +201,7 @@ function ModalDespachar({ rescate, cat, onCerrar, onGuardado }: { rescate: R; ca
               <span className="flex-1"><b>{a.nombre}</b> <span className="text-slate-400">{a.codigo}</span></span><span className={a.saldo <= 0 ? 'text-industrial-red font-bold' : 'font-bold'}>{fN(a.saldo)}{a.saldo <= 0 ? ' · sin saldo' : ''}</span></button>))}</div>}</Campo>)}
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Cantidad"><input className="campo-texto" inputMode="decimal" value={v.cantidad} onChange={e => setV({ ...v, cantidad: e.target.value })} /></Campo>
-        <Campo etiqueta="Técnico que lo lleva"><select className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">—</option>
-          {cat.tecnicos.filter(t => (rescate.tecnico_ids || []).includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}</option>)}</select></Campo>
+        <Campo etiqueta="Técnico que lo lleva"><Autocompletar etiqueta="Técnico que lo lleva" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })} opciones={opcionesPersonas(cat.tecnicos.filter(t => (rescate.tecnico_ids || []).includes(t.id)))} /></Campo>
       </div>
       <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
       {msg.vista}

@@ -11,6 +11,7 @@ import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast } from 
 import { PildoraTipo } from '../TablaKardex'
 import Fotos from '../Fotos'
 import { subirFoto } from '../../lib/fotos'
+import Autocompletar, { opcionesPersonas } from '../Autocompletar'
 
 export interface LineaRepuesto {
   id: string; numero_linea: number; articulo_id: string; codigo: string | null; articulo: string; tipo: string
@@ -287,10 +288,8 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         </Campo>
         <div className="md:col-span-2">
           <Campo etiqueta="Técnico que retira">
-            <select className="campo-texto" value={v.tecnico_id} onChange={set('tecnico_id')}>
-              <option value="">— Elija —</option>
-              {tecOrden.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}{asignados.has(t.id) ? ' (asignado a la OT)' : ''}</option>)}
-            </select>
+            <Autocompletar etiqueta="Técnico que retira" vacio="— Elija —" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })}
+              opciones={opcionesPersonas(tecOrden, t => asignados.has(t.id) ? 'asignado a la OT' : '')} />
           </Campo>
         </div>
         <div className="col-span-2">
@@ -453,8 +452,8 @@ function FormVarios({ ot, otNumero, trabajos, tecnicos, preventivos, onCerrar, o
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-rojo" disabled={ocupado || !articulos} onClick={() => void despachar()}><i className="fa-solid fa-check" />Despachar {usadas.length} repuesto(s)</button></>}>
       <p className="text-xs text-slate-500">Todo lo que retira el técnico en una sola vez. Cada fila sale del kardex por separado (con la OT, el móvil y el km). El sistema y los campos de componente se ponen solos, como en el despacho de uno.</p>
       <div className="grid sm:grid-cols-3 gap-3">
-        <Campo etiqueta="Técnico que retira"><select aria-label="Técnico que retira" className="campo-texto" value={v.tecnico_id} onChange={e => setV({ ...v, tecnico_id: e.target.value })}><option value="">— Elija —</option>
-          {tecOrden.map(t => <option key={t.id} value={t.id}>{t.codigo} · {t.nombres}{asignados.has(t.id) ? ' (en la OT)' : ''}</option>)}</select></Campo>
+        <Campo etiqueta="Técnico que retira"><Autocompletar etiqueta="Técnico que retira" vacio="— Elija —" valor={v.tecnico_id} onChange={x => setV({ ...v, tecnico_id: x })}
+          opciones={opcionesPersonas(tecOrden, t => asignados.has(t.id) ? 'en la OT' : '')} /></Campo>
         <Campo etiqueta="Trabajo (para todos)"><select aria-label="Trabajo para todos" className="campo-texto" value={v.trabajo_id} onChange={e => setV({ ...v, trabajo_id: e.target.value })}><option value="">— Sin trabajo concreto —</option>
           {trabajos.map(t => <option key={t.id} value={t.id}>{t.numero_linea} · {t.sistema_nombre} · {t.intervencion_nombre}</option>)}</select></Campo>
         <Campo etiqueta="Taller (si no hay trabajo)"><select aria-label="Taller" className="campo-texto" value={v.taller} disabled={!!v.trabajo_id} onChange={e => setV({ ...v, taller: e.target.value })}><option value="">—</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option></select></Campo>

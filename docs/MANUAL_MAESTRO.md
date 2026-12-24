@@ -567,6 +567,20 @@ Datos (marca, modelo, año, tonelaje, bines, chofer, centro de costo), OT con su
 - **Personal de apoyo (042):** en asistencia, vacaciones, libres, novedades y horas extras aparece **todo el personal**, no solo los técnicos: compras, bodega, controlistas, ventas, supervisión, gerencia (todos los usuarios activos menos proveedores; los técnicos y líderes siguen saliendo de Maestros → Técnicos). Al crear o activar un usuario se le crea solo su ficha de personal (`tecnicos.tipo_personal = 'administrativo'`, código A01, A02…, cargo según el rol). **No cuentan** para producción, indicador de tiempo estándar ni nómina del taller.
 - **Filtro por grupo:** arriba de la asistencia y al elegir la persona en ausencias, novedades y horas extras: Técnicos de mecánica / soldadura / fricción, Líderes de taller, Compras, Bodega, Controlistas, Ventas, Supervisión, Gerencia (ej. *Bodega* muestra solo a los de bodega).
 
+### 11.1b Personitas y estado de los técnicos (102)
+
+- **Personitas:** en vez de listados largos, cada persona es una figura con su **foto** (o una silueta con sus iniciales) y un **anillo de color**. Se usa en: Estado de técnicos, Producción por técnico (Tableros), Asistencia del día, Saldos y Horas y utilización. En cada pantalla hay **Ver como tabla** para la lista de siempre.
+- **Estado de técnicos** (`/tecnicos`, vista `v_estado_tecnicos`): solo técnicos activos (no administrativos). Lo ven los jefes, quien opera la OT (supervisor, líderes, jefe de montacargas), gestión de personal y bodega. El técnico no.
+  - **Ausente (gris):** asistencia de hoy distinta de presente/atraso, o una ausencia aprobada que cubre hoy.
+  - **Trabajando (naranja):** tiene algún trabajo *en proceso* en una OT abierta (no anulada, no entregada).
+  - **Asignado (azul):** solo tiene trabajos *pendientes*.
+  - **Disponible (verde):** vino y no tiene trabajos abiertos.
+  - Los trabajos con **día programado** (100) posterior a hoy no cuentan hasta ese día.
+  - Al tocar la personita: la OT, la unidad (código y placa), el estado de la OT y cada trabajo con sus horas; botón *Abrir OT*. Se actualiza cada minuto.
+- **Semáforo de producción:** utilización del período ≥ `semaforo_utilizacion_verde` (85) → verde; ≥ `semaforo_utilizacion_amarillo` (70) → amarillo; menos → rojo; sin horas presentes → gris. Mismo cálculo de 11.2.
+- **Foto de perfil:** se guarda como las demás fotos (tabla `archivos`, `tabla_origen = tecnicos`, `categoria = perfil`); vale la más reciente. La suben el supervisor, maestro, gerente o gestión de personal desde Estado de técnicos, y el técnico desde su Perfil.
+- **Autocompletar (punto 15):** al elegir técnico (despacho de bodega y de soldadura, devolución, caja chica, piezas entre unidades, rescates, fricción, detalle de producción), persona (ausencias, novedades, horas extras), OT (caja chica, soldadura) y proveedor sugerido (terceros en la OT) se escribe y se elige la sugerencia. Busca sin tildes y por varias palabras. Vehículos, choferes, proveedores y artículos ya tenían su buscador. La receta preventiva conserva su lista corta por tarea.
+
 ### 11.2 Indicador de tiempo estándar (utilización)
 
 ```
@@ -925,6 +939,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 102 | Personitas: estado de los técnicos en vivo (trabajando, asignado, disponible, ausente) con foto y detalle de la OT y la unidad; producción por técnico con semáforo; asistencia, saldos y utilización con personitas; autocompletar al elegir técnicos, personas, OT y proveedor. | Pedido del dueño (16 puntos, puntos 8, 9, 11 y 15). Decisiones: la foto se guarda con las demás fotos (sin tabla nueva); los límites del semáforo son parámetros (85 % y 70 %); cada pantalla conserva *Ver como tabla*; el autocompletar deja oculta la lista de siempre para no cambiar el resto. |
 | 101 | Bodega de soldadura con kardex propio (artículos con códigos propios, transferencias de bodega matriz como ingreso, despachos a OT y devoluciones), rol **bodeguero de soldadura** sin acceso a bodega matriz, compras con bodega de destino, y la pestaña Repuestos de la OT con dos espacios. | Pedido del dueño (16 puntos, puntos 1-3). Decisiones: es una copia del kardex solo para soldadura; lo comprado para soldadura entra a su kardex; el saldo de la bodega anterior pasa como saldo inicial y su historial queda de consulta. |
 | 100 | OT de unidades paradas en rojo con filtro, revisión de 20 puntos del mecánico, marca de llanta al despachar, tiempo sumado, día por trabajo, novedad al pasar el estándar y OT de reparación para stock. | Pedido del dueño (16 puntos, tanda «OT primero»). Decisiones: la revisión de 20 puntos reemplaza del todo el control de calidad de mecánica; el exceso de tiempo se registra en el momento como novedad y cuenta cuando el jefe la aprueba; el ingreso a bodega de lo reparado lo hace el bodeguero desde la OT. |
 | 099 | Conector MCP para asistentes de IA (ChatGPT): `/mcp` con OAuth por usuario del SOT, solo lectura, 7 herramientas, vista `v_trabajos_por_tecnico`. | Pedido de gerencia (ARI/DOTS): el asistente entra como el usuario y hereda sus permisos; estrictamente solo lectura desde el servidor; sin SQL libre ni datos personales; consultas incrementales por fecha de cambio. |
@@ -933,7 +948,8 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 
 ## 20. Pendientes conocidos
 
-- **Tandas siguientes del pedido de 16 puntos (100/101):** la bodega de soldadura ya está (101); faltan personitas para el estado de técnicos, producción con semáforo, personal y autocompletar en búsquedas (8, 9, 11, 15); revisiones 360 para los técnicos de montacargas y usuario de RRHH con choferes nuevos (12, 13).
+- **Tandas siguientes del pedido de 16 puntos (100/101/102):** ya están la bodega de soldadura (101) y las personitas con autocompletar (102); faltan revisiones 360 para los técnicos de montacargas y usuario de RRHH con choferes nuevos (12, 13).
+- **Personitas (102):** subir la foto de cada técnico (Estado de técnicos → tocar la persona → Poner o cambiar foto) y revisar con el jefe si los límites del semáforo (85 % y 70 %) son los correctos.
 - **Bodega de soldadura (101):** crear el usuario del bodeguero de soldadura (Maestros → Usuarios, rol Bodeguero de soldadura) y revisar con él los códigos de los artículos que pasaron de la bodega anterior (salen con el código de bodega matriz; se pueden cambiar con el lápiz). Poner el mínimo de cada artículo.
 - **Revisión de 20 puntos (100):** revisar con el jefe de taller el texto de los 20 puntos en Maestros → Listas (checklist de control de calidad, mecánica) y ajustarlos si hace falta.
 

@@ -17,6 +17,7 @@ import Checklist from '../Checklist'
 import FirmaPad from '../FirmaPad'
 import { Aviso, BotonAnular, Campo, Modal, Pildora, useMensaje, useToast, type TonoInsignia } from '../ui'
 import AdjuntosFactura from '../AdjuntosFactura'
+import Autocompletar from '../Autocompletar'
 
 type R = any
 const rpc = async (fn: string, args: Record<string, unknown>) => { const r = await supabase.rpc(fn, args); if (r.error) throw new Error(mensajeError(r.error)); return r.data }
@@ -144,7 +145,7 @@ function FormTercero({ ot, linea, trabajos, proveedores, onCerrar, onGuardado }:
           <option value="">— No corresponde a uno —</option>{trabajos.map(t => <option key={t.id} value={t.id}>{t.numero_linea}. [{nombreTaller(t.taller)}] {t.intervencion_nombre}</option>)}</select></Campo>
         <Campo etiqueta="Taller al que se carga">{v.trabajo_id ? <input className="campo-texto" disabled value={nombreTaller(trabajos.find(t => t.id === v.trabajo_id)?.taller)} /> :
           <select className="campo-texto" value={v.taller} onChange={set('taller')}><option value="">— Elija —</option><option value="mecanica">Mecánica</option><option value="soldadura">Soldadura</option></select>}</Campo>
-        <Campo etiqueta="Proveedor sugerido (opcional)"><select className="campo-texto" value={v.proveedor_id} onChange={set('proveedor_id')}><option value="" />{externos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
+        <Campo etiqueta="Proveedor sugerido (opcional)"><Autocompletar etiqueta="Proveedor sugerido" placeholder="Nombre del proveedor…" valor={v.proveedor_id} onChange={x => setV({ ...v, proveedor_id: x })} opciones={externos.map(p => ({ id: p.id, texto: p.nombre }))} /></Campo>
         <Campo etiqueta="Observación"><input className="campo-texto" value={v.observacion} onChange={set('observacion')} /></Campo>
       </div>
       {!externos.length && <Aviso tipo="info">No hay proveedores de tipo “taller externo” en Maestros → Proveedores.</Aviso>}

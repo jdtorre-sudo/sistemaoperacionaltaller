@@ -5,6 +5,7 @@ import { invalidarCatalogos } from '../lib/catalogos'
 import { nombreTaller } from '../lib/formato'
 import type { Tecnico } from '../lib/tipos'
 import { Aviso, Cargando, TituloSeccion, useToast } from '../components/ui'
+import { BotonFotoPerfil, Cara, useFotosPerfil } from '../components/Personitas'
 
 type Ficha = Tecnico & { telefono: string | null; contacto_emergencia: string | null }
 
@@ -16,6 +17,7 @@ export default function MiPerfil() {
   const [tel, setTel] = useState('')
   const [contacto, setContacto] = useState('')
   const [error, setError] = useState('')
+  const { fotos, recargar } = useFotosPerfil(ficha?.id ? [ficha.id] : [])
 
   useEffect(() => {
     supabase.from('tecnicos').select('*').eq('usuario_id', perfil?.id || '').maybeSingle().then(r => {
@@ -38,7 +40,9 @@ export default function MiPerfil() {
       {!ficha ? <Aviso tipo="alerta">Su usuario todavía no está vinculado a una ficha de técnico. Pida al maestro que lo vincule en Maestros → Técnicos.</Aviso> : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 text-center flex flex-col items-center justify-center gap-3">
-            <div className="w-24 h-24 rounded-full bg-industrial-navy text-white text-3xl font-black flex items-center justify-center border-4 border-industrial-red shadow-lg">{ini}</div>
+            {fotos[ficha.id] ? <Cara foto={fotos[ficha.id]} color="azul" tam={96} />
+              : <div className="w-24 h-24 rounded-full bg-industrial-navy text-white text-3xl font-black flex items-center justify-center border-4 border-industrial-red shadow-lg">{ini}</div>}
+            <BotonFotoPerfil persona={ficha} onListo={recargar} />
             <div>
               <h3 className="font-extrabold text-slate-800 text-base">{nombre}</h3>
               <p className="text-xs text-industrial-blue font-semibold">{ficha.cargo || 'Técnico'}</p>
