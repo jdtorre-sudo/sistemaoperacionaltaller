@@ -45,6 +45,7 @@ import Flota from './paginas/Flota'
 import TableroDia from './paginas/TableroDia'
 import Cartera from './paginas/Cartera'
 import Manual from './paginas/Manual'
+import Bitacora from './paginas/Bitacora'
 import Rescates from './paginas/Rescates'
 import PortalProveedor from './paginas/PortalProveedor'
 import CostoKm from './paginas/CostoKm'
@@ -208,6 +209,7 @@ export default function App() {
             <Route path="/flota/:id" element={<Flota />} />
             <Route path="/tablero-dia" element={<TableroDia />} />
             <Route path="/manual" element={<Manual />} />
+            <Route path="/bitacora" element={perfil.rol === 'maestro' ? <Bitacora /> : <Navigate to={inicio} replace />} />
             <Route path="/cartera" element={<Cartera />} />
             <Route path="/cartera/:pestana" element={<Cartera />} />
             <Route path="/nomina" element={<Nomina />} />

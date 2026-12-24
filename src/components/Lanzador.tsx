@@ -10,7 +10,7 @@ const GRUPOS: { n: string; icono: string; k: string[] }[] = [
   { n: 'Bodega y compras', icono: 'fa-boxes-stacked', k: ['bodega', 'bodega_soldadura', 'bodega_controlistas', 'inventarios', 'compras'] },
   { n: 'Personal', icono: 'fa-users-gear', k: ['perfil', 'produccion', 'tempario', 'historial', 'calendario', 'tecnicos', 'personal', 'rrhh', 'nomina', 'contactos', 'mensajes'] },
   { n: 'Gestión', icono: 'fa-chart-pie', k: ['ventas', 'cartera', 'tableros', 'costo_km'] },
-  { n: 'Sistema', icono: 'fa-gear', k: ['portal', 'manual', 'maestros'] }
+  { n: 'Sistema', icono: 'fa-gear', k: ['portal', 'manual', 'bitacora', 'maestros'] }
 ]
 
 // Frase corta de cada cápsula (si el menú no trae una)
