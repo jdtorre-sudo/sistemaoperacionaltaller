@@ -167,12 +167,12 @@ function EditarCambio({ F, rec, onCerrar }: { F: Foto; rec: R; onCerrar: () => v
       const d = { movil: v.movil.trim().toUpperCase(), sistema: v.sis, fecha: v.fecha, km, detalle: v.det || null, nota: v.nota || null }
       if (rec.id) ok(await supabase.from('cambios_componentes').update(d).eq('id', rec.id))
       else ok(await supabase.from('cambios_componentes').insert({ ...d, origen: rec.origen || 'Manual', movimientos: rec.movIds || [] }))
-      toast('Cambio guardado'); await recargarFoto(); onCerrar()
+      toast('Cambio guardado'); await recargarFoto(['cambios']); onCerrar()
     } catch (e) { msg.mal((e as Error).message) }
   }
   async function anular() {
     const m = window.prompt('Motivo de la anulación:'); if (!m || m.trim().length < 3) return
-    try { ok(await supabase.from('cambios_componentes').update({ anulado: true, anulado_motivo: m.trim() }).eq('id', rec.id)); await recargarFoto(); onCerrar() } catch (e) { msg.mal((e as Error).message) }
+    try { ok(await supabase.from('cambios_componentes').update({ anulado: true, anulado_motivo: m.trim() }).eq('id', rec.id)); await recargarFoto(['cambios']); onCerrar() } catch (e) { msg.mal((e as Error).message) }
   }
   return (
     <Modal titulo={`Cambio — ${SISN(v.sis)} · ${v.movil}`} icono="fa-gears" onCerrar={onCerrar}
@@ -224,7 +224,7 @@ function Historial({ F, D }: { F: Foto; D: R }) {
           const d = { movil: String(r.movil).trim().toUpperCase(), sistema: s, fecha: r.fecha, km, nota: r.nota?.trim() || null, detalle: r.det?.trim() || null }
           if (r._id) { ok(await supabase.from('cambios_componentes').update(d).eq('id', r._id)); return r._id }
           const x = ok(await supabase.from('cambios_componentes').insert({ ...d, origen: 'Manual' }).select('id').single()) as { id: string }; return x.id
-        }} onGuardado={() => void recargarFoto()} />
+        }} onGuardado={() => void recargarFoto(['cambios'])} />
       <div className="flex flex-wrap items-center gap-2">
         <ChipsFiltro opciones={[['', 'Todos'], ['PREM', 'Prematuros'], ['KM', 'Km inconsistente'], ['FAL', 'Fallas'], ['MAN', 'Registrados a mano'], ['KAR', 'Desde kardex']]} valor={est} onChange={setEst} />
         <input className="campo-texto max-w-xs" placeholder="Buscar móvil, detalle, artículo…" value={q} onChange={e => setQ(e.target.value)} />
@@ -244,7 +244,7 @@ function Sugerencias({ F, D }: { F: Foto; D: R }) {
   const [conf, setConf] = useState<R | null>(null)
   const filas = D.sug.filter((g: R) => (!sis || g.sis === sis) && (!q || norm([g.movil, g.items.map((i: R) => i.art).join(' '), g.ots.join(' ')].join(' ')).includes(norm(q)))).map((g: R) => ({ ...g, sisN: SISN(g.sis) }))
   async function descartar(g: R) {
-    try { ok(await supabase.from('cambios_componentes').insert({ movil: g.movil, sistema: g.sis, fecha: g.fecha, estado: 'DESCARTADO', movimientos: g.movIds, nota: 'Descartado (no es cambio)', origen: 'Kardex (descartado)' })); toast('Descartado', 'No era cambio'); await recargarFoto() }
+    try { ok(await supabase.from('cambios_componentes').insert({ movil: g.movil, sistema: g.sis, fecha: g.fecha, estado: 'DESCARTADO', movimientos: g.movIds, nota: 'Descartado (no es cambio)', origen: 'Kardex (descartado)' })); toast('Descartado', 'No era cambio'); await recargarFoto(['cambios']) }
     catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   const cols: Col<R>[] = [
@@ -279,11 +279,11 @@ function Plan({ F, D }: { F: Foto; D: R }) {
   const meta = filas.length, av = filas.filter(r => r.hecho).length
   async function guardar() {
     const items = filas.map(r => ({ key: r.key, codigo: r.codigo, placa: r.placa, sis: r.sis, fechaProy: r.fechaProy || null, faltan: r.faltan ?? null, estado: r.estado }))
-    try { ok(await supabase.from('planes_preventivos').insert({ semana: wk, items, por: perfil?.nombre_completo })); toast('Plan guardado', `${items.length} móviles`); await recargarFoto() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
+    try { ok(await supabase.from('planes_preventivos').insert({ semana: wk, items, por: perfil?.nombre_completo })); toast('Plan guardado', `${items.length} móviles`); await recargarFoto(['planes']) } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   async function rehacer() {
     if (!plan || !window.confirm('¿Rehacer el plan de esta semana? Se anula el plan guardado y se vuelve a calcular con el pronóstico actual.')) return
-    try { ok(await supabase.from('planes_preventivos').update({ anulado: true, anulado_motivo: 'Rehecho' }).eq('id', plan.id)); await recargarFoto() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
+    try { ok(await supabase.from('planes_preventivos').update({ anulado: true, anulado_motivo: 'Rehecho' }).eq('id', plan.id)); await recargarFoto(['planes']) } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   const cols: Col<R>[] = [{ k: 'codigo', h: 'Móvil', render: vehLbl }, { k: 'sisN', h: 'Sistema' }, { k: 'estado', h: 'Estado al planificar', render: r => <Pildora tipo={tono(r.estado)}>{r.estado}</Pildora> },
     { k: 'fechaProy', h: 'Fecha proyectada', fecha: true }, { k: 'faltan', h: 'Km faltantes', num: true, dec: 0, cls: r => r.faltan < 0 ? 'text-industrial-red' : '' }, { k: 'hecho', h: 'Fecha de cambio', fecha: true },
@@ -359,7 +359,7 @@ function CargarHunter({ modo, onCerrar }: { modo: 'archivo' | 'pegar'; onCerrar:
     try {
       const r = await supabase.rpc('cargar_recorrido', { p: { dias: p.days, nuevos: p.nuevos.map((n: R) => ({ codigo: n.sp.codigo, placa: n.sp.placa, nombre: n.h })) } })
       if (r.error) throw new Error(mensajeError(r.error))
-      await recargarFoto(); toast('Km de Hunter actualizados', `${p.days.length} días · el pronóstico ya está recalculado`); onCerrar()
+      await recargarFoto(['recorrido', 'movs']); toast('Km de Hunter actualizados', `${p.days.length} días · el pronóstico ya está recalculado`); onCerrar()
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
   const R0 = recIdx(foto)
@@ -393,7 +393,7 @@ function Parametros({ F }: { F: Foto }) {
         ok(await supabase.from('sistemas_preventivos').update({ intervalo_cabezal: pNumX(o.cab) ?? 0, intervalo_plataforma: pNumX(o.pla) ?? 0, intervalo_montacarga: pNumX(o.mon) ?? 0,
           dias_sin_km: pNumX(o.dias) ?? 0, pct_prematuro: pNumX(o.pre) ?? 0, registro_automatico: !!o.auto, incluye: o.inc, excluye: o.exc, km_incluye: o.kmInc || null, km_excluye: o.kmExc || null, motivos_falla: o.falla || null }).eq('id', o._id))
       }
-      toast('Parámetros guardados', 'El pronóstico ya está recalculado'); await recargarFoto()
+      toast('Parámetros guardados', 'El pronóstico ya está recalculado'); await recargarFoto(['sist'])
     } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') }
   }
   const dis = !esMaestro

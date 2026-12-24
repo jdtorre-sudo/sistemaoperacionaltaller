@@ -40,7 +40,7 @@ export default function ListasAjustes() {
         }
         for (const a of actuales) if (a.activo && !nuevas.some(v => v.toUpperCase() === a.valor.toUpperCase())) ok(await supabase.from('listas_valores').update({ activo: false }).eq('id', a.id))
       }
-      toast('Listas guardadas'); await recargarFoto()
+      toast('Listas guardadas'); await recargarFoto(['listas'])
     } catch (e) { toast('No se pudo guardar', mensajeError(e), 'alerta') }
   }
 

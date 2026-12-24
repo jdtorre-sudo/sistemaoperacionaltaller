@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { leerSaldos, type SaldoArticulo } from '../lib/inventario'
-import { cargarFoto, type Foto } from '../lib/motor'
+import { cargarFoto, fotoGuardada, parteCambiada, type Foto, type ParteFoto } from '../lib/motor'
 import { mensajeError } from '../lib/supabase'
 import { Aviso, Cargando, TituloSeccion } from '../components/ui'
 import Resumen from './inventario/Resumen'
@@ -26,7 +26,7 @@ const PESTANAS: Pestana[] = [
   { k: 'movimientos', n: 'Movimientos', icono: 'fa-arrow-right-arrow-left', c: Movimientos },
   { k: 'saldo', n: 'Saldo actual', icono: 'fa-boxes-stacked', c: SaldoActual },
   { k: 'componentes', n: 'Registro de componentes', icono: 'fa-gears', c: Componentes, foto: true },
-  { k: 'conteos', n: 'Conteos', icono: 'fa-clipboard-check', c: Conteos, foto: true },
+  { k: 'conteos', n: 'Conteos', icono: 'fa-clipboard-check', c: Conteos }, // 105: sin esperar el kardex completo
   { k: 'cierre', n: 'Comparación mensual', icono: 'fa-scale-balanced', c: Cierre, foto: true },
   { k: 'compras', n: 'Compras (histórico kardex)', icono: 'fa-cart-shopping', c: Compras, foto: true },
   { k: 'herramientas', n: 'Herramientas', icono: 'fa-wrench', c: Herramientas, foto: true },
@@ -42,9 +42,10 @@ interface Ctx {
   abrirArticulo: (id: string | null) => void
   /** Foto completa del kardex para los cálculos (cuadre, componentes, despachos, reportes). */
   foto: Foto | null
-  recargarFoto: () => Promise<void>
+  /** Sin partes: todo. Con partes: solo lo que cambió (más rápido). */
+  recargarFoto: (partes?: ParteFoto[]) => Promise<void>
   /** Cambia la foto en memoria sin volver a leer todo (después de guardar una celda). */
-  parcheFoto: (f: (F: Foto) => void) => void
+  parcheFoto: (f: (F: Foto) => void, parte: ParteFoto) => void
 }
 export const CtxInventario = createContext<Ctx>({
   saldos: [], cargando: true, error: null, recargar: async () => undefined, abrirArticulo: () => undefined,
@@ -66,18 +67,28 @@ export default function Inventarios() {
   const recargar = useCallback(async () => {
     try { setError(null); setSaldos(await leerSaldos(true)) } catch (e) { setError((e as Error).message) } finally { setCargando(false) }
   }, [])
-  const recargarFoto = useCallback(async () => {
-    try { const f = await cargarFoto(); setFoto(f) } catch (e) { setError(mensajeError(e)) }
+  // 105: cada cambio local sube este contador; si una carga completa empezó antes, se repite para no pisar lo nuevo
+  const cambios = useRef(0)
+  const recargarFoto = useCallback(async (partes?: ParteFoto[]) => {
+    try {
+      if (partes) { cambios.current++; setFoto(await cargarFoto(partes)); return }
+      for (let i = 0; i < 2; i++) { const antes = cambios.current; const f = await cargarFoto(); if (antes === cambios.current) { setFoto(f); return } }
+    } catch (e) { setError(mensajeError(e)) }
   }, [])
-  const parcheFoto = useCallback((f: (F: Foto) => void) => {
-    setFoto(prev => { if (!prev) return prev; const n: Foto = { ...prev, conteos: new Map(prev.conteos), version: Date.now() }; f(n); return n })
+  const parcheFoto = useCallback((f: (F: Foto) => void, parte: ParteFoto) => {
+    cambios.current++; parteCambiada(parte)
+    setFoto(prev => { if (!prev) return prev; const n: Foto = { ...prev, conteos: new Map(prev.conteos), tomaLineas: [...prev.tomaLineas], version: Date.now() }; f(n); return n })
   }, [])
   useEffect(() => { void recargar() }, [recargar])
 
   const visibles = PESTANAS.filter(p => !p.soloMaestro || esMaestro)
   const actual = visibles.find(p => p.k === pestana)
   useEffect(() => {
-    if (actual?.foto && !foto && !pidiendo.current) { pidiendo.current = true; void recargarFoto().finally(() => { pidiendo.current = false }) }
+    // 105: se muestra al instante la última foto guardada en el equipo y se actualiza por detrás
+    if (actual?.foto && !foto && !pidiendo.current) {
+      pidiendo.current = true
+      void fotoGuardada().then(g => { if (g) setFoto(prev => prev || g) }).then(() => recargarFoto()).finally(() => { pidiendo.current = false })
+    }
   }, [actual, foto, recargarFoto])
 
   if (!esMaestro && !tiene('bodega')) return <Aviso tipo="alerta">Inventarios es para bodega y el maestro.</Aviso>
@@ -86,7 +97,7 @@ export default function Inventarios() {
   const listo = actual.k === 'importar' || (!cargando && (!actual.foto || foto))
 
   // Al guardar algo que mueve saldos, se refrescan los saldos y la foto
-  const recargarTodo = async () => { await recargar(); if (foto) await recargarFoto() }
+  const recargarTodo = async () => { await Promise.all([recargar(), foto ? recargarFoto(['saldos', 'movs']) : null]) } // a la vez: los saldos se bajan una vez
 
   return (
     <CtxInventario.Provider value={{ saldos, cargando, error, recargar: recargarTodo, abrirArticulo: id => setFicha(id), foto, recargarFoto, parcheFoto }}>

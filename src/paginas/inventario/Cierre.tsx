@@ -43,7 +43,7 @@ export default function Cierre() {
     const col = { sist: 'saldo_sistema', fis: 'fisico', crit: 'criterio', obs: 'observacion' }[campo]
     try {
       ok(await supabase.from('inv_conteos_mes').upsert({ mes, articulo_id: r.id, [col]: v }, { onConflict: 'mes,articulo_id' }))
-      parcheFoto(F => { const k = mes + '|' + r.id; const prev = F.conteos.get(k) || { mes, itemId: r.id, sist: null, fis: null, crit: '', obs: '' }; F.conteos.set(k, { ...prev, [campo]: v ?? (campo === 'crit' || campo === 'obs' ? '' : null) }) })
+      parcheFoto(F => { const k = mes + '|' + r.id; const prev = F.conteos.get(k) || { mes, itemId: r.id, sist: null, fis: null, crit: '', obs: '' }; F.conteos.set(k, { ...prev, [campo]: v ?? (campo === 'crit' || campo === 'obs' ? '' : null) }) }, 'conteos')
     } catch (e) { toast('No se guardó', (e as Error).message, 'alerta') }
   }
   const entrada = (r: R, campo: 'sist' | 'fis' | 'obs', ancho = 'w-24') => (
@@ -105,11 +105,11 @@ export default function Cierre() {
       {modal === 'sistema' && <CargarSistema mesActual={mes} onCerrar={() => setModal('')} />}
       {modal === 'pegar' && <PegarSaldos mes={mes} onCerrar={() => setModal('')} />}
       {modal === 'ajustar' && <PedirClave motivo={`Ajustar el kardex al conteo físico de ${nombreMes(mes)}: se generan movimientos de ajuste con fecha ${fD(monthEnd(mes))} para que el kardex quede igual al físico contado (reemplaza los ajustes anteriores de este mes). Los artículos sin conteo no se tocan. El ajuste en el SISTEMA contable lo hace contabilidad con el cuadre exportado.`}
-        onCerrar={() => setModal('')} onAprobar={async c => { const n = await rpc('ajustar_kardex_mes', { p_mes: mes, p_clave: c }); await recargarFoto(); await recargar(); toast(`${n} ajustes generados`) }} />}
+        onCerrar={() => setModal('')} onAprobar={async c => { const n = await rpc('ajustar_kardex_mes', { p_mes: mes, p_clave: c }); await recargarFoto(['conteos', 'cierres']); await recargar(); toast(`${n} ajustes generados`) }} />}
       {modal === 'cerrar' && <PedirClave titulo={`Cerrar ${nombreMes(mes)}`} motivo={`Contables contados: ${C.contados}/${C.total} · cuadran ${C.cuadra}${costos ? ' · diferencia neta ' + fM(C.valor) : ''}. Extracontables contados: ${E.contados}. Al cerrar se bloquean conteos y movimientos con fecha de este mes, y queda fijo el costo de los repuestos de sus OT.`}
-        onCerrar={() => setModal('')} onAprobar={async c => { await rpc('cerrar_mes', { p_mes: mes, p_clave: c, p_resumen: { C, E } }); await recargarFoto(); toast('Mes cerrado', nombreMes(mes)) }} />}
+        onCerrar={() => setModal('')} onAprobar={async c => { await rpc('cerrar_mes', { p_mes: mes, p_clave: c, p_resumen: { C, E } }); await recargarFoto(['cierres', 'conteos', 'movs']); toast('Mes cerrado', nombreMes(mes)) }} />}
       {modal === 'reabrir' && <PedirClave titulo={`Reabrir ${nombreMes(mes)}`} motivo={`Reabrir ${nombreMes(mes)} permite volver a modificar conteos y movimientos de ese mes.`}
-        onCerrar={() => setModal('')} onAprobar={async c => { await rpc('reabrir_mes', { p_mes: mes, p_clave: c }); await recargarFoto(); toast('Mes reabierto', nombreMes(mes)) }} />}
+        onCerrar={() => setModal('')} onAprobar={async c => { await rpc('reabrir_mes', { p_mes: mes, p_clave: c }); await recargarFoto(['cierres', 'conteos', 'movs']); toast('Mes reabierto', nombreMes(mes)) }} />}
     </div>
   )
 }
@@ -147,7 +147,7 @@ function CargarSistema({ mesActual, onCerrar }: { mesActual: string; onCerrar: (
     try {
       const r = await rpc('cargar_saldos_sistema', { p: { mes, corte: p.corte, fuente: p.nombre, costos, saldos: saldosOn, crear, ceros: true, limitar: true,
         filas: [...p.codes.entries()].map(([cod, v]) => ({ cod, saldo: v.saldo, costo: v.costo, nombre: v.nombre })) } }) as R
-      await recargarFoto(); await recargar(); onCerrar()
+      await recargarFoto(['conteos', 'cierres']); await recargar(); onCerrar()
       toast('Kardex del sistema cargado', `${r.costos} costos actualizados${saldosOn ? ' · saldos en ' + nombreMes(mes) : ''}${r.nuevos ? ' · ' + r.nuevos + ' artículos nuevos' : ''}${r.ot_recalculadas ? ' · ' + r.ot_recalculadas + ' repuestos de OT recalculados' : ''}`)
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
@@ -194,7 +194,7 @@ function PegarSaldos({ mes, onCerrar }: { mes: string; onCerrar: () => void }) {
     try {
       const filas = [...p.okL, ...(crear ? p.nf.map(c => ({ cod: c[0], saldo: pNumX(c[1]), costo: pNumX(c[2]), nombre: c[3] || c[0] })) : [])]
       await rpc('cargar_saldos_sistema', { p: { mes, costos: costo, saldos: true, crear, ceros, limitar: false, filas } })
-      await recargarFoto(); await recargar(); onCerrar(); toast('Saldos del sistema cargados', String(filas.length))
+      await recargarFoto(['conteos', 'cierres']); await recargar(); onCerrar(); toast('Saldos del sistema cargados', String(filas.length))
     } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
   }
   return (

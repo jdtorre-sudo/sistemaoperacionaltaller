@@ -114,7 +114,7 @@ export function Compras() {
           if (!r.rubro?.trim()) throw new Error('Falta rubro')
           const d: R = {}; for (const c of CAMPOS) d[c.k] = c.t === 'num' ? numOErr(r[c.k], c.h) : (r[c.k]?.trim() || null)
           d.estado ||= 'Pendiente'; return guardarEn('compras', r._id, d)
-        }} onGuardado={() => void recargarFoto()} />
+        }} onGuardado={() => void recargarFoto(['compras'])} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar rubro, DP, solicitante, proveedor…" value={q} onChange={e => setQ(e.target.value)} />
         <ChipsFiltro opciones={[['', 'Todas'], ...estados.map(s => [s, s] as [string, string])]} valor={est} onChange={setEst} />
@@ -142,7 +142,7 @@ function EntradaCompra({ compra, onCerrar }: { compra: R; onCerrar: () => void }
       if (!art) throw new Error('Elija el artículo.'); const c = pNumX(cant); if (!c || c <= 0) throw new Error('Cantidad no válida.')
       if (compra.id) ok(await supabase.from('compras').update({ estado: 'Recibido', fecha_recibido: compra.fecha_recibido || fecha }).eq('id', compra.id))
       await guardarMovimiento(null, { fecha, articulo_id: art.id, entrada: c, salida: 0, proveedor: prov, observacion: 'Compra: ' + compra.rubro + (compra.destino ? ' · ' + compra.destino : '') })
-      toast('Entrada registrada', `${fN(c)} × ${art.art}`); await recargarFoto(); await recargar(); onCerrar()
+      toast('Entrada registrada', `${fN(c)} × ${art.art}`); await recargarFoto(['compras']); await recargar(); onCerrar()
     } catch (e) { msg.mal((e as Error).message) }
   }
   return (
@@ -176,7 +176,7 @@ export function Herramientas() {
     { k: 'estado', h: 'Estado', t: 'select', opciones: estados }, { k: 'comentario', h: 'Comentario', ancho: 3 }]
   const recibido = async (r: R) => {
     ok(await supabase.from('herramientas_prestamos').update({ estado: 'RECIBIDO', comentario: (r.comentario ? r.comentario + ' · ' : '') + 'Devuelto ' + fD(today()) }).eq('id', r.id))
-    toast('Marcado como recibido', r.herramienta); await recargarFoto()
+    toast('Marcado como recibido', r.herramienta); await recargarFoto(['herr'])
   }
   const cols: Col<R>[] = [
     { k: 'fecha', h: 'Fecha', fecha: true }, { k: 'herramienta', h: 'Herramienta prestada', cls: 'min-w-[220px]' }, { k: 'tecnico', h: 'Técnico' },
@@ -197,7 +197,7 @@ export function Herramientas() {
         guardar={async r => {
           if (!r.herramienta?.trim()) throw new Error('Falta herramienta'); if (!r.tecnico?.trim()) throw new Error('Falta técnico')
           return guardarEn('herramientas_prestamos', r._id, { fecha: r.fecha || today(), herramienta: r.herramienta.trim(), tecnico: r.tecnico.trim(), estado: r.estado || 'PENDIENTE', comentario: r.comentario?.trim() })
-        }} onGuardado={() => void recargarFoto()} />
+        }} onGuardado={() => void recargarFoto(['herr'])} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar herramienta o técnico…" value={q} onChange={e => setQ(e.target.value)} />
         <ChipsFiltro opciones={[['PENDIENTE', 'Pendientes'], ['RECIBIDO', 'Recibidos'], ['', 'Todos']]} valor={est} onChange={setEst} />
@@ -232,7 +232,7 @@ export function Perdidas() {
         guardar={async r => {
           if (!r.insumo?.trim()) throw new Error('Falta insumo')
           return guardarEn('perdidas_insumos', r._id, { fecha: r.fecha || today(), unidad: r.unidad, solicitante: r.solicitante, chofer: r.chofer, acta: r.acta, correo: r.correo, insumo: r.insumo.trim(), coordinador: r.coordinador })
-        }} onGuardado={() => void recargarFoto()} />
+        }} onGuardado={() => void recargarFoto(['perdidas'])} />
       <input className="campo-texto max-w-xs" placeholder="Buscar unidad, chofer, insumo…" value={q} onChange={e => setQ(e.target.value)} />
       <TablaKardex cols={cols} filas={filas} onClic={r => setForm(r)} />
       {form !== undefined && <FormRegistro titulo="pérdida de insumo" tabla="perdidas_insumos" campos={CAMPOS} registro={form} onCerrar={() => setForm(undefined)} onGuardado={recargarFoto} />}

@@ -67,7 +67,7 @@ const COLS_FOTO = ['id', 'fecha', 'articulo_id', 'entrada', 'salida', 'ot_refere
 // Cada 4 horas se vuelve a bajar completa por seguridad.
 let cacheKardex: { movs: Map<string, R>; hasta: string; completo: number; uid?: string } | null = null
 const CLAVE_KARDEX = 'kardex-foto-v1'
-const COMPLETO_CADA = 4 * 3600e3
+const COMPLETO_CADA = 24 * 3600e3 // 105: una vez al día (lo cambiado llega siempre aparte)
 supabase.auth.onAuthStateChange(ev => {
   if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') cacheKardex = null
   if (ev === 'SIGNED_OUT') void del(CLAVE_KARDEX).catch(() => undefined) // al salir no queda el kardex en el equipo
@@ -96,28 +96,77 @@ async function leerKardexRapido(): Promise<{ movs: R[]; odos: R[] } | null> {
   return { movs, odos: d.odos.map(([fecha, codigo, km]) => ({ fecha, codigo, km })) }
 }
 
-export async function cargarFoto(): Promise<Foto> {
-  const rapido = leerKardexRapido().catch(() => null)
-  const [sal, movs, conteos, cierres, cambios, veh, recorrido, planes, tomas, lineas, sist, par, listas, compras, herr, perdidas, odos] = await Promise.all([
-    // 104: los mismos saldos que usa la lista (una sola descarga), en el orden por id de siempre
-    leerSaldos(true).then(x => [...x].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) as R[]),
-    rapido.then(x => x ? x.movs : paginado('v_movimientos_inventario', 'id, fecha, articulo_id, entrada, salida, ot_referencia, ot_numero, orden_trabajo_id, movil, km, s3, e2, factura, proveedor, ajuste, ajuste_mes, kit_embrague, frenos, aceite, motivo_llanta, inyeccion, llanta, observacion, registro, modificado_en, origen', q => q.eq('anulado', false))),
-    paginado('inv_conteos_mes'),
-    paginado('inv_cierres'),
-    paginado('cambios_componentes', '*', q => q.eq('anulado', false)),
-    paginado('v_vehiculos', 'id, codigo, placa, nombre_hunter, tipo_vehiculo, estado'),
-    paginado('recorrido_hunter', 'fecha, km', undefined, 'fecha'),
-    paginado('planes_preventivos', '*', q => q.eq('anulado', false)),
-    paginado('inv_tomas'),
-    paginado('v_conteo_lineas'),
-    paginado('sistemas_preventivos'),
-    supabase.from('parametros_preventivos').select('*').maybeSingle().then(r => r.data as R),
-    paginado('listas_valores', 'lista, valor, orden, activo', q => q.eq('activo', true), 'orden'),
-    paginado('compras', '*', q => q.eq('anulado', false)),
-    paginado('herramientas_prestamos', '*', q => q.eq('anulado', false)),
-    paginado('perdidas_insumos', '*', q => q.eq('anulado', false)),
-    rapido.then(x => x ? x.odos : paginado('v_odometro_diario', 'id, fecha, codigo, km').catch(() => [] as R[]))
-  ])
+// 105: la foto se arma por partes. Después de guardar algo solo se vuelve a leer la parte que cambió
+// (por ejemplo, al contar una línea, solo esa línea), y la última foto queda en el equipo para mostrarse
+// al instante al volver a Inventarios mientras se actualiza por detrás.
+export type ParteFoto = 'saldos' | 'movs' | 'conteos' | 'cierres' | 'cambios' | 'flota' | 'recorrido' | 'planes' | 'tomas' | 'sist' | 'listas' | 'compras' | 'herr' | 'perdidas'
+const CARGAS: Record<ParteFoto, () => Promise<R>> = {
+  // 104: los mismos saldos que usa la lista (una sola descarga), en el orden por id de siempre
+  saldos: () => leerSaldos(true).then(x => [...x].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  movs: async () => {
+    const x = await leerKardexRapido().catch(() => null); if (x) return x
+    const [movs, odos] = await Promise.all([paginado('v_movimientos_inventario', 'id, fecha, articulo_id, entrada, salida, ot_referencia, ot_numero, orden_trabajo_id, movil, km, s3, e2, factura, proveedor, ajuste, ajuste_mes, kit_embrague, frenos, aceite, motivo_llanta, inyeccion, llanta, observacion, registro, modificado_en, origen', q => q.eq('anulado', false)),
+      paginado('v_odometro_diario', 'id, fecha, codigo, km').catch(() => [] as R[])])
+    return { movs, odos }
+  },
+  conteos: () => paginado('inv_conteos_mes'),
+  cierres: () => paginado('inv_cierres'),
+  cambios: () => paginado('cambios_componentes', '*', q => q.eq('anulado', false)),
+  flota: () => paginado('v_vehiculos', 'id, codigo, placa, nombre_hunter, tipo_vehiculo, estado'),
+  recorrido: () => paginado('recorrido_hunter', 'fecha, km', undefined, 'fecha'),
+  planes: () => paginado('planes_preventivos', '*', q => q.eq('anulado', false)),
+  tomas: () => Promise.all([paginado('inv_tomas'), paginado('v_conteo_lineas')]).then(([t, l]) => ({ t, l })),
+  sist: () => Promise.all([paginado('sistemas_preventivos'), supabase.from('parametros_preventivos').select('*').maybeSingle().then(r => r.data as R)]).then(([s, p]) => ({ s, p })),
+  listas: () => paginado('listas_valores', 'lista, valor, orden, activo', q => q.eq('activo', true), 'orden'),
+  compras: () => paginado('compras', '*', q => q.eq('anulado', false)),
+  herr: () => paginado('herramientas_prestamos', '*', q => q.eq('anulado', false)),
+  perdidas: () => paginado('perdidas_insumos', '*', q => q.eq('anulado', false))
+}
+const TODAS = Object.keys(CARGAS) as ParteFoto[]
+type Crudo = Partial<Record<ParteFoto, R>> & { uid?: string; en: number }
+let crudo: Crudo | null = null
+const CLAVE_RESTO = 'inventario-foto-v1'
+supabase.auth.onAuthStateChange(ev => {
+  if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') crudo = null
+  if (ev === 'SIGNED_OUT') void del(CLAVE_RESTO).catch(() => undefined)
+})
+// Partes cambiadas a mano en pantalla (sin volver a leerlas): la próxima carga por partes las vuelve a leer
+const pendientes = new Set<ParteFoto>()
+export function parteCambiada(p: ParteFoto) { pendientes.add(p) }
+const uidActual = async () => (await supabase.auth.getSession()).data.session?.user.id
+
+/** Foto completa (sin partes) o solo las partes indicadas, reutilizando lo demás de la última foto. */
+export async function cargarFoto(partes?: ParteFoto[]): Promise<Foto> {
+  const uid = await uidActual()
+  const base = partes && crudo && crudo.uid === uid ? crudo : null
+  const pedir = base ? [...new Set([...partes!, ...pendientes])] : TODAS
+  pendientes.clear()
+  const res = await Promise.all(pedir.map(k => CARGAS[k]()))
+  const nuevo: Crudo = { ...(base || {}), uid, en: base ? base.en : Date.now() }
+  pedir.forEach((k, i) => { nuevo[k] = res[i] })
+  crudo = nuevo
+  // En el equipo se guarda todo menos los movimientos (esos ya los guarda la foto del kardex)
+  if (uid) void set(CLAVE_RESTO, { ...nuevo, movs: { odos: nuevo.movs?.odos || [] } }).catch(() => undefined)
+  return armarFoto(nuevo)
+}
+
+/** La última foto de este usuario (memoria o equipo), para mostrarla al instante. Null si no hay o es de hace más de 4 horas. */
+export async function fotoGuardada(): Promise<Foto | null> {
+  try {
+    const uid = await uidActual(); if (!uid) return null
+    if (crudo && crudo.uid === uid && Date.now() - crudo.en < COMPLETO_CADA) return armarFoto(crudo)
+    const g = await get<Crudo>(CLAVE_RESTO); if (!g || g.uid !== uid || Date.now() - g.en > COMPLETO_CADA) return null
+    const k = await get<{ movs: R[]; uid: string }>(CLAVE_KARDEX); if (!k || k.uid !== uid) return null
+    crudo = { ...g, movs: { movs: k.movs, odos: g.movs?.odos || [] } }
+    return armarFoto(crudo)
+  } catch { return null }
+}
+
+function armarFoto(c: Crudo): Foto {
+  const sal: R[] = c.saldos || [], movs: R[] = c.movs?.movs || [], odos: R[] = c.movs?.odos || []
+  const conteos: R[] = c.conteos || [], cierres: R[] = c.cierres || [], cambios: R[] = c.cambios || [], veh: R[] = c.flota || []
+  const recorrido: R[] = c.recorrido || [], planes: R[] = c.planes || [], tomas: R[] = c.tomas?.t || [], lineas: R[] = c.tomas?.l || []
+  const sist: R[] = c.sist?.s || [], par: R = c.sist?.p, listas: R[] = c.listas || [], compras: R[] = c.compras || [], herr: R[] = c.herr || [], perdidas: R[] = c.perdidas || []
   const items = new Map<string, R>(), byCod = new Map<string, R>(), byName = new Map<string, R>(), ini = new Map<string, number>(), iniStatus = new Map<string, string>()
   for (const s of sal) {
     const it = { id: s.id, cod: s.codigo, art: s.nombre, tipo: s.tipo, costo: s.costo === null ? 0 : Number(s.costo), min: s.minimo === null ? null : Number(s.minimo), max: s.maximo === null ? null : Number(s.maximo), ubic: s.ubicacion }

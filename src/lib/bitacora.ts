@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-24', sql: '105', titulo: 'Conteos e Inventarios más rápidos',
+    anadido: ['Conteos abre sin bajar todo el kardex: con 800 artículos pasó de 9 segundos a menos de 2.', 'Al volver a Inventarios se ve al instante lo último guardado en el equipo y se actualiza solo.'],
+    quitado: ['La recarga de todo el inventario cada vez que se escribía un número en un conteo (cada número tardaba casi 8 segundos; ahora menos de medio segundo).', 'La recarga de todo el kardex después de guardar una compra, préstamo, pérdida, cambio de componente o lista: ahora solo se lee lo que cambió.'] },
   { fecha: '2026-12-24', sql: '104', titulo: 'Sistema más rápido',
     anadido: ['La regla que decide qué OT ve cada usuario se calcula una sola vez (antes una vez por cada OT): la lista de OT cerradas pasó de cerca de 1 segundo a casi nada.', 'Índices para buscar rápido OT, actas, conteos, compras y rescates.', 'Cada pantalla se descarga recién cuando se abre; OT, Actas e Inventarios se bajan por detrás al entrar.', 'Catálogos y kardex guardados en el equipo: al volver a abrir solo se baja lo que cambió.', 'Las listas largas de bodega piden todas sus páginas a la vez.'],
     quitado: ['La descarga del sistema completo (3,2 MB) antes de mostrar algo: ahora arranca con 0,48 MB.', 'La espera de la OT a que terminen de bajar los catálogos.', 'La descarga doble de los saldos de artículos en Inventarios.'] },
