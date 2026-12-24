@@ -5,12 +5,15 @@ import { useEffect, useState } from 'react'
 import { hm, nombreTaller } from '../lib/formato'
 import { fN } from '../lib/inventario'
 import { Cargando, Modal, useToast } from './ui'
+import { leer } from '../lib/tableros'
 import { C, F, caja, cargarLogo, cortar, texto } from './ReporteParados'
 
 type R = any
 const ANCHO = 1080 // ancho cómodo para ver en el celular sin hacer zoom
 
-export interface DatosReporteProduccion { filas: R[]; periodo: string; verde: number; amarillo: number }
+export interface Conteos { carros_total: number; trabajos_total: number; por_tecnico: Record<string, { trabajos: number; carros: number }> }
+export interface DatosReporteProduccion { filas: R[]; periodo: string; verde: number; amarillo: number; conteos: Conteos | null }
+const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`
 
 const colorDe = (u: number | null, d: DatosReporteProduccion) =>
   u == null ? { fuerte: C.gris, suave: C.grisClaro, txt: 'Sin asistencia' }
@@ -34,9 +37,7 @@ export async function dibujarReporteProduccion(d: DatosReporteProduccion): Promi
   const est = conDato.reduce((a, f) => a + Number(f.horas_estandar || 0), 0)
   const pres = conDato.reduce((a, f) => a + Number(f.horas_presentes || 0), 0)
   const prom = pres > 0 ? est / pres * 100 : null
-  const nV = conDato.filter(f => util(f)! >= d.verde).length
-  const nA = conDato.filter(f => util(f)! >= d.amarillo && util(f)! < d.verde).length
-  const nR = conDato.filter(f => util(f)! < d.amarillo).length
+  const cnt = (id: string) => d.conteos?.por_tecnico?.[id] || { trabajos: 0, carros: 0 }
 
   const M = 36, FILA = 92, CAB_G = 56
   const medir = document.createElement('canvas').getContext('2d')!; medir.font = `500 17px ${F}`
@@ -55,21 +56,23 @@ export async function dibujarReporteProduccion(d: DatosReporteProduccion): Promi
   texto(ctx, 'PRODUCCIÓN DE TÉCNICOS', xT, 58, 30, C.blanco, 800)
   texto(ctx, d.periodo, xT, 90, 19, '#cbd5e1', 600)
 
-  // Resumen: promedio grande + conteo por color
+  // Resumen: promedio + carros atendidos + trabajos terminados
   let y = 140
   const pc = colorDe(prom, d)
-  caja(ctx, M, y, 330, 160, 18, C.blanco, C.grisClaro)
+  caja(ctx, M, y, 400, 160, 18, C.blanco, C.grisClaro)
   texto(ctx, 'PROMEDIO DEL TALLER', M + 24, y + 38, 15, C.gris, 800)
   texto(ctx, prom == null ? '—' : fN(prom, 0) + ' %', M + 24, y + 106, 60, pc.fuerte, 800)
   texto(ctx, `${hm(est)} h producidas de ${hm(pres)} h presentes`, M + 24, y + 140, 15, C.gris, 500)
-  const cuadros: [string, number, string, string][] = [
-    ['Bien', nV, C.verde, C.verdeSuave], ['Debe mejorar', nA, C.ambar, C.ambarSuave], ['Bajo', nR, C.rojo, C.rojoSuave]]
-  const wq = (ANCHO - M * 2 - 330 - 3 * 16) / 3
-  cuadros.forEach(([t, n, f, s], i) => {
-    const x = M + 330 + 16 + i * (wq + 16)
-    caja(ctx, x, y, wq, 160, 18, s)
-    texto(ctx, String(n), x + wq / 2, y + 92, 58, f, 800, 'center')
-    texto(ctx, t.toUpperCase(), x + wq / 2, y + 130, 15, f, 800, 'center')
+  const cuadros: [string, string, string][] = [
+    ['CARROS ATENDIDOS', d.conteos ? String(d.conteos.carros_total) : '—', 'distintos en el período'],
+    ['TRABAJOS TERMINADOS', d.conteos ? String(d.conteos.trabajos_total) : '—', 'por todo el taller']]
+  const wq = (ANCHO - M * 2 - 400 - 2 * 16) / 2
+  cuadros.forEach(([t, n, sub], i) => {
+    const x = M + 400 + 16 + i * (wq + 16)
+    caja(ctx, x, y, wq, 160, 18, C.blanco, C.grisClaro)
+    texto(ctx, t, x + wq / 2, y + 38, 15, C.gris, 800, 'center')
+    texto(ctx, n, x + wq / 2, y + 106, 60, C.navy, 800, 'center')
+    texto(ctx, sub, x + wq / 2, y + 140, 15, C.gris, 500, 'center')
   })
   y += 160 + 30
 
@@ -86,16 +89,23 @@ export async function dibujarReporteProduccion(d: DatosReporteProduccion): Promi
       // puesto
       caja(ctx, M + 22, yf + 22, 46, 46, 23, c.suave)
       texto(ctx, String(i + 1), M + 45, yf + 53, 20, c.fuerte, 800, 'center')
-      // nombre
+      // nombre y, a su lado, trabajos y carros
+      const k = cnt(f.tecnico_id)
+      const etiqueta = `${plural(k.trabajos, 'trabajo', 'trabajos')} · ${plural(k.carros, 'carro', 'carros')}`
+      ctx.font = `700 16px ${F}`; const wEt = ctx.measureText(etiqueta).width + 24
+      const xFin = M + 520 - 16
       ctx.font = `700 22px ${F}`
-      const nom = cortar(ctx, String(f.nombres || ''), 360, 1)[0]
+      const nom = cortar(ctx, String(f.nombres || ''), Math.max(150, xFin - (M + 86) - wEt - 12), 1)[0]
       texto(ctx, nom, M + 86, yf + 42, 22, C.texto, 700)
+      ctx.font = `700 22px ${F}`; const xEt = M + 86 + ctx.measureText(nom).width + 12
+      caja(ctx, xEt, yf + 20, wEt, 30, 15, '#e0ecf3')
+      texto(ctx, etiqueta, xEt + 12, yf + 41, 16, C.azul, 700)
       const extras = [`${hm(Number(f.horas_estandar || 0))} de ${hm(Number(f.horas_presentes || 0))} h`]
       if (Number(f.faltas)) extras.push(`${f.faltas} falta${Number(f.faltas) > 1 ? 's' : ''}`)
       if (Number(f.atrasos)) extras.push(`${f.atrasos} atraso${Number(f.atrasos) > 1 ? 's' : ''}`)
       texto(ctx, extras.join('  ·  '), M + 86, yf + 70, 16, Number(f.faltas) ? C.rojo : C.gris, 500)
       // barra
-      const xb = M + 470, wb = ANCHO - M - 24 - 130 - xb
+      const xb = M + 520, wb = ANCHO - M - 24 - 130 - xb
       caja(ctx, xb, yf + 32, wb, 26, 13, C.fondo)
       if (u != null) caja(ctx, xb, yf + 32, Math.max(26, wb * Math.min(u, 120) / 120), 26, 13, c.fuerte)
       // marca de la meta (verde)
@@ -123,13 +133,16 @@ export async function dibujarReporteProduccion(d: DatosReporteProduccion): Promi
 }
 
 /** Ventana con la vista previa y los botones para descargar, copiar o compartir por WhatsApp. */
-export default function ReporteProduccion({ datos, onCerrar }: { datos: DatosReporteProduccion; onCerrar: () => void }) {
+export default function ReporteProduccion({ datos, desde, hasta, onCerrar }: { datos: DatosReporteProduccion; desde: string; hasta: string; onCerrar: () => void }) {
   const toast = useToast()
   const [img, setImg] = useState<{ url: string; blob: Blob } | null>(null)
   const nombre = `produccion_tecnicos_${datos.periodo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^Periodo\s*/i, '').replace(/[^0-9a-zA-Z]+/g, '_').replace(/^_|_$/g, '')}.png`
   useEffect(() => {
     let vivo = true
-    dibujarReporteProduccion(datos).then(cv => cv.toBlob(b => { if (b && vivo) setImg({ url: URL.createObjectURL(b), blob: b }) }, 'image/png'))
+    // 109: trabajos y carros atendidos (si falta el SQL 109, la imagen sale igual, sin esos números)
+    leer<Conteos>('produccion_trabajos_carros', { p_desde: desde, p_hasta: hasta }).catch(() => null)
+      .then(conteos => dibujarReporteProduccion({ ...datos, conteos }))
+      .then(cv => cv.toBlob(b => { if (b && vivo) setImg({ url: URL.createObjectURL(b), blob: b }) }, 'image/png'))
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

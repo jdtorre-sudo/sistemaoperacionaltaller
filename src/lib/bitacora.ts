@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-24', sql: '109', titulo: 'Imagen de producción con carros y trabajos',
+    anadido: ['Arriba de la imagen: carros atendidos y trabajos terminados por el taller en el período.', 'Junto a cada técnico: cuántos trabajos terminó y en cuántos carros.'],
+    quitado: ['Los cuadros Bien / Debe mejorar / Bajo de la imagen.'] },
   { fecha: '2026-12-24', titulo: 'Producción de técnicos como imagen para WhatsApp',
     anadido: ['Tableros → Producción por técnico: botón “Imagen para WhatsApp” con el promedio del taller, cuántos están en verde, amarillo y rojo, y cada técnico con su barra de color, ordenados de mejor a peor.'] },
   { fecha: '2026-12-24', titulo: 'Pantallas que descansan y vigilante de la base',
