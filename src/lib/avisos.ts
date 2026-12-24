@@ -1,6 +1,7 @@
 // Avisos (047): la campanita del encabezado y los avisos al celular (Web Push).
 // Los avisos los crea la base de datos sola (compras por aprobar, proveedor cotizó, chat privado, OT a calidad…).
 import { useCallback, useEffect, useState } from 'react'
+import { cadaVisible } from './visible'
 import { supabase } from './supabase'
 
 export interface AvisoSistema {
@@ -27,11 +28,9 @@ export function useAvisos(activo: boolean) {
   useEffect(() => {
     if (!activo) return
     revisar()
-    const t = window.setInterval(revisar, 60000)
-    const alVolver = () => { if (document.visibilityState === 'visible') revisar() }
-    document.addEventListener('visibilitychange', alVolver)
+    const parar = cadaVisible(revisar, 60000) // 107: solo con la pantalla a la vista (al volver se revisa)
     window.addEventListener('chat-leido', revisar)
-    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', alVolver); window.removeEventListener('chat-leido', revisar) }
+    return () => { parar(); window.removeEventListener('chat-leido', revisar) }
   }, [activo, revisar])
   return { ...datos, revisar }
 }

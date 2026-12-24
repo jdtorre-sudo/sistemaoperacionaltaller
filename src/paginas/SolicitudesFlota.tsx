@@ -2,6 +2,7 @@
 // Solicitudes de flota (073): turnos que llegan de SID (inspección visual reprobada, coordinador de flota).
 // El asesor los programa (SID avisa al chofer) o los rechaza; cuando el carro llega, abre la OT con las fallas ya escritas.
 import { useEffect, useMemo, useState } from 'react'
+import { cadaVisible } from '../lib/visible'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
@@ -60,8 +61,7 @@ export default function SolicitudesFlota() {
   }
   useEffect(() => {
     void cargar().then(() => traer())
-    const i = setInterval(() => { void traer() }, 60000)
-    return () => clearInterval(i)
+    return cadaVisible(() => { void traer() }, 60000) // 107: solo con la pantalla a la vista
   }, [])
 
   const t = norm(q)

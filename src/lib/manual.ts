@@ -45,7 +45,7 @@ export const MANUAL: Grupo[] = [
       para: 'Escribirse entre compañeros sin salir del sistema.',
       flujo: ['Mensajes', 'General o una persona', 'Escribir', 'Enviar'],
       pasos: ['Menú Mensajes (o el globito arriba a la derecha).', 'General: lo leen todos. Para hablar con una sola persona, tóquela en la lista (puede buscar por nombre o área).', 'Escriba y toque Enviar (o Enter).'],
-      ojo: ['El número rojo indica mensajes sin leer.', 'Se actualiza solo cada pocos segundos.', 'Si se equivocó, toque “quitar”: queda como mensaje quitado.', 'Los proveedores solo pueden escribir a compras, al gerente y al maestro; los ve en su lista con el nombre de su empresa. El resto del personal no los ve.', 'Los proveedores no ven el canal General.'] },
+      ojo: ['Si la pantalla queda escondida detrás de otra ventana, deja de consultar para no cargar el sistema; al volver a mirarla se actualiza sola al instante.', 'El número rojo indica mensajes sin leer.', 'Se actualiza solo cada pocos segundos.', 'Si se equivocó, toque “quitar”: queda como mensaje quitado.', 'Los proveedores solo pueden escribir a compras, al gerente y al maestro; los ve en su lista con el nombre de su empresa. El resto del personal no los ve.', 'Los proveedores no ven el canal General.'] },
     { id: 'manual', titulo: 'Este manual', icono: 'fa-book-open', roles: 'todos',
       para: 'Siempre está en el menú “Manual”. Lo puede imprimir o guardar en PDF.',
       pasos: ['Menú → Manual.', 'Botón “Imprimir / PDF” para tenerlo en papel.'] }

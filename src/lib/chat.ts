@@ -1,6 +1,7 @@
 // Chat interno (042): un canal "General" para todo el personal y conversaciones privadas de dos.
 // Los proveedores solo conversan con compras, gerente y maestro (043). Nada se borra: quitar un mensaje lo deja como "(mensaje quitado)".
 import { useEffect, useState } from 'react'
+import { cadaVisible } from './visible'
 import { supabase } from './supabase'
 
 export interface Conversacion {
@@ -23,10 +24,10 @@ export function useSinLeer(activo: boolean) {
     let vivo = true
     const revisar = () => leerConversaciones().then(l => { if (vivo) setN(l.reduce((a, c) => a + Number(c.sin_leer || 0), 0)) }).catch(() => undefined)
     revisar()
-    const t = window.setInterval(revisar, 60000)
+    const parar = cadaVisible(revisar, 60000) // 107: solo con la pantalla a la vista
     const alVolver = () => revisar()
     window.addEventListener('chat-leido', alVolver)
-    return () => { vivo = false; window.clearInterval(t); window.removeEventListener('chat-leido', alVolver) }
+    return () => { vivo = false; parar(); window.removeEventListener('chat-leido', alVolver) }
   }, [activo])
   return n
 }

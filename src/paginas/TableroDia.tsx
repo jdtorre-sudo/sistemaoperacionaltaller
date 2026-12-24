@@ -3,6 +3,7 @@
 // Se actualiza cada minuto; se puede poner en pantalla completa en un televisor.
 import { supabase } from '../lib/supabase'
 import { useEffect, useState } from 'react'
+import { cadaVisible } from '../lib/visible'
 import { Link } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
@@ -31,7 +32,7 @@ export default function TableroDia() {
   const [llamar, setLlamar] = useState(false)
   const [act, setAct] = useState(new Date())
   const cargar = () => rpc('tablero_dia', { p_fecha: dia }).then(x => { setD(x); setAct(new Date()) }).catch(e => setError((e as Error).message))
-  useEffect(() => { void cargar(); const t = setInterval(() => void cargar(), 60000); return () => clearInterval(t) }, [dia])
+  useEffect(() => { void cargar(); return cadaVisible(() => void cargar(), 60000) }, [dia]) // 107: solo a la vista
   const [rent, setRent] = useState<Map<string, string>>(new Map())
   // 089: OT de rescate en naranja (como los rentados en violeta)
   const [resc, setResc] = useState<Set<string>>(new Set())

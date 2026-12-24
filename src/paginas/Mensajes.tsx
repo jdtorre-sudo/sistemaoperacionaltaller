@@ -1,6 +1,7 @@
 // Mensajes: chat interno del personal. Los proveedores conversan solo con compras, gerente y maestro (043).
 // Izquierda: General y una conversación con cada compañero (con lo no leído). Derecha: los mensajes.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { cadaVisible } from '../lib/visible'
 import { useSesion } from '../lib/sesion'
 import { supabase, ok } from '../lib/supabase'
 import { leerConversaciones, type Conversacion, type MensajeChat } from '../lib/chat'
@@ -36,9 +37,8 @@ export default function Mensajes() {
   useEffect(() => {
     if (!canal || (convs && !convs.some(c => c.canal === canal))) return
     void cargarMsgs(canal).then(() => cargarConvs()).catch(() => undefined)
-    // Se refresca solo cada 10 segundos mientras la pantalla está abierta
-    const t = window.setInterval(() => { void cargarMsgs(canal).catch(() => undefined); void cargarConvs() }, 10000)
-    return () => window.clearInterval(t)
+    // Se refresca solo cada 10 segundos mientras la pantalla está a la vista (107)
+    return cadaVisible(() => { void cargarMsgs(canal).catch(() => undefined); void cargarConvs() }, 10000)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canal])
   useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, canal])

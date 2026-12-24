@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-24', titulo: 'Pantallas que descansan y vigilante de la base',
+    anadido: ['Vigilante: cada 5 minutos GitHub revisa que la base de datos responda; si no responde, avisa por correo.', 'Mensajes, Solicitudes de flota, Tablero del día, avisos y chat se actualizan al instante cuando uno vuelve a mirarlos.'],
+    quitado: ['Las consultas automáticas de las pantallas que quedan abiertas pero escondidas (otra pestaña, celular con la pantalla apagada): antes consultaban la base todo el día.'] },
   { fecha: '2026-12-24', sql: '106', titulo: 'Menos trabajo para la base de datos',
     anadido: ['La sincronización automática de la flota solo guarda la unidad o el chofer que cambió.', 'En Flota, junto a cada unidad se ve la hora del último cambio que llegó del sistema de flota.'],
     quitado: ['La reescritura de todas las unidades y choferes cada 4-5 minutos aunque nada hubiera cambiado (unas 750 filas cada vez): gastaba el presupuesto de disco de Supabase y ponía lento todo el sistema.', 'El recálculo de las alertas de actas en cada sincronización: ahora como máximo cada 15 minutos (el botón “Revisar ahora” sigue al instante).'] },
