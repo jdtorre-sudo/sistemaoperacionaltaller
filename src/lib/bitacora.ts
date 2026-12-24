@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-24', sql: '106', titulo: 'Menos trabajo para la base de datos',
+    anadido: ['La sincronización automática de la flota solo guarda la unidad o el chofer que cambió.', 'En Flota, junto a cada unidad se ve la hora del último cambio que llegó del sistema de flota.'],
+    quitado: ['La reescritura de todas las unidades y choferes cada 4-5 minutos aunque nada hubiera cambiado (unas 750 filas cada vez): gastaba el presupuesto de disco de Supabase y ponía lento todo el sistema.', 'El recálculo de las alertas de actas en cada sincronización: ahora como máximo cada 15 minutos (el botón “Revisar ahora” sigue al instante).'] },
   { fecha: '2026-12-24', sql: '105', titulo: 'Conteos e Inventarios más rápidos',
     anadido: ['Conteos abre sin bajar todo el kardex: con 800 artículos pasó de 9 segundos a menos de 2.', 'Al volver a Inventarios se ve al instante lo último guardado en el equipo y se actualiza solo.'],
     quitado: ['La recarga de todo el inventario cada vez que se escribía un número en un conteo (cada número tardaba casi 8 segundos; ahora menos de medio segundo).', 'La recarga de todo el kardex después de guardar una compra, préstamo, pérdida, cambio de componente o lista: ahora solo se lee lo que cambió.'] },

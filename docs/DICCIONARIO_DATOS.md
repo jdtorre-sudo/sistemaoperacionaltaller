@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 105 (el 105 agrega solo la vista `v_tomas_resumen`: totales de cada conteo de bodega; el 104 no agrega tablas: solo índices, la función `_ids_montacargas()` y una regla de lectura de `ordenes_trabajo` más rápida; el 102 no agrega tablas: solo la vista `v_estado_tecnicos` y dos parámetros; el 103 agrega `choferes_nuevos`, las vistas `v_choferes_nuevos` y `v_unidades_para_nuevos`, y `vehiculos.conductor_flota_id`). La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 106 (el 106 agrega la tabla interna `tareas_reloj`; el 105 agrega solo la vista `v_tomas_resumen`: totales de cada conteo de bodega; el 104 no agrega tablas: solo índices, la función `_ids_montacargas()` y una regla de lectura de `ordenes_trabajo` más rápida; el 102 no agrega tablas: solo la vista `v_estado_tecnicos` y dos parámetros; el 103 agrega `choferes_nuevos`, las vistas `v_choferes_nuevos` y `v_unidades_para_nuevos`, y `vehiculos.conductor_flota_id`). La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -3401,6 +3401,15 @@ Tarifa interna por hora de cada técnico, con su fecha de vigencia. Solo la ve q
 | `creado_por` | uuid | no | Usuario que creó el registro. |
 | `actualizado_en` | timestamptz | no | Fecha y hora de la última modificación. |
 | `actualizado_por` | uuid | no | Usuario que hizo la última modificación. |
+
+## tareas_reloj
+
+Reloj interno de tareas automáticas (106): cuándo corrió por última vez cada una (`alertas_actas` cada 15 min dentro de la sincronización de flota, `cuadrilla_regla_dias` cada 10 min cuando la llama el servidor). Sin bitácora a propósito (sería más escritura). Solo la usa la función `_toca_tarea(tarea, intervalo)`.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `tarea` | text | sí | Nombre de la tarea |
+| `ultima` | timestamptz | sí | Última vez que corrió |
 
 ## tecnicos
 

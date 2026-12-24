@@ -103,7 +103,7 @@ function FichaVehiculo({ id }: { id: string }) {
       </div>
       {v.estado_flota_label && <div className="tarjeta p-4 text-xs space-y-1 border-l-4 border-l-industrial-blue" data-estado-flota>
         <p><b className="text-industrial-navy">Sistema de flota:</b> <Pildora tipo="info">{v.estado_flota_label}</Pildora>{v.es_fga && <> <Pildora tipo="neutro">FGA</Pildora></>}{v.asignado_logistica && <> <Pildora tipo="neutro">Logística</Pildora></>}{v.tiene_rastreo === false && <> <Pildora tipo="alerta">Sin rastreo</Pildora></>}
-          {v.sincronizado_en && <span className="text-slate-400"> · actualizado {fechaHora(v.sincronizado_en)}</span>}</p>
+          {v.sincronizado_en && <span className="text-slate-400"> · último cambio desde flota {fechaHora(v.sincronizado_en)}</span>}</p>
         {v.observaciones_flota && <p className="text-slate-600">{v.observaciones_flota}</p>}
         {v.turno_hoy && <p><b>Hoy:</b> {[v.turno_hoy.cliente, v.turno_hoy.camaronera, v.turno_hoy.destino].filter(Boolean).join(' → ')}{v.turno_hoy.bines_asignados ? ` · ${v.turno_hoy.bines_asignados} bines` : ''}{v.turno_hoy.estado ? ` · ${v.turno_hoy.estado}` : ''}</p>}
       </div>}
