@@ -6,8 +6,10 @@ import type { Taller } from './tipos'
 export const TIPOS_OT = [
   { k: 'preventivo', n: 'Preventivo' }, { k: 'correctivo', n: 'Correctivo' }, { k: 'siniestro', n: 'Golpe / siniestro' },
   { k: 'llantas', n: 'Llantas' }, { k: 'fabricacion', n: 'Fabricación' }, { k: 'renovado', n: 'Renovado' }, { k: 'inspeccion', n: 'Inspección' },
-  { k: 'rescate', n: 'Rescate' }
+  { k: 'rescate', n: 'Rescate' }, { k: 'reparacion_stock', n: 'Reparación para stock' }
 ]
+/** 100: OT sin unidad (fabricación o reparación de repuestos para stock). */
+export const otSinUnidad = (motivo?: string | null) => motivo === 'fabricacion' || motivo === 'reparacion_stock'
 export const nombreTipoOT = (k?: string | null) => TIPOS_OT.find(t => t.k === k)?.n || k || ''
 
 export const ESTADOS_TRABAJO = [
@@ -33,6 +35,8 @@ export interface Trabajo {
   horas_registradas?: number | null; excede_sin_novedad?: boolean
   estado: string; origen: string; solicitud_id: string | null; hallazgo_id: string | null; causa: string | null; material_base: string | null
   observacion: string | null; motivo_no_realizado: string | null; detalle_no_realizado: string | null; anulado: boolean
+  /** 100: día programado del trabajo. */
+  fecha_programada?: string | null
   tecnicos: TecnicoTrabajo[]; solicitud_linea: number | null; solicitud_descripcion: string | null; hallazgo_linea: number | null; hallazgo_descripcion: string | null
 }
 export interface Solicitud { id: string; numero_linea: number; descripcion: string; taller_sugerido: Taller; estado: string; motivo: string | null; comentario: string | null; anulado: boolean }
@@ -47,11 +51,13 @@ export interface FilaOT {
   horas_estandar: number; solicitudes_pendientes: number; hallazgos_pendientes: number; imprevistos_pendientes: number
   /** 067: la OT es de un montacargas (usa el tempario de montacargas). */
   es_montacargas?: boolean
+  /** 100: la unidad está parada (se pinta en rojo y tiene su apartado). */
+  unidad_parada?: boolean
 }
 
 /** Título corto de la OT: móvil o fabricación. */
-export const tituloOT = (o: Pick<FilaOT, 'codigo' | 'placa' | 'fabricacion_descripcion' | 'fabricacion_cantidad'>) =>
-  o.codigo ? `${o.codigo}${o.placa ? ' · ' + o.placa : ''}` : `Fabricación: ${o.fabricacion_cantidad ? o.fabricacion_cantidad + ' × ' : ''}${o.fabricacion_descripcion || ''}`
+export const tituloOT = (o: Pick<FilaOT, 'codigo' | 'placa' | 'fabricacion_descripcion' | 'fabricacion_cantidad'> & { motivo_ingreso?: string | null }) =>
+  o.codigo ? `${o.codigo}${o.placa ? ' · ' + o.placa : ''}` : `${o.motivo_ingreso === 'reparacion_stock' ? 'Reparación' : 'Fabricación'}: ${o.fabricacion_cantidad ? o.fabricacion_cantidad + ' × ' : ''}${o.fabricacion_descripcion || ''}`
 
 export const horasTxt = (h: number | string | null | undefined) => `${hm(Number(h || 0))} h`
 

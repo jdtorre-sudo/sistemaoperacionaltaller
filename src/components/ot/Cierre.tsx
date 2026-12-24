@@ -210,7 +210,10 @@ function FormSeguimiento({ linea, onCerrar, onGuardado }: { linea: R; onCerrar: 
 
 // ======================================================================= Control de calidad
 export function SegmentoCalidad({ ot, cerrada, trabajos, onCambio }: { ot: R; cerrada: boolean; trabajos: Trabajo[]; onCambio: () => void }) {
-  const { tiene } = useSesion()
+  const { tiene, perfil } = useSesion()
+  // 100: la revisión de 20 puntos la hace el mecánico (o el líder o el supervisor)
+  const haceRevision = tiene('operar_ot') || ['tecnico', 'lider_taller'].includes(perfil?.rol || '')
+  const [revision, setRevision] = useState(false)
   const toast = useToast()
   const [registros, setRegistros] = useState<R[]>([])
   const [listas, setListas] = useState<R[]>([])
@@ -218,7 +221,7 @@ export function SegmentoCalidad({ ot, cerrada, trabajos, onCambio }: { ot: R; ce
   const cargar = async () => {
     const [r, l] = await Promise.all([
       supabase.from('ot_control_calidad').select('*, usuarios:creado_por(nombre_completo)').eq('orden_trabajo_id', ot.id).order('creado_en', { ascending: false }).then(x => ok(x) as R[]),
-      supabase.from('listas_valores').select('valor, taller, orden').eq('lista', 'checklist_calidad').eq('activo', true).order('orden').then(x => ok(x) as R[])
+      supabase.from('listas_valores').select('valor, descripcion, taller, orden').eq('lista', 'checklist_calidad').eq('activo', true).order('orden').then(x => ok(x) as R[])
     ])
     setRegistros(r); setListas(l)
   }
@@ -232,6 +235,22 @@ export function SegmentoCalidad({ ot, cerrada, trabajos, onCambio }: { ot: R; ce
         const ult = registros.find(r => r.taller === t && !r.anulado)
         const abiertos = trabajos.filter(x => !x.anulado && x.taller === t && (x.estado === 'pendiente' || x.estado === 'en_proceso')).length
         const hist = registros.filter(r => r.taller === t && r.resultado === 'rechazado')
+        if (t === 'mecanica') {
+          const mal = ult ? ((ult.items || []) as R[]).filter(i => i.estado === 'mal') : []
+          return (
+            <div key={t} className="border border-slate-200 rounded-xl p-3 space-y-2" data-qc={t} data-revision-20>
+              <div className="flex items-center gap-2"><b>Revisión de 20 puntos del mecánico</b>
+                {ult ? <Pildora tipo={mal.length ? 'alerta' : 'ok'}>{mal.length ? `REVISADA · ${mal.length} CON NOVEDAD` : 'REVISADA · TODO BIEN'}</Pildora> : <Pildora tipo="alerta">PENDIENTE</Pildora>}
+                <span className="flex-1" />
+                {haceRevision && !cerrada && <button type="button" className="btn-marino !py-1" data-hacer-revision onClick={() => setRevision(true)}><i className="fa-solid fa-list-check" />{ult ? 'Rehacer revisión' : 'Hacer revisión'}</button>}
+              </div>
+              <p className="text-[11px] text-slate-500">Encendido, niveles, luces, suspensión, frenos, accesorios, testigos, asientos y cabina. Lo que está mal queda como hallazgo de la OT.</p>
+              {abiertos > 0 && <p className="text-[11px] text-amber-700">{abiertos} trabajos de mecánica pendientes o en proceso: termínelos antes de la revisión.</p>}
+              {ult && <p className="text-xs text-slate-600">{fechaHora(ult.creado_en)} · {ult.usuarios?.nombre_completo}{ult.observacion ? ' · ' + ult.observacion : ''}</p>}
+              {mal.length > 0 && <ul className="text-[11px] text-industrial-red list-disc pl-4">{mal.map((i, k) => <li key={k}><b>{i.item}</b>: {i.obs}</li>)}</ul>}
+            </div>
+          )
+        }
         return (
           <div key={t} className="border border-slate-200 rounded-xl p-3 space-y-2" data-qc={t}>
             <div className="flex items-center gap-2"><b>{nombreTaller(t)}</b>
@@ -245,9 +264,59 @@ export function SegmentoCalidad({ ot, cerrada, trabajos, onCambio }: { ot: R; ce
           </div>
         )
       })}
+      {revision && <FormRevision ot={ot} items={listas.filter(l => l.taller === 'mecanica')} onCerrar={() => setRevision(false)}
+        onGuardado={async r => { toast('Revisión guardada', r.con_novedad ? `${r.con_novedad} punto(s) con novedad quedaron como hallazgos.` : 'Todo bien.', r.con_novedad ? 'alerta' : 'ok'); await cargar(); onCambio() }} />}
       {form && <FormCalidad ot={ot} taller={form} trabajos={trabajos.filter(x => !x.anulado && x.taller === form)} items={listas.filter(l => !l.taller || l.taller === form).map(l => l.valor)}
         onCerrar={() => setForm(null)} onGuardado={async r => { toast(r === 'aprobado' ? 'Control de calidad aprobado' : 'Control rechazado', r === 'aprobado' ? undefined : 'El trabajo volvió a “En proceso”.', r === 'aprobado' ? 'ok' : 'alerta'); await cargar(); onCambio() }} />}
     </div>
+  )
+}
+
+/** 100: revisión de 20 puntos del mecánico: cada punto bien / mal / no aplica, agrupados. */
+function FormRevision({ ot, items, onCerrar, onGuardado }: { ot: R; items: R[]; onCerrar: () => void; onGuardado: (r: { con_novedad: number }) => Promise<void> }) {
+  const msg = useMensaje()
+  const [res, setRes] = useState<Record<string, { estado: '' | 'bien' | 'mal' | 'na'; obs: string }>>(() => Object.fromEntries(items.map(i => [i.valor, { estado: '', obs: '' }])))
+  const [obs, setObs] = useState(''), [ocupado, setOcupado] = useState(false)
+  const grupos: [string, R[]][] = []
+  for (const i of items) { const g = i.descripcion || 'Otros'; const x = grupos.find(y => y[0] === g); if (x) x[1].push(i); else grupos.push([g, [i]]) }
+  const faltan = items.filter(i => !res[i.valor]?.estado).length
+  async function guardar() {
+    if (faltan) { msg.mal(`Faltan ${faltan} punto(s) por marcar.`); return }
+    const sinObs = items.find(i => res[i.valor].estado === 'mal' && !res[i.valor].obs.trim())
+    if (sinObs) { msg.mal(`«${sinObs.valor}» está mal: escriba qué se encontró.`); return }
+    setOcupado(true)
+    try {
+      const r = await rpc('registrar_revision_mecanico', { p: { orden_trabajo_id: ot.id, observacion: obs,
+        items: items.map(i => ({ item: i.valor, grupo: i.descripcion || null, estado: res[i.valor].estado, obs: res[i.valor].obs.trim() || null })) } }) as { con_novedad: number }
+      await onGuardado(r); onCerrar()
+    } catch (e) { msg.mal((e as Error).message) } finally { setOcupado(false) }
+  }
+  const boton = (i: string, e: 'bien' | 'mal' | 'na', txt: string, on: string) =>
+    <button type="button" data-punto={i} data-estado={e} className={'px-2.5 py-1 rounded-lg text-[11px] font-bold border ' + (res[i]?.estado === e ? on : 'bg-white border-slate-200 text-slate-600')}
+      onClick={() => setRes({ ...res, [i]: { ...res[i], estado: e } })}>{txt}</button>
+  return (
+    <Modal titulo="Revisión de 20 puntos del mecánico" icono="fa-list-check" onCerrar={onCerrar} ancho="max-w-2xl"
+      pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button><button type="button" className="btn-verde" data-guardar-revision disabled={ocupado} onClick={() => void guardar()}>Guardar revisión</button></>}>
+      <p className="text-slate-600 text-xs">Revise la unidad antes de entregarla. Lo que esté <b>mal</b> queda como hallazgo de la OT para atenderlo. Los puntos se cambian en <b>Maestros → Listas → checklist de control de calidad</b> (mecánica).</p>
+      <div className="flex items-center gap-2"><button type="button" className="btn-verde !py-1" data-todo-bien onClick={() => setRes(Object.fromEntries(items.map(i => [i.valor, { estado: res[i.valor]?.estado === 'mal' || res[i.valor]?.estado === 'na' ? res[i.valor].estado : 'bien', obs: res[i.valor]?.obs || '' }])))}><i className="fa-solid fa-check-double" />Marcar el resto bien</button>
+        <span className="text-[11px] text-slate-500">{faltan ? `Faltan ${faltan} de ${items.length}` : `Los ${items.length} puntos marcados`}</span></div>
+      {grupos.map(([g, lista]) => (
+        <div key={g} className="border border-slate-200 rounded-xl overflow-hidden">
+          <p className="bg-slate-100 px-2 py-1 text-[11px] font-black uppercase text-slate-600">{g}</p>
+          <div className="divide-y divide-slate-100">{lista.map(i => (
+            <div key={i.valor} className="flex flex-wrap items-center gap-1.5 p-2 text-xs">
+              <span className="flex-1 min-w-[170px]">{i.valor}</span>
+              {boton(i.valor, 'bien', 'Bien', 'bg-emerald-600 text-white border-emerald-600')}
+              {boton(i.valor, 'mal', 'Mal', 'bg-industrial-red text-white border-industrial-red')}
+              {boton(i.valor, 'na', 'No aplica', 'bg-slate-500 text-white border-slate-500')}
+              {res[i.valor]?.estado === 'mal' && <input className="border border-red-300 rounded-md px-2 py-1 text-xs w-full sm:w-56" placeholder="Qué se encontró" aria-label={`Qué se encontró en ${i.valor}`} value={res[i.valor].obs} onChange={e => setRes({ ...res, [i.valor]: { ...res[i.valor], obs: e.target.value } })} />}
+            </div>))}</div>
+        </div>
+      ))}
+      {!items.length && <p className="p-3 text-xs text-slate-400">No hay puntos de revisión en Maestros → Listas (checklist de control de calidad, mecánica).</p>}
+      <Campo etiqueta="Observación general (opcional)"><input className="campo-texto" value={obs} onChange={e => setObs(e.target.value)} /></Campo>
+      {msg.vista}
+    </Modal>
   )
 }
 
@@ -300,7 +369,7 @@ export function SegmentoActa({ ot, cerrada, cat, checklistIngreso, onCambio }: {
   const cargar = async () => setActa(ok(await supabase.from('ot_actas_entrega').select('*, usuarios:entregado_por(nombre_completo)').eq('orden_trabajo_id', ot.id).eq('anulado', false).maybeSingle()) as R)
   useEffect(() => { void cargar().catch(() => setActa(null)) // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ot.id])
-  if (!ot.vehiculo_id) return <p className="text-xs text-slate-500">OT de fabricación (sin vehículo): no lleva acta de entrega; se cierra con el control de calidad.</p>
+  if (!ot.vehiculo_id) return <p className="text-xs text-slate-500">OT sin unidad (fabricación o reparación para stock): no lleva acta de entrega.</p>
   if (acta === undefined) return null
   return (
     <div className="space-y-3">
@@ -465,7 +534,7 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }
             ? <a href={urlWa} target="_blank" rel="noreferrer" data-wa-cierre className={'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 ' + (recien ? 'ring-4 ring-emerald-200 animate-pulse' : '')}>
                 <i className="fa-brands fa-whatsapp text-lg" />Enviar la OT al chofer por WhatsApp</a>
             : <p className="text-xs text-slate-500" data-wa-cierre-sin><i className="fa-brands fa-whatsapp mr-1" />El chofer no tiene celular registrado: no se le puede enviar la OT por WhatsApp.</p>)}
-          {!cerrada && <p className="text-[11px] text-slate-500">El acta de entrega es opcional. El control de calidad solo se pide si hay trabajos de suspensión, frenos o embrague. Al cerrar aparece el botón para enviarle la OT al chofer por WhatsApp.</p>}
+          {!cerrada && <p className="text-[11px] text-slate-500">El acta de entrega es opcional. Si la unidad tiene trabajos de mecánica, se pide la revisión de 20 puntos del mecánico; el control de calidad de soldadura sigue igual. Al cerrar aparece el botón para enviarle la OT al chofer por WhatsApp.</p>}
         </div>
         <div className="space-y-2">
           <p className="etiqueta">Tiempo en cada estado</p>
@@ -535,7 +604,12 @@ async function imprimirOT(ot: R, trabajos: Trabajo[], costos: R | null) {
     `${(reps as R[]).length + (cons as R[]).length} línea(s)`)
   h += seg(7, 'Trabajos de terceros', t(['#', 'Trabajo', 'Proveedor', 'Taller', 'Estado', ...(costos ? ['Valor'] : [])], (ters as R[]).map(r => [r.numero_linea, esc(r.descripcion), esc(r.proveedor || ''), esc(nombreTaller(r.taller)), esc(ESTADOS_T[r.estado]?.[0] || r.estado), ...(costos ? [fM(r.factura_valor ?? r.monto_aprobado)] : [])]), [5]))
   h += seg(8, 'Observaciones de técnicos', (obs as R[]).length ? (obs as R[]).map(o => `<div class="obs"><span>${esc(o.tecnico_codigo)} · ${esc(o.tecnico_nombre)} · ${esc(fechaHora(o.fecha_hora))}</span>${esc(o.texto)}</div>`).join('') : '<p class="vacio">Sin observaciones.</p>')
-  h += seg('✓', 'Control de calidad', t(['Taller', 'Resultado', 'Fecha', 'Observación'], (qc as R[]).map(q => [esc(nombreTaller(q.taller)), `<b>${esc(q.resultado.toUpperCase())}</b>`, esc(fechaHora(q.creado_en)), esc(q.observacion || q.motivo_rechazo || '')])))
+  h += seg('✓', 'Control de calidad', t(['Taller', 'Resultado', 'Fecha', 'Observación'], (qc as R[]).map(q => {
+    const mal = q.taller === 'mecanica' ? ((q.items || []) as R[]).filter(i => i.estado === 'mal') : []
+    const nombre = q.taller === 'mecanica' && ((q.items || []) as R[]).some(i => i.estado) ? 'Mecánica (revisión de 20 puntos)' : nombreTaller(q.taller)
+    return [esc(nombre), `<b>${esc(q.taller === 'mecanica' && mal.length ? 'CON NOVEDAD' : q.resultado.toUpperCase())}</b>`, esc(fechaHora(q.creado_en)),
+      esc([q.observacion || q.motivo_rechazo || '', ...mal.map(i => `${i.item}: ${i.obs}`)].filter(Boolean).join(' · '))]
+  })))
   if (acta) h += seg('↦', 'Acta de entrega', `<div class="grid">${dato('Fecha', fechaHora((acta as R).fecha_hora))}${dato('Km de salida', fN((acta as R).km_salida, 0))}${dato('Combustible', (acta as R).combustible)}${dato('Recibe', (acta as R).recibe_nombre)}</div>`)
   if (costos) h += seg('$', 'Costos de la OT', t(['Concepto', 'Mecánica', 'Soldadura', 'Total'], [
     ['Repuestos e insumos', fM(costos.repuestos_mecanica), fM(costos.repuestos_soldadura), fM(Number(costos.repuestos_mecanica) + Number(costos.repuestos_soldadura))],

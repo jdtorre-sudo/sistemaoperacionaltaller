@@ -197,13 +197,16 @@ export function FormTrabajo({ d, set, ctx, taller, aplicaComplejidad: conComplej
 
 /** Tabla resumen de trabajos (como "Resumen de Trabajos Registrados" de la maqueta). */
 /** 089: el tiempo de un trabajo se escribe como número de veces (de 10 min); se guarda al salir del campo o con Enter. */
-function VecesTiempo({ t, onTiempo }: { t: Trabajo; onTiempo: (t: Trabajo, veces: number) => void }) {
+function VecesTiempo({ t, onTiempo, onExceso }: { t: Trabajo; onTiempo: (t: Trabajo, veces: number) => void; onExceso?: (t: Trabajo, veces: number) => boolean }) {
   const [v, setV] = useState(Number(t.cantidad) ? String(Number(t.cantidad)) : '')
   useEffect(() => { setV(Number(t.cantidad) ? String(Number(t.cantidad)) : '') }, [t.cantidad])
   const guardar = () => {
     const n = v.trim() === '' ? 0 : Number(v.replace(',', '.'))
     if (!Number.isInteger(n) || n < 0) { setV(Number(t.cantidad) ? String(Number(t.cantidad)) : ''); return }
-    if (n !== Number(t.cantidad)) onTiempo(t, n)
+    if (n === Number(t.cantidad)) return
+    // 100: si pasa el estándar y no tiene novedad, se pide la novedad en ese momento
+    if (onExceso && onExceso(t, n)) return
+    onTiempo(t, n)
   }
   const total = Math.round(Number(t.horas_unitarias) * (Number(v) || 0) * 100) / 100
   return <span className="inline-flex items-center gap-1" data-veces={t.numero_linea}>
@@ -214,13 +217,36 @@ function VecesTiempo({ t, onTiempo }: { t: Trabajo; onTiempo: (t: Trabajo, veces
   </span>
 }
 
-export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoRealizado, onAnular, mostrarTaller, onTiempo }: {
+/** 100: datos para pedir la novedad cuando el tiempo pasa el estándar. */
+export interface ExcesoTiempo { ot: string; ctx: ContextoOT; imprevistos: Imprevisto[]; onListo: () => void }
+
+/** ¿El trabajo ya tiene una novedad (imprevisto) pendiente o aprobada? */
+const conNovedad = (t: Trabajo, imps: Imprevisto[]) => imps.some(i => i.trabajo_id === t.id && !i.anulado && i.estado !== 'rechazado')
+const novedadPendiente = (t: Trabajo, imps: Imprevisto[]) => imps.some(i => i.trabajo_id === t.id && !i.anulado && i.estado === 'pendiente')
+
+export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoRealizado, onAnular, mostrarTaller, onTiempo, onFecha, exceso }: {
   trabajos: Trabajo[]; puedeOperar: boolean; mostrarTaller?: boolean
   onEditar: (t: Trabajo) => void; onEstado: (t: Trabajo, e: string) => void; onNoRealizado: (t: Trabajo) => void; onAnular: (t: Trabajo) => void
   /** Registrar el tiempo (bloques) de un trabajo por bloques. */
   onTiempo?: (t: Trabajo, bloques: number) => void
+  /** 100: poner el día programado del trabajo. */
+  onFecha?: (t: Trabajo, fecha: string | null) => void
+  /** 100: si viene, al pasar el estándar se pide la novedad en ese momento. */
+  exceso?: ExcesoTiempo
 }) {
+  const [pedir, setPedir] = useState<{ t: Trabajo; veces: number | null } | null>(null)
   const visibles = trabajos.filter(t => !t.anulado)
+  const imps = exceso?.imprevistos || []
+  const onExceso = exceso && onTiempo ? (t: Trabajo, veces: number) => {
+    const tope = Number(t.horas_tempario || 0)
+    if (!(tope > 0) || Number(t.horas_unitarias) * veces <= tope + 1e-9 || conNovedad(t, imps)) return false
+    setPedir({ t, veces }); return true
+  } : undefined
+  // 100: tiempo total de los trabajos de la OT
+  const hechos = visibles.filter(t => t.estado !== 'no_realizado')
+  const totEstandar = hechos.reduce((a, t) => a + Number(t.horas_estandar || 0), 0)
+  const totRegistrado = hechos.reduce((a, t) => a + Number(t.modo_horas === 'bloques' ? (t.horas_registradas ?? Number(t.horas_unitarias) * Number(t.cantidad)) : t.horas_estandar || 0), 0)
+  const totTempario = hechos.reduce((a, t) => a + Number(t.modo_horas === 'bloques' ? t.horas_tempario || 0 : t.horas_estandar || 0), 0)
   if (!visibles.length) return (
     <div className="py-10 text-center"><i className="fa-solid fa-inbox text-slate-300 text-4xl mb-3" /><h4 className="text-slate-600 font-semibold text-sm">No hay trabajos registrados todavía</h4>
       <p className="text-slate-400 text-xs mt-1">En la OT toque Agregar trabajo (o use el ambiente del taller) para registrar la primera intervención.</p></div>
@@ -230,7 +256,7 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
       <table className="w-full text-left border-collapse text-xs">
         <thead><tr className="bg-slate-100/80 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200 text-[11px]">
           <th className="py-3 px-3">#</th>{mostrarTaller && <th className="py-3 px-3">Taller</th>}<th className="py-3 px-3">Componente</th><th className="py-3 px-3">Elemento</th><th className="py-3 px-3">Intervención</th>
-          <th className="py-3 px-3 text-center">Tiempo</th><th className="py-3 px-3 text-center">Complejidad</th><th className="py-3 px-3">Técnicos</th>
+          <th className="py-3 px-3 text-center">Día</th><th className="py-3 px-3 text-center">Tiempo</th><th className="py-3 px-3 text-center">Complejidad</th><th className="py-3 px-3">Técnicos</th>
           <th className="py-3 px-3 text-right">Prod. estándar</th><th className="py-3 px-3">Estado</th><th className="py-3 px-3">Origen / causa</th><th className="py-3 px-3">Observación</th>
           {puedeOperar && <th className="py-3 px-3 text-center">Acciones</th>}
         </tr></thead>
@@ -244,15 +270,21 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
                 <td className="py-3 px-3 font-bold text-slate-800 uppercase">{t.sistema_nombre}</td>
                 <td className="py-3 px-3 text-slate-600">{t.elemento_nombre || '—'}</td>
                 <td className="py-3 px-3 font-semibold text-industrial-blue">{t.intervencion_nombre}</td>
+                <td className="py-3 px-3 text-center whitespace-nowrap" data-dia-trabajo={t.numero_linea}>{puedeOperar && onFecha && t.estado !== 'no_realizado'
+                  ? <input type="date" aria-label={`Día del trabajo ${t.numero_linea}`} className="border border-slate-300 rounded-md px-1 py-0.5 text-[11px] font-bold w-[8.5rem]" value={t.fecha_programada || ''} onChange={e => onFecha(t, e.target.value || null)} />
+                  : t.fecha_programada ? <span className="font-bold">{fechaCorta(t.fecha_programada)}</span> : <span className="text-slate-300">—</span>}</td>
                 <td className="py-3 px-3 text-center font-bold whitespace-nowrap" data-tiempo-trabajo={t.numero_linea}>{t.modo_horas !== 'bloques' ? `${Number(t.cantidad).toLocaleString('es-EC')} u.`
                   : puedeOperar && onTiempo && t.estado !== 'no_realizado'
-                    ? <VecesTiempo t={t} onTiempo={onTiempo} />
+                    ? <VecesTiempo t={t} onTiempo={onTiempo} onExceso={onExceso} />
                     : Number(t.cantidad) === 0 ? <span className="text-amber-600">Sin tiempo</span> : `${Number(t.cantidad)} × ${horasTxt(t.horas_unitarias)}`}</td>
                 <td className="py-3 px-3 text-center"><span className={'px-2 py-0.5 rounded text-[10px] font-bold ' + (t.complejidad_nombre === 'Grave' ? 'bg-red-100 text-industrial-red' : t.complejidad_nombre === 'Moderado' ? 'bg-amber-100 text-amber-700' : t.complejidad_nombre ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500')}>{t.complejidad_nombre || 'No aplica'}</span></td>
                 <td className="py-3 px-3">{t.tecnicos.map(x => <div key={x.tecnico_id} className="whitespace-nowrap"><span className="bg-slate-100 px-1.5 py-0.5 rounded font-bold">{x.codigo}</span> <span className="text-slate-500">{Number(x.porcentaje).toLocaleString('es-EC')}% · {horasTxt(x.horas)}</span></div>)}</td>
                 <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">{horasTxt(t.horas_estandar)}
                   {t.modo_horas === 'bloques' && Number(t.horas_tempario) > 0 && <div className="text-[10px] font-normal text-slate-400">Estándar {horasTxt(t.horas_tempario)}</div>}
-                  {t.excede_sin_novedad && <div data-excede={t.numero_linea} className="text-[10px] font-bold text-industrial-red whitespace-normal max-w-[10rem] ml-auto" title="Registró más tiempo que el estándar sin una novedad (imprevisto) aprobada: solo se le reconoce el estándar.">Registró {horasTxt(t.horas_registradas)}: pasó el estándar sin novedad, se reconoce {horasTxt(t.horas_tempario)}</div>}</td>
+                  {t.excede_sin_novedad && (novedadPendiente(t, imps)
+                    ? <div data-excede={t.numero_linea} data-novedad-pendiente className="text-[10px] font-bold text-amber-700 whitespace-normal max-w-[10rem] ml-auto" title="La novedad espera la aprobación del supervisor.">Registró {horasTxt(t.horas_registradas)}: novedad por aprobar. Al aprobarla se reconoce todo el tiempo.</div>
+                    : <div data-excede={t.numero_linea} className="text-[10px] font-bold text-industrial-red whitespace-normal max-w-[10rem] ml-auto" title="Registró más tiempo que el estándar sin una novedad (imprevisto) aprobada: solo se le reconoce el estándar.">Registró {horasTxt(t.horas_registradas)}: pasó el estándar, se reconoce {horasTxt(t.horas_tempario)}
+                      {exceso && puedeOperar && <button type="button" data-poner-novedad={t.numero_linea} onClick={() => setPedir({ t, veces: null })} className="block ml-auto mt-0.5 text-industrial-blue underline">Poner la novedad</button>}</div>)}</td>
                 <td className="py-3 px-3">
                   {puedeOperar && t.estado !== 'no_realizado'
                     ? <select aria-label={`Estado del trabajo ${t.numero_linea}`} className="bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-[11px] font-bold" value={t.estado}
@@ -275,7 +307,17 @@ export function TablaTrabajos({ trabajos, puedeOperar, onEditar, onEstado, onNoR
             )
           })}
         </tbody>
+        <tfoot><tr className="bg-slate-100 border-t-2 border-slate-300 text-[11px]" data-total-tiempo>
+          <td colSpan={mostrarTaller ? 6 : 5} className="py-2 px-3 font-black text-slate-600 uppercase text-right">Tiempo total de los trabajos</td>
+          <td className="py-2 px-3 text-center font-bold whitespace-nowrap" title="Tiempo registrado (lo que tomaron los trabajos)">{horasTxt(totRegistrado)}<div className="text-[10px] font-normal text-slate-500">registrado</div></td>
+          <td className="py-2 px-3" /><td className="py-2 px-3 text-[10px] text-slate-500">Estándar del tempario: <b>{horasTxt(totTempario)}</b></td>
+          <td className="py-2 px-3 text-right font-mono font-black text-industrial-navy whitespace-nowrap">{horasTxt(totEstandar)}<div className="text-[10px] font-normal text-slate-500">reconocido</div></td>
+          <td colSpan={puedeOperar ? 4 : 3} />
+        </tr></tfoot>
       </table>
+      {pedir && exceso && <ModalExceso t={pedir.t} veces={pedir.veces} exceso={exceso} onCerrar={() => setPedir(null)}
+        onSinNovedad={() => { if (pedir.veces != null && onTiempo) onTiempo(pedir.t, pedir.veces); setPedir(null) }}
+        onListo={() => { if (pedir.veces != null && onTiempo) onTiempo(pedir.t, pedir.veces); else exceso.onListo(); setPedir(null) }} />}
     </div>
   )
 }
@@ -336,6 +378,44 @@ export function Novedades({ trabajos, imprevistos, ctx, puedeOperar, onCambio }:
         </div>
       </div>
     </div>
+  )
+}
+
+const fechaCorta = (f: string) => new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: '2-digit', month: 'short' })
+
+/** 100: el tiempo pasó el estándar: se pide la novedad en ese momento. El supervisor la aprueba y entonces se reconoce todo el tiempo. */
+function ModalExceso({ t, veces, exceso, onCerrar, onSinNovedad, onListo }: {
+  t: Trabajo; veces: number | null; exceso: ExcesoTiempo; onCerrar: () => void; onSinNovedad: () => void; onListo: () => void
+}) {
+  const toast = useToast()
+  const registrado = veces != null ? Math.round(Number(t.horas_unitarias) * veces * 100) / 100 : Number(t.horas_registradas || 0)
+  const extra = Math.max(1, Math.round((registrado - Number(t.horas_tempario || 0)) * 60))
+  const [f, setF] = useState({ tecnico_id: t.tecnicos[0]?.tecnico_id || '', motivo: exceso.ctx.motivosImprevisto[0] || '', detalle: '' })
+  const [error, setError] = useState(''), [ocupado, setOcupado] = useState(false)
+  async function guardar() {
+    setError('')
+    if (!f.tecnico_id) return setError('Elija el técnico.')
+    if (!f.motivo) return setError('Elija el motivo de la demora.')
+    if (f.detalle.trim().length < 3) return setError('Escriba qué pasó (para que el supervisor lo apruebe).')
+    setOcupado(true)
+    try {
+      ok(await supabase.from('ot_imprevistos').insert({ orden_trabajo_id: exceso.ot, trabajo_id: t.id, tecnico_id: f.tecnico_id, motivo: f.motivo, detalle: f.detalle.trim(), minutos: Math.min(1440, extra) }))
+      toast('Novedad registrada', 'Queda por aprobar del supervisor: al aprobarla se reconoce todo el tiempo.')
+      onListo()
+    } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo="Pasó el tiempo estándar" icono="fa-clock" onCerrar={onCerrar}
+      pie={<>{veces != null && <button type="button" className="btn-gris" data-sin-novedad onClick={onSinNovedad}>Guardar sin novedad</button>}
+        <button type="button" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs shadow" data-guardar-novedad disabled={ocupado} onClick={() => void guardar()}>Guardar con la novedad</button></>}>
+      <Aviso tipo="alerta">El trabajo #{t.numero_linea} ({t.intervencion_nombre}) toma <b>{horasTxt(registrado)}</b> y el estándar es <b>{horasTxt(t.horas_tempario)}</b> ({extra} min de más).
+        Escriba la novedad ahora: queda registrada y, cuando el supervisor la apruebe, se reconoce todo el tiempo. Sin novedad, solo se reconoce el estándar.</Aviso>
+      <Campo etiqueta="Técnico"><select className="campo-texto" value={f.tecnico_id} onChange={e => setF({ ...f, tecnico_id: e.target.value })}>
+        {t.tecnicos.map(x => <option key={x.tecnico_id} value={x.tecnico_id}>{x.codigo} · {x.nombre}</option>)}</select></Campo>
+      <Campo etiqueta="Motivo de la demora"><select className="campo-texto" value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })}>{exceso.ctx.motivosImprevisto.map(m => <option key={m}>{m}</option>)}</select></Campo>
+      <Campo etiqueta="Qué pasó"><input className="campo-texto" aria-label="Qué pasó" placeholder="Ej. Pernos soldados, hubo que cortarlos" value={f.detalle} onChange={e => setF({ ...f, detalle: e.target.value })} /></Campo>
+      {error && <Aviso tipo="mal">{error}</Aviso>}
+    </Modal>
   )
 }
 

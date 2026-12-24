@@ -16,7 +16,7 @@ export interface LineaRepuesto {
   id: string; numero_linea: number; articulo_id: string; codigo: string | null; articulo: string; tipo: string
   cantidad: number; devuelto: number; neto: number; tecnico_id: string | null; tecnico_codigo: string | null; tecnico_nombre: string | null
   trabajo_id: string | null; trabajo_linea: number | null; trabajo_sistema: string | null; trabajo_intervencion: string | null; taller: Taller
-  llanta: string | null; motivo_llanta: string | null; kit_embrague: string | null; frenos: string | null; aceite: string | null; inyeccion: string | null
+  llanta: string | null; llanta_marca?: string | null; llanta_serie?: string | null; motivo_llanta: string | null; kit_embrague: string | null; frenos: string | null; aceite: string | null; inyeccion: string | null
   observacion: string | null; fecha: string; s3: string | null; despachado_por: string; creado_en: string; anulado: boolean; anulado_motivo: string | null
   devoluciones: { cantidad: number; motivo: string; fecha: string }[]; costo_unitario: number | null; costo_total: number | null
 }
@@ -101,7 +101,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
               {lineas.map(l => (
                 <tr key={l.id} className={l.anulado ? 'opacity-50 line-through' : ''}>
                   <td className="p-2 font-bold text-slate-400">{l.numero_linea}{cambios.some(c => c.repuesto_id === l.id) && <div title="Cambio esperando aprobación"><Pildora tipo="alerta">POR APROBAR</Pildora></div>}</td>
-                  <td className="p-2 min-w-[200px]"><div className="font-bold text-slate-800">{l.articulo}</div><div className="flex gap-1 items-center mt-0.5">{l.codigo && <span className="text-slate-400">{l.codigo}</span>}<PildoraTipo tipo={l.tipo} /></div></td>
+                  <td className="p-2 min-w-[200px]"><div className="font-bold text-slate-800">{l.articulo}</div><div className="flex gap-1 items-center mt-0.5">{l.codigo && <span className="text-slate-400">{l.codigo}</span>}<PildoraTipo tipo={l.tipo} /></div>{l.llanta_marca && <div className="text-[10px] text-slate-500" data-marca-llanta>Llanta {l.llanta_marca}{l.llanta_serie ? ` · serie ${l.llanta_serie}` : ''}</div>}</td>
                   <td className="p-2 text-right whitespace-nowrap"><b>{fN(l.neto)}</b>{l.devuelto > 0 && <div className="text-[10px] text-emerald-600">{fN(l.cantidad)} − {fN(l.devuelto)} devuelto</div>}</td>
                   <td className="p-2">{l.tecnico_codigo && <Pildora tipo="marino">{l.tecnico_codigo}</Pildora>} <span className="text-slate-500">{l.tecnico_nombre}</span></td>
                   <td className="p-2">{l.trabajo_linea ? <>Trabajo {l.trabajo_linea}: {l.trabajo_intervencion}</> : <span className="text-slate-500">Sin trabajo concreto</span>}
@@ -152,7 +152,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
   const [art, setArt] = useState<SaldoArticulo | null>(null)
   const [v, setV] = useState<Record<string, string>>(() => linea ? {
     cantidad: String(linea.cantidad), tecnico_id: linea.tecnico_id || '', trabajo_id: linea.trabajo_id || '', taller: linea.trabajo_id ? '' : linea.taller,
-    observacion: linea.observacion || '', ...Object.fromEntries(CAMPOS_COMP.map(k => [k, linea[k] || '']))
+    observacion: linea.observacion || '', llanta_marca: linea.llanta_marca || '', llanta_serie: linea.llanta_serie || '', ...Object.fromEntries(CAMPOS_COMP.map(k => [k, linea[k] || '']))
   } : { cantidad: '1', tecnico_id: '', trabajo_id: trabajos.length === 1 ? trabajos[0].id : '', taller: '', observacion: '' })
   const [tocados, setTocados] = useState<Set<string>>(new Set(linea ? CAMPOS_COMP : []))
   const [ocupado, setOcupado] = useState(false)
@@ -205,9 +205,11 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
   const [motivoCambio, setMotivoCambio] = useState('')
   const [fotoRet, setFotoRet] = useState<File | null>(null)
 
+  const esLlanta = sistema?.codigo === 'llantas' || !!(v.llanta || '').trim() || !!v.motivo_llanta
   async function guardar() {
     msg.limpiar()
     if (!art) { msg.mal('Elija el artículo.'); return }
+    if (esLlanta && !(v.llanta_marca || '').trim()) { msg.mal('Escriba la marca de la llanta.'); return }
     if (!cant || cant <= 0) { msg.mal('La cantidad debe ser mayor a 0.'); return }
     if (!v.tecnico_id) { msg.mal('Elija el técnico que retira.'); return }
     if (!v.trabajo_id && !v.taller) { msg.mal('Elija el trabajo al que va el repuesto, o el taller si no corresponde a un trabajo concreto.'); return }
@@ -225,6 +227,12 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       if (r.error) throw new Error(mensajeError(r.error))
       if ((r.data as { pendiente?: boolean }).pendiente) { await onGuardado('Corrección enviada', 'Queda esperando la aprobación del maestro; el kardex no cambia hasta entonces.'); onCerrar(); return }
       const saldo = Number((r.data as { saldo: number }).saldo)
+      // 100: marca y serie de la llanta (igual que al registrarla a mano)
+      const idLinea = (r.data as { id?: string }).id || linea?.id
+      if (idLinea && esLlanta && ((v.llanta_marca || '') !== (linea?.llanta_marca || '') || (v.llanta_serie || '') !== (linea?.llanta_serie || ''))) {
+        const m = await supabase.rpc('datos_llanta_repuesto', { p_id: idLinea, p_marca: v.llanta_marca || null, p_serie: v.llanta_serie || null })
+        if (m.error) throw new Error('Se despachó, pero no se guardó la marca de la llanta: ' + mensajeError(m.error))
+      }
       cacheArticulos = null
       await onGuardado(linea ? 'Línea corregida' : 'Repuesto despachado', `${art.nombre} · saldo ${fN(saldo)}${saldo < 0 ? ' ⚠ NEGATIVO' : ''}`, saldo < 0)
       onCerrar()
@@ -307,6 +315,8 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
           {sistema && <span className="normal-case font-semibold text-emerald-700"> · {preventivos.find(p => p.codigo === sistema.codigo)?.nombre || sistema.codigo}, detectado por {sistema.por}</span>}</p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Campo etiqueta="Descripción llanta"><input className="campo-texto" value={v.llanta || ''} onChange={set('llanta')} /></Campo>
+          {esLlanta && <Campo etiqueta="Marca de la llanta *"><input className="campo-texto uppercase" data-llanta-marca value={v.llanta_marca || ''} onChange={e => setV({ ...v, llanta_marca: e.target.value })} /></Campo>}
+          {esLlanta && <Campo etiqueta="Serie / DOT (opcional)"><input className="campo-texto uppercase" data-llanta-serie value={v.llanta_serie || ''} onChange={e => setV({ ...v, llanta_serie: e.target.value })} /></Campo>}
           {lista('motivo_llanta', 'Motivo cambio llanta', listas.motivo_llanta || [])}
           {lista('kit_embrague', 'Cambio kit de embrague', listas.kit_embrague || [])}
           {lista('frenos', 'Cambio de frenos', listas.frenos || [])}

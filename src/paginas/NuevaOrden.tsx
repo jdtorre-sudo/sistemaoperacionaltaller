@@ -6,7 +6,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, invalidarCatalogos, tipoDe, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { COMBUSTIBLE, TALLERES, lectura as fmtLectura, uuid } from '../lib/formato'
-import { TIPOS_OT, ambienteOT } from '../lib/ot'
+import { TIPOS_OT, ambienteOT, otSinUnidad } from '../lib/ot'
 import type { Dano, FilaChecklist, Vehiculo } from '../lib/tipos'
 import BuscadorVehiculo from '../components/BuscadorVehiculo'
 import Checklist from '../components/Checklist'
@@ -75,7 +75,8 @@ export default function NuevaOrden() {
   if (!tiene('operar_ot')) return <Aviso tipo="alerta">Solo el supervisor (asesor de servicios) o el maestro abren órdenes de trabajo.</Aviso>
   if (!cat) return error ? <Aviso tipo="mal">{error}</Aviso> : <Cargando />
   const tv = tipoDe(cat, veh)
-  const fabricacion = f.motivo_ingreso === 'fabricacion'
+  const fabricacion = otSinUnidad(f.motivo_ingreso)
+  const reparacion = f.motivo_ingreso === 'reparacion_stock'
   const lect = Number(f.lectura.replace(',', '.'))
   const errorKm = veh && f.lectura !== '' && lect < Number(veh.lectura_actual) ? `No puede ser menor a la última registrada (${fmtLectura(veh.lectura_actual, tv?.unidad_medida)}).` : ''
   const avisoKm = veh && f.lectura !== '' && !errorKm && lect - Number(veh.lectura_actual) > Number(cat.config.diferencia_max_hunter_km || 500) * 20 ? 'Es mucho mayor que la última lectura registrada: revise que esté bien escrita.' : ''
@@ -86,7 +87,7 @@ export default function NuevaOrden() {
     if (!veh && !fabricacion) return setError('Elija el vehículo (por código o placa).')
     if (veh && f.lectura === '' && f.motivo_ingreso !== 'rescate') return setError(`Escriba el ${tv?.unidad_medida === 'horas' ? 'horómetro' : 'kilometraje'} de ingreso.`)
     if (errorKm) return setError(errorKm)
-    if (fabricacion && !veh && !f.fabricacion_descripcion.trim()) return setError('Describa qué se fabrica (ej. portallantas).')
+    if (fabricacion && !veh && !f.fabricacion_descripcion.trim()) return setError(reparacion ? 'Describa qué se repara (ej. 4 baterías).' : 'Describa qué se fabrica (ej. portallantas).')
     const sinObs = checklist.find(c => c.resultado && c.resultado !== 'ok' && !c.observacion?.trim())
     if (sinObs) return setError('Escriba una observación en los ítems del checklist marcados como Falta o Dañado.')
     setOcupado(true)
@@ -123,10 +124,11 @@ export default function NuevaOrden() {
           <div className="flex flex-wrap gap-1.5">{TIPOS_OT.map(t => <button type="button" key={t.k} className={chip(f.motivo_ingreso === t.k)} onClick={() => setF({ ...f, motivo_ingreso: t.k })}>{t.n}</button>)}</div>
         </Campo>
         {f.motivo_ingreso === 'rescate' && <Aviso tipo="info"><span data-aviso-rescate>OT de <b>rescate</b> (unidad varada en ruta): al abrirla, en la pestaña <b>Rescate</b> se anota dónde está, los técnicos que van, la bitácora, los repuestos y el cierre. La OT sale en color naranja.</span></Aviso>}
-        <Campo etiqueta={fabricacion ? 'Vehículo (opcional en fabricación para stock)' : 'Vehículo *'}><BuscadorVehiculo cat={cat} valor={veh} onChange={v => { setVeh(v); setDanos([]); setChecklist([]) }} /></Campo>
+        {reparacion && <Aviso tipo="info"><span data-aviso-reparacion>OT de <b>reparación de repuestos para stock</b> (ej. baterías): no lleva unidad. Se registran los trabajos y los repuestos usados, y el bodeguero ingresa a bodega lo reparado desde la OT (pestaña de repuestos).</span></Aviso>}
+        <Campo etiqueta={fabricacion ? `Vehículo (opcional en ${reparacion ? 'reparación' : 'fabricación'} para stock)` : 'Vehículo *'}><BuscadorVehiculo cat={cat} valor={veh} onChange={v => { setVeh(v); setDanos([]); setChecklist([]) }} /></Campo>
         {fabricacion && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2"><Campo etiqueta="Qué se fabrica"><input className="campo-texto" placeholder="Ej. Portallantas para stock" value={f.fabricacion_descripcion} onChange={e => setF({ ...f, fabricacion_descripcion: e.target.value })} /></Campo></div>
+            <div className="sm:col-span-2"><Campo etiqueta={reparacion ? 'Qué se repara' : 'Qué se fabrica'}><input className="campo-texto" placeholder={reparacion ? 'Ej. Baterías 12V para stock' : 'Ej. Portallantas para stock'} value={f.fabricacion_descripcion} onChange={e => setF({ ...f, fabricacion_descripcion: e.target.value })} /></Campo></div>
             <Campo etiqueta="Cantidad"><input className="campo-texto" inputMode="numeric" value={f.fabricacion_cantidad} onChange={e => setF({ ...f, fabricacion_cantidad: e.target.value })} /></Campo>
           </div>
         )}

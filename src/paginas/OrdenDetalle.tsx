@@ -11,7 +11,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { cargarCatalogos, nombreConductor, type Catalogos } from '../lib/catalogos'
 import { useSesion } from '../lib/sesion'
 import { COMBUSTIBLE, ESTADOS_OT, TALLERES, duracion, fecha, fechaHora, lectura, nombreDano, nombreEstado, nombreResultado, nombreTaller } from '../lib/formato'
-import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, TIPOS_OT, horasTxt, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
+import { ESTADOS_HALLAZGO, ESTADOS_SOLICITUD, TIPOS_OT, horasTxt, otSinUnidad, leerLista, leerTrabajos, nombreTipoOT, tituloOT, type FilaOT, type Imprevisto, type Trabajo } from '../lib/ot'
 import type { Taller } from '../lib/tipos'
 import Fotos from '../components/Fotos'
 import Checklist from '../components/Checklist'
@@ -19,6 +19,7 @@ import DiagramaDanos from '../components/Diagrama'
 import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
+import { IngresoReparado } from '../components/ot/IngresoReparado'
 import { FriccionEnOT } from './Friccion'
 import { FichaRescate, ModalRescate } from './Rescates'
 import ModalReceta from '../components/ot/Receta'
@@ -122,7 +123,7 @@ export default function OrdenDetalle() {
     { k: '8', n: 'Obs. técnicos', i: 'fa-user-pen', c: d.observaciones.filter(o => !o.anulado).length || undefined },
     { k: '$', n: 'Ventas', i: 'fa-hand-holding-dollar', si: conVentas },
     { k: 'AE', n: 'Acta de entrega', i: 'fa-file-signature' },
-    { k: 'QC', n: 'Calidad', i: 'fa-clipboard-check' },
+    { k: 'QC', n: 'Revisión y calidad', i: 'fa-clipboard-check' },
     { k: '✓', n: 'Cierre y costos', i: 'fa-lock' }
   ].filter(x => x.si !== false)
   const actual = PESTANAS.some(x => x.k === pestana) ? pestana : '1'
@@ -153,6 +154,7 @@ export default function OrdenDetalle() {
         <h2 className="font-bold text-sm">Orden de trabajo <span className="font-mono">{ot.numero}</span> · {tituloOT(ot)}</h2>
         {ot.inmovilizado && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">INMOVILIZADO</span>}
         {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
+        {ot.unidad_parada && <span data-parado-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white border border-red-400"><i className="fa-solid fa-circle-stop mr-1" />UNIDAD PARADA</span>}
         {ot.motivo_ingreso === 'rescate' && <span data-rescate-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-600 text-white border border-orange-400"><i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>}
         {sid.length > 0 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40">SID turno {sid.map(t => t.sid_id).join(', ')}</span>}
         <span className="flex-1" />
@@ -170,7 +172,7 @@ export default function OrdenDetalle() {
               {ESTADOS_OT.map(x => <option key={x.k} value={x.k}>{x.n}</option>)}
             </select> : <div className="mt-0.5 bg-white border border-slate-300 rounded-md px-2 py-1 text-xs font-bold min-h-[26px]">{ot.anulado ? 'Anulada' : nombreEstado(ot.estado)}</div>}</div>
           <Dato k="Tipo orden"><span className="truncate">{nombreTipoOT(ot.motivo_ingreso)}</span>
-            {!cerrada && ['supervisor', 'gerente', 'maestro'].includes(perfil?.rol || '') && ot.motivo_ingreso !== 'fabricacion' && <button type="button" data-cambiar-tipo onClick={() => setModal('tipo')} title="Cambiar tipo" className="ml-auto text-industrial-blue"><i className="fa-solid fa-pen" /></button>}</Dato>
+            {!cerrada && ['supervisor', 'gerente', 'maestro'].includes(perfil?.rol || '') && !otSinUnidad(ot.motivo_ingreso) && <button type="button" data-cambiar-tipo onClick={() => setModal('tipo')} title="Cambiar tipo" className="ml-auto text-industrial-blue"><i className="fa-solid fa-pen" /></button>}</Dato>
           <div className="min-w-0"><p className="text-[10px] font-bold uppercase text-slate-500 leading-tight" title="Fecha prometida de entrega (para OT atrasadas y cumplimiento)">Compromiso</p>
             {puede ? <input type="date" aria-label="Fecha de compromiso" className="mt-0.5 w-full bg-white border border-slate-300 rounded-md px-1.5 py-[3px] text-xs font-bold" value={ot.fecha_compromiso || ''}
               onChange={e => accion(() => supabase.rpc('fijar_fecha_compromiso', { p_ot: ot.id, p_fecha: e.target.value || null }), 'Fecha de compromiso guardada')} />
@@ -329,7 +331,9 @@ export default function OrdenDetalle() {
         <div className="bg-white rounded-xl border border-slate-300 overflow-hidden" data-grilla-mano-obra>
           <TablaTrabajos trabajos={trabajos} mostrarTaller puedeOperar={puede} onEditar={t => setModal({ editar: t })} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
             onEstado={(t, est) => accion(() => supabase.from('ot_trabajos').update({ estado: est }).eq('id', t.id), 'Estado actualizado', `Trabajo #${t.numero_linea}.`)}
-            onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} vez(ces) de ${horasTxt(t.horas_unitarias)}.`)} />
+            onTiempo={(t, n) => accion(() => supabase.from('ot_trabajos').update({ cantidad: n }).eq('id', t.id), 'Tiempo registrado', `Trabajo #${t.numero_linea}: ${n} vez(ces) de ${horasTxt(t.horas_unitarias)}.`)}
+            onFecha={(t, f) => accion(() => supabase.from('ot_trabajos').update({ fecha_programada: f }).eq('id', t.id), 'Día del trabajo guardado', `Trabajo #${t.numero_linea}.`)}
+            exceso={{ ot: ot.id, ctx: d.ctx, imprevistos: d.imprevistos, onListo: cargar }} />
           {puede && <button type="button" onClick={() => setAgregar({ taller: 'mecanica' })} className="w-full text-left px-3 py-2 border-t border-dashed border-slate-300 text-xs font-bold text-industrial-blue hover:bg-blue-50"><i className="fa-solid fa-plus mr-1" />Nueva línea…</button>}
         </div>
         {activos.length > 0 && (
@@ -358,6 +362,7 @@ export default function OrdenDetalle() {
       </>}
 
       {actual === '6' && <>
+        {otSinUnidad(ot.motivo_ingreso) && <IngresoReparado ot={ot} />}
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
         <ComprasDeOT ot={ot} cerrada={cerrada} onCambio={cargar} />
       </>}
@@ -453,7 +458,7 @@ function ModalTipo({ actual, onCerrar, onGuardar }: { actual: string; onCerrar: 
     <Modal titulo="Cambiar el tipo de la OT" icono="fa-pen" onCerrar={onCerrar} pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button><button className="btn-azul" data-guardar-tipo disabled={!tipo || motivo.trim().length < 3} onClick={() => onGuardar(tipo, motivo.trim())}>Cambiar</button></>}>
       <div className="space-y-3 text-xs" data-modal-tipo>
         <p>Ahora es <b>{nombreTipoOT(actual)}</b>.</p>
-        <div className="flex flex-wrap gap-1.5">{TIPOS_OT.filter(t => t.k !== actual && t.k !== 'fabricacion').map(t => (
+        <div className="flex flex-wrap gap-1.5">{TIPOS_OT.filter(t => t.k !== actual && !otSinUnidad(t.k)).map(t => (
           <button key={t.k} type="button" data-tipo-ot={t.k} onClick={() => setTipo(t.k)} className={'py-1.5 px-3 rounded-xl border font-bold ' + (tipo === t.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-slate-50 border-slate-200 text-slate-700')}>{t.n}</button>))}</div>
         <Campo etiqueta="Motivo del cambio"><input className="campo-texto" aria-label="Motivo del cambio" placeholder="Ej. Al revisar se vio que es un golpe" value={motivo} onChange={e => setMotivo(e.target.value)} /></Campo>
         <p className="text-[11px] text-slate-500">El cambio queda en el historial de la OT con su nombre, la fecha y el motivo.</p>

@@ -26,7 +26,7 @@ export function SegmentoLlantas({ ot, cerrada, cat }: { ot: R; cerrada: boolean;
     const [filas, actuales, despachos] = await Promise.all([
       supabase.from('llantas_registro').select('*').eq('orden_trabajo_id', ot.id).eq('anulado', false).order('creado_en').then(r => ok(r) as R[]),
       llantasActuales(ot.vehiculo_id),
-      supabase.from('v_ot_repuestos').select('id, numero_linea, articulo, llanta, motivo_llanta, fecha').eq('orden_trabajo_id', ot.id).eq('anulado', false).then(r => (r.data || []) as R[])
+      supabase.from('v_ot_repuestos').select('id, numero_linea, articulo, llanta, llanta_marca, llanta_serie, motivo_llanta, fecha').eq('orden_trabajo_id', ot.id).eq('anulado', false).then(r => (r.data || []) as R[])
     ])
     setD({ filas, actuales, despachos })
   }
@@ -107,7 +107,7 @@ function ModalNovedad({ ot, posiciones, actuales, despachos, onCerrar, onGuardad
           <Campo etiqueta="Marca"><input className="campo-texto" value={v.marca} onChange={e => setV({ ...v, marca: e.target.value })} /></Campo>
           <Campo etiqueta="Labrado (mm)"><input className="campo-texto" inputMode="decimal" value={v.labrado_mm} onChange={e => setV({ ...v, labrado_mm: e.target.value })} /></Campo>
         </div>
-        <Campo etiqueta="Llanta despachada por bodega (segmento 6)"><select className="campo-texto" value={v.ot_repuesto_id} onChange={e => setV({ ...v, ot_repuesto_id: e.target.value })}>
+        <Campo etiqueta="Llanta despachada por bodega (segmento 6)"><select className="campo-texto" value={v.ot_repuesto_id} onChange={e => { const d = despachos.find(x => x.id === e.target.value); setV({ ...v, ot_repuesto_id: e.target.value, marca: v.marca || d?.llanta_marca || '', serie: v.serie || d?.llanta_serie || '' }) }}>
           <option value="">— Sin despacho todavía —</option>{despachos.map(x => <option key={x.id} value={x.id}>#{x.numero_linea} · {x.articulo}{x.llanta ? ` · ${x.llanta}` : ''}{x.motivo_llanta ? ` · ${x.motivo_llanta}` : ''}</option>)}</select></Campo>
         {!despachos.length && <Aviso tipo="info">Si la llanta sale de bodega, pídala en el segmento 6 y después vincúlela aquí.</Aviso>}
       </>}

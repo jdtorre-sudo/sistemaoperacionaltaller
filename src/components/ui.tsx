@@ -82,6 +82,11 @@ export function PildoraRentado({ cliente }: { cliente?: string | null }) {
 /** Leyenda de colores de las tarjetas de OT. */
 /** OT de rescate (089): tarjeta naranja y etiqueta, como los rentados en violeta. */
 export const CLASE_RESCATE = 'bg-orange-50 border-orange-400 hover:border-orange-600'
+/** 100: OT de una unidad parada (rojo). */
+export const CLASE_PARADO = 'bg-red-50 border-red-500 hover:border-red-700 ring-1 ring-red-200'
+export function PildoraParado() {
+  return <span data-pildora-parado className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-red-600 text-white border-red-700"><i className="fa-solid fa-circle-stop mr-1" />UNIDAD PARADA</span>
+}
 export function PildoraRescate() {
   return <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap bg-orange-600 text-white border-orange-700" data-rescate-ot>
     <i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>

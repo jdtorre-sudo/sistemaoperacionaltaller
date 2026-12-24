@@ -1,6 +1,6 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 099. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 100. La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
@@ -2142,7 +2142,7 @@ Orden de trabajo del taller. Se abre directamente al ingresar el vehículo; no d
 | `vehiculo_id` | uuid | no | Vehículo. Puede ir vacío solo en fabricación para stock. |
 | `conductor_id` | uuid | no | Conductor que trae el vehículo al taller (opcional). |
 | `lectura` | numeric(10,1) | no | Km u horómetro al ingresar (vacío en fabricación para stock). |
-| `motivo_ingreso` | text | sí | Tipo de OT: preventivo / correctivo / siniestro (golpe/siniestro) / llantas / fabricacion / renovado / inspeccion. |
+| `motivo_ingreso` | text | sí | Tipo de OT: preventivo / correctivo / siniestro (golpe/siniestro) / llantas / fabricacion / renovado / inspeccion / rescate / reparacion_stock (100: reparación de repuestos para stock, sin unidad). |
 | `falla_reportada` | text | no | Falla que reporta el conductor al ingresar. |
 | `prioridad` | text | sí | alta / media / baja. |
 | `inmovilizado` | boolean | sí | El vehículo no puede operar. |
@@ -2417,6 +2417,8 @@ Segmento 6 de la OT: repuestos e insumos despachados por bodega. Cada línea gen
 | `actualizado_en` | timestamptz | no |  |
 | `actualizado_por` | uuid | no |  |
 | `foto_retirado` | text | no | Ruta de la foto del repuesto retirado (se exige cuando exigir_foto_repuesto_retirado = si). |
+| `llanta_marca` | text | no | 100: marca de la llanta despachada (en mayúsculas). |
+| `llanta_serie` | text | no | 100: serie o DOT de la llanta despachada. |
 
 ## ot_repuestos_cambios
 
@@ -2587,6 +2589,7 @@ Segmentos 4 (mecánica) y 5 (soldadura): cada trabajo registrado desde las cáps
 | `horas_tempario` | numeric(6,2) | no | Horas del tempario del trabajo (referencia; en modo bloques no se usa para producción). |
 | `horas_registradas` | numeric(8,2) | no | Bloques × 0:30 que se registraron (en modo bloques). |
 | `excede_sin_novedad` | boolean | sí | Se registró más tiempo que el tempario sin un imprevisto aprobado: se reconoce solo el tempario (horas_estandar). |
+| `fecha_programada` | date | no | 100: día en que se hace o se programa el trabajo (unidades paradas que avanzan día a día). |
 
 ## parados
 

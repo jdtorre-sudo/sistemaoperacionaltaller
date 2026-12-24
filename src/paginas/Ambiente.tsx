@@ -340,7 +340,9 @@ function Panel({ ot, ots, taller, cat, onCambiarOT }: { ot: FilaOT; ots: FilaOT[
             <p className="text-xs text-slate-500 mt-0.5">Segmento {taller === 'mecanica' ? 4 : 5} de la OT {ot.numero}: trabajos de {nombreTaller(taller).toLowerCase()}.</p></div>
           <Pildora tipo="marino">{ot.numero}</Pildora>
         </div>
-        <TablaTrabajos trabajos={propios} puedeOperar onEditar={t => setModal({ editar: t })} onEstado={cambiarEstado} onTiempo={cambiarTiempo} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })} />
+        <TablaTrabajos trabajos={propios} puedeOperar onEditar={t => setModal({ editar: t })} onEstado={cambiarEstado} onTiempo={cambiarTiempo} onNoRealizado={t => setModal({ nr: t })} onAnular={t => setModal({ anular: t })}
+          onFecha={async (t, f) => { try { ok(await supabase.from('ot_trabajos').update({ fecha_programada: f }).eq('id', t.id)); toast('Día del trabajo guardado', `Trabajo #${t.numero_linea}.`); cargar() } catch (e) { toast('No se pudo', mensajeError(e), 'alerta') } }}
+          exceso={{ ot: ot.id, ctx, imprevistos, onListo: cargar }} />
       </div>
       </>}
 

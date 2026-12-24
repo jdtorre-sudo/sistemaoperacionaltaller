@@ -5,7 +5,7 @@ import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { duracion, fecha, nombreEstado } from '../lib/formato'
 import { horasTxt, nombreTipoOT, tituloOT, type FilaOT, PERIODOS_OT, rangoPeriodoOT, turnoOT } from '../lib/ot'
-import { Aviso, CLASE_RENTADO, CLASE_RESCATE, PildoraRescate, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
+import { Aviso, CLASE_PARADO, PildoraParado, CLASE_RENTADO, CLASE_RESCATE, PildoraRescate, pasaPropiedad, type FiltroPropiedad, Cargando, Kpi, LeyendaPropiedad, Pildora, PildoraRentado, Segmentado, TituloSeccion } from '../components/ui'
 
 /** OT de un montacargas (061): se diferencian en ámbar y con su filtro. */
 export const esMC = (o: { tipo_vehiculo?: string | null; es_montacargas?: boolean }) => o.es_montacargas ?? /montacarg/i.test(o.tipo_vehiculo || '')
@@ -20,6 +20,8 @@ export default function Ordenes() {
   const [prop, setProp] = useFiltroUrl('propiedad', '') as [FiltroPropiedad, (v: FiltroPropiedad) => void]
   const [params] = useSearchParams()
   const [equipo, setEquipo] = useState(params.get('equipo') === 'montacargas' ? 'montacargas' : '')
+  // 100: apartado de OT de unidades paradas
+  const [soloParados, setSoloParados] = useFiltroUrl('parados', '')
   const [error, setError] = useState('')
   // 091: filtro por fecha de ingreso y por turno (día / noche)
   const [periodo, setPeriodo] = useFiltroUrl('fecha', '')
@@ -40,7 +42,7 @@ export default function Ordenes() {
 
   const t = texto.trim().toUpperCase()
   const buscadas = (ots || []).filter(o => !t || o.numero.includes(t) || (o.codigo || '').toUpperCase().includes(t) || (o.placa || '').toUpperCase().replace(/-/g, '').includes(t.replace(/-/g, '')) || (o.fabricacion_descripcion || '').toUpperCase().includes(t))
-  const visibles = buscadas.filter(o => pasaPropiedad(prop, o.propiedad === 'rentado') && (!equipo || (equipo === 'montacargas') === esMC(o)) && (!turnoF || turnoOT(o.fecha_apertura, noche) === turnoF))
+  const visibles = buscadas.filter(o => pasaPropiedad(prop, o.propiedad === 'rentado') && (!equipo || (equipo === 'montacargas') === esMC(o)) && (!soloParados || !!o.unidad_parada) && (!turnoF || turnoOT(o.fecha_apertura, noche) === turnoF))
   const nTurno = (k: string) => buscadas.filter(o => turnoOT(o.fecha_apertura, noche) === k).length
   const abiertas = vista === 'abiertas' ? ots || [] : []
 
@@ -52,7 +54,7 @@ export default function Ordenes() {
       {vista === 'abiertas' && ots && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Kpi titulo="OT abiertas" valor={abiertas.length} icono="fa-clipboard-list" />
-          <Kpi titulo="Inmovilizados" valor={abiertas.filter(o => o.inmovilizado).length} icono="fa-triangle-exclamation" tono="rojo" />
+          <button type="button" className="text-left" data-kpi-parados onClick={() => setSoloParados(soloParados ? '' : '1')} title="Ver solo las OT de unidades paradas"><Kpi titulo="Unidades paradas" valor={abiertas.filter(o => o.unidad_parada).length} icono="fa-circle-stop" tono="rojo" /></button>
           <Kpi titulo="Trabajos abiertos" valor={abiertas.reduce((a, o) => a + o.trabajos_abiertos, 0)} icono="fa-screwdriver-wrench" tono="ambar" />
           <Kpi titulo="Imprevistos por validar" valor={abiertas.reduce((a, o) => a + o.imprevistos_pendientes, 0)} icono="fa-clock" tono="verde" />
         </div>
@@ -64,6 +66,8 @@ export default function Ordenes() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <LeyendaPropiedad valor={prop} onChange={setProp} propias={buscadas.filter(o => o.propiedad !== 'rentado').length} rentadas={buscadas.filter(o => o.propiedad === 'rentado').length} />
+        <button type="button" data-filtro-parados onClick={() => setSoloParados(soloParados ? '' : '1')} className={'px-2.5 py-1 rounded-full border font-bold text-[11px] ' + (soloParados ? 'bg-red-600 text-white border-red-700' : 'bg-white text-red-700 border-red-300')}>
+          <i className="fa-solid fa-circle-stop mr-1" />Parados ({buscadas.filter(o => o.unidad_parada).length})</button>
         <div className="flex gap-1 text-[11px]" data-filtro-equipo>
           {[{ k: '', n: 'Todos los equipos' }, { k: 'camiones', n: `Camiones (${buscadas.filter(o => !esMC(o)).length})` }, { k: 'montacargas', n: `Montacargas (${buscadas.filter(esMC).length})` }].map(x =>
             <button key={x.k} type="button" data-equipo={x.k || 'todos'} onClick={() => setEquipo(x.k)} className={'px-2.5 py-1 rounded-full border font-bold ' + (equipo === x.k ? (x.k === 'montacargas' ? 'bg-amber-500 text-white border-amber-500' : 'bg-industrial-navy text-white border-industrial-navy') : 'bg-white text-slate-600 border-slate-200')}>
@@ -84,14 +88,14 @@ export default function Ordenes() {
       {error && <Aviso tipo="mal">{error}</Aviso>}
       {!ots ? <Cargando /> : !visibles.length ? (
         <div className="py-16 text-center bg-slate-50 rounded-3xl border border-dashed border-slate-300">
-          <i className="fa-solid fa-circle-check text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay órdenes {vista === 'abiertas' ? 'abiertas' : 'cerradas'}{turnoF === 'noche' ? ' de noche' : turnoF === 'dia' ? ' de día' : ''}{rango ? (rango[0] === rango[1] ? ` del ${fecha(rango[0] + 'T12:00:00')}` : ` del ${fecha(rango[0] + 'T12:00:00')} al ${fecha(rango[1] + 'T12:00:00')}`) : ''}{prop === 'rentado' ? ' de carros rentados' : prop === 'propio' ? ' de flota propia' : ''}{t ? ` con “${texto}”` : ''}</h3>
+          <i className="fa-solid fa-circle-check text-slate-300 text-4xl mb-3" /><h3 className="font-extrabold text-slate-700 text-sm">No hay órdenes {vista === 'abiertas' ? 'abiertas' : 'cerradas'}{turnoF === 'noche' ? ' de noche' : turnoF === 'dia' ? ' de día' : ''}{rango ? (rango[0] === rango[1] ? ` del ${fecha(rango[0] + 'T12:00:00')}` : ` del ${fecha(rango[0] + 'T12:00:00')} al ${fecha(rango[1] + 'T12:00:00')}`) : ''}{soloParados ? ' de unidades paradas' : ''}{prop === 'rentado' ? ' de carros rentados' : prop === 'propio' ? ' de flota propia' : ''}{t ? ` con “${texto}”` : ''}</h3>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibles.map(o => (
-            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} data-ot-tarjeta={o.numero} className={'text-left p-4 rounded-3xl border transition-all space-y-3 text-xs ' + (o.motivo_ingreso === 'rescate' ? CLASE_RESCATE : o.propiedad === 'rentado' ? CLASE_RENTADO : esMC(o) ? 'bg-amber-50 border-amber-300 hover:border-amber-500' : 'bg-slate-50 border-slate-200 hover:border-industrial-blue') + (o.inmovilizado && vista === 'abiertas' ? ' border-l-4 border-l-industrial-red' : '')}>
+            <button key={o.id} onClick={() => nav(`/ot/${o.id}`)} data-ot-tarjeta={o.numero} className={'text-left p-4 rounded-3xl border transition-all space-y-3 text-xs ' + (o.unidad_parada ? CLASE_PARADO : o.motivo_ingreso === 'rescate' ? CLASE_RESCATE : o.propiedad === 'rentado' ? CLASE_RENTADO : esMC(o) ? 'bg-amber-50 border-amber-300 hover:border-amber-500' : 'bg-slate-50 border-slate-200 hover:border-industrial-blue') + (o.inmovilizado && vista === 'abiertas' ? ' border-l-4 border-l-industrial-red' : '')}>
               <div className="flex justify-between items-center border-b border-slate-200 pb-2 gap-2">
-                <span className="font-black text-industrial-blue text-sm truncate"><i className={`fa-solid ${esMC(o) ? 'fa-dolly' : 'fa-truck-front'} mr-1`} />{tituloOT(o)}</span>
+                <span className="font-black text-industrial-blue text-sm truncate"><i className={`fa-solid ${esMC(o) ? 'fa-dolly' : o.vehiculo_id ? 'fa-truck-front' : 'fa-screwdriver-wrench'} mr-1`} />{tituloOT(o)}</span>
                 <span className="bg-slate-200 text-slate-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full font-mono shrink-0">{o.numero}</span>
               </div>
               <div className="space-y-1">
@@ -103,6 +107,7 @@ export default function Ordenes() {
                 {turnoOT(o.fecha_apertura, noche) === 'noche'
                   ? <span data-pildora-turno="noche" className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-indigo-700 text-white border-indigo-800"><i className="fa-solid fa-moon mr-1" />NOCHE</span>
                   : <span data-pildora-turno="dia" className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-800 border-amber-300"><i className="fa-solid fa-sun mr-1" />DÍA</span>}
+                {o.unidad_parada && <PildoraParado />}
                 {o.motivo_ingreso === 'rescate' && <PildoraRescate />}
                 {o.propiedad === 'rentado' && <PildoraRentado cliente={o.cliente} />}
                 {esMC(o) && <span data-pildora-mc className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-700 border-amber-300"><i className="fa-solid fa-dolly mr-1" />MONTACARGAS</span>}

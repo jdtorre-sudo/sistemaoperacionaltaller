@@ -18,8 +18,8 @@ interface TarjetaOT {
   dias_abierta: number; esperando_repuestos: boolean; lineas_repuesto: number; trabajos_mecanica: number; trabajos_soldadura: number; ultimo_despacho: string | null
 }
 
-const titulo = (o: Pick<TarjetaOT, 'codigo' | 'placa' | 'fabricacion_descripcion' | 'fabricacion_cantidad'>) =>
-  o.codigo ? `${o.codigo}${o.placa ? ' · ' + o.placa : ''}` : `Fabricación: ${o.fabricacion_descripcion || ''}${o.fabricacion_cantidad ? ` (${o.fabricacion_cantidad})` : ''}`
+const titulo = (o: Pick<TarjetaOT, 'codigo' | 'placa' | 'fabricacion_descripcion' | 'fabricacion_cantidad'> & { motivo_ingreso?: string | null }) =>
+  o.codigo ? `${o.codigo}${o.placa ? ' · ' + o.placa : ''}` : `${o.motivo_ingreso === 'reparacion_stock' ? 'Reparación' : 'Fabricación'}: ${o.fabricacion_descripcion || ''}${o.fabricacion_cantidad ? ` (${o.fabricacion_cantidad})` : ''}`
 
 export default function Bodega() {
   const { id } = useParams()
