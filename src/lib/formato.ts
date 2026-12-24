@@ -123,6 +123,7 @@ export const ROLES: { k: string; n: string; d: string }[] = [
   { k: 'lider_taller', n: 'Líder de taller', d: 'Los ojos del supervisor en un taller (mecánica o soldadura): registra trabajos, asigna técnicos, registra novedades (no las aprueba), inspecciones y control de calidad solo de su taller. En soldadura lleva la bodega de soldadura. No abre ni cierra OT ni ve costos.' },
   { k: 'bodega', n: 'Bodega', d: 'OT abiertas, repuestos a la OT, devoluciones e inventarios (sin aprobar ajustes).' },
   { k: 'bodega_soldadura', n: 'Bodeguero de soldadura', d: 'Lleva el kardex de la bodega de soldadura: crea sus artículos con códigos propios, registra ingresos, despachos a las OT y devoluciones, pide compras para su bodega y las recibe. No ve la bodega matriz ni Inventarios.' },
+  { k: 'rrhh', n: 'Recursos humanos', d: 'Choferes nuevos por contratación (proceso, agenda, documentos y unidad separada para su ingreso) y consulta de las actas de los controlistas. No crea ni cambia actas.' },
   { k: 'tecnico', n: 'Técnico', d: 'Ve las OT abiertas, escribe su observación donde está asignado, su historial y producción. No ve costos.' },
   { k: 'controlista', n: 'Controlista', d: 'Actas de entrega y recepción de unidades (constancia del vehículo, llantas y accesorios) e historial por unidad y por chofer. No ve OT, bodega ni costos.' },
   { k: 'proveedor', n: 'Proveedor', d: 'Portal de proveedores: ve solo lo que se le pidió cotizar, envía proformas, marca el avance y sube su factura. No ve nada más del sistema.' },
@@ -148,6 +149,8 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'montacargas', n: 'Montacargas', d: 'Usar el módulo de montacargas: tablero, operadores por equipo, revisiones 360 (anular), novedades y OT de montacargas. Recibe los avisos de las revisiones. El gerente y el maestro siempre pueden.' },
   { k: 'lineas_ot', n: 'Líneas libres en la OT', d: 'Agregar y anular líneas libres de ventas en la OT (lo que se cobra al cliente y no está en el tempario). El rol ventas, el gerente y el maestro siempre pueden.' },
   { k: 'cartera', n: 'Cartera por pagar', d: 'Ver la cartera de proveedores y programar pagos (el maestro y el gerente siempre pueden).' },
+  { k: 'rrhh', n: 'Recursos humanos', d: 'Usar el módulo de choferes nuevos (como el rol de RRHH).' },
+  { k: 'revisiones_360', n: 'Ver revisiones 360 de montacargas', d: 'Solo consultar las revisiones 360 que hacen los operadores (ej. técnicos de montacargas). No las marca como revisadas.' },
   { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
 ]
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k
@@ -168,6 +171,7 @@ export const LISTAS: { k: string; n: string; porTaller?: boolean; grupo?: 'karde
   { k: 'area_parado', n: 'Áreas de parados', d: 'Área de la unidad parada (PL propias, bodega…).' },
   { k: 'locacion_taller', n: 'Locaciones del tablero del día', d: 'Dónde se atiende la unidad: Distrilógico, soldadura, lavadora, taller externo…' },
   { k: 'prioridad_flota', n: 'Prioridades de flota propia', d: 'Prioridad que se marca en el tablero de atención del día.' },
+  { k: 'documento_chofer_nuevo', n: 'Documentos del chofer nuevo', d: 'Papeles que Recursos humanos pide a cada chofer nuevo antes de su ingreso (Choferes nuevos).' },
   { k: 'checklist_calidad', n: 'Checklist de control de calidad', porTaller: true, d: 'Puntos que revisa quien aprueba el control de calidad, por taller.' },
   { k: 'motivo_llanta', n: 'Motivo cambio de llanta', grupo: 'kardex', d: 'Lista del kardex. Alimenta el registro de componentes (llantas).' },
   { k: 'kit_embrague', n: 'Cambio de kit de embrague', grupo: 'kardex', d: 'Lista del kardex (embrague).' },

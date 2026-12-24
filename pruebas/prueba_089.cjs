@@ -51,6 +51,9 @@ async function ingresar(p, usuario) {
   ok(sql(`select cantidad::int || '|' || horas_estandar from ot_trabajos where orden_trabajo_id = '${otB}'`) === '6|1.00', '6 veces × 0:10 = 1:00 h guardado')
   await p.selectOption('[aria-label="Estado del trabajo 1"]', 'terminado')
   await p.waitForTimeout(800)
+  // Desde el 100 la revisión de 20 puntos del mecánico reemplaza al control de calidad y se hace siempre
+  await p.goto(BASE + `#/ot/${otB}?pestana=QC`); await p.waitForSelector('[data-hacer-revision]'); await p.click('[data-hacer-revision]')
+  await p.waitForSelector('[data-todo-bien]'); await p.click('[data-todo-bien]'); await p.click('[data-guardar-revision]'); await p.waitForSelector('text=REVISADA · TODO BIEN')
   await p.goto(BASE + `#/ot/${otB}?pestana=${encodeURIComponent('✓')}`)
   await p.waitForSelector('button:has-text("Cerrar OT")')
   const cond = await p.textContent('[data-segmento]')
@@ -63,8 +66,8 @@ async function ingresar(p, usuario) {
   ok(sql(`select estado from ordenes_trabajo where id = '${otB}'`) === 'entregado', 'la OT se cerró sin acta ni control de calidad')
 
   await p.goto(BASE + `#/ot/${otA}?pestana=${encodeURIComponent('✓')}`)
-  await p.waitForSelector('text=Control de calidad de mecánica aprobado')
-  ok(await p.isDisabled('button:has-text("Cerrar OT")'), 'con embrague sí pide control de calidad')
+  await p.waitForSelector('button:has-text("Cerrar OT")'); await p.waitForTimeout(800)
+  ok(await p.isDisabled('button:has-text("Cerrar OT")'), 'sin la revisión de 20 puntos no deja cerrar (antes: control de calidad por el embrague)')
 
   // ---- C) OT de rescate
   await p.goto(BASE + '#/ot')

@@ -1,10 +1,10 @@
 # Diccionario de datos · Sistema de taller Distrilógico
 
-Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 102 (el 102 no agrega tablas: solo la vista `v_estado_tecnicos` y dos parámetros). La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
+Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 001 a 103 (el 102 no agrega tablas: solo la vista `v_estado_tecnicos` y dos parámetros; el 103 agrega `choferes_nuevos`, las vistas `v_choferes_nuevos` y `v_unidades_para_nuevos`, y `vehiculos.conductor_flota_id`). La app genera una versión siempre actualizada en **Maestros → Exportación y bitácora → Descargar diccionario de datos**.
 
 **Convenciones:** todas las tablas tienen `id` (UUID), `creado_en`, `creado_por`, `actualizado_en`, `actualizado_por`. Los documentos y movimientos tienen `anulado`, `anulado_motivo`, `anulado_por`, `anulado_en`: nada se borra. Fechas `timestamptz` (se muestran en America/Guayaquil). Códigos y placas como texto.
 
-**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, bodeguero de soldadura, técnico, compras, controlista, proveedor, líder de taller, gerente, ventas) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega). Ver `docs/ENTREGA_TECNICA.md`.
+**Permisos:** Row Level Security por rol (maestro, supervisor, bodega, bodeguero de soldadura, recursos humanos, técnico, compras, controlista, proveedor, líder de taller, gerente, ventas) y permisos extra (bodega, aprobar_ajustes, gestion_personal, ver_costos, editar_catalogos, compras, actas, aprobar_cambios_bodega, ventas, cartera, montacargas, lineas_ot, bodega_soldadura, rrhh, revisiones_360). Ver `docs/ENTREGA_TECNICA.md`.
 
 ## Tablas
 
@@ -48,6 +48,7 @@ Generado desde la base de datos (vista `v_diccionario_datos`) con los scripts 00
 - [`compras_recepcion_items`](#compras_recepcion_items) — Cantidad recibida por línea y la entrada del kardex que generó.
 - [`compras_recepciones`](#compras_recepciones) — Recepciones (totales o parciales) con su factura o guía y el E2 de bodega.
 - [`compras_solicitudes`](#compras_solicitudes) — Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicitado → cotizando → por_aprobar → aprobado → ordenado (OC de Alpwin) → recibido_parcial → recibido → facturado.
+- [`choferes_nuevos`](#choferes_nuevos) — 103: choferes nuevos por contratación (módulo RRHH). Etapas: postulante → entrevista → prueba_manejo → documentos → induccion → listo → asignado (lo p
 - [`conductores`](#conductores) — Conductores que entregan y reciben vehículos (sin usuario).
 - [`configuracion`](#configuracion) — Parámetros ajustables sin tocar el programa.
 - [`configuraciones_ejes`](#configuraciones_ejes) — Distribución de ejes y llantas.
@@ -1122,6 +1123,53 @@ Solicitudes de compra (SC): desde la OT, desde bodega o manual. Estados: solicit
 | `proveedor_id` | uuid | no | Proveedor elegido al pedir (en reparaciones: a quién se manda la pieza). Se propone al cotizar. |
 | `solicitud_origen_id` | uuid | no | Si se dividió al elegir proveedores por línea: la solicitud de la que salió. |
 | `bodega_destino` | text | sí | 101: bodega que recibe lo comprado: matriz (kardex principal) o soldadura (kardex de soldadura). |
+
+## choferes_nuevos
+
+103: choferes nuevos por contratación (módulo RRHH). Etapas: postulante → entrevista → prueba_manejo → documentos → induccion → listo → asignado (lo pone el acta de entrega) | descartado (con motivo). documentos = {"Cédula": true, …} según la lista documento_chofer_nuevo. vehiculo_reservado_id = unidad separada para su ingreso.
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | uuid | sí |  |
+| `numero` | text | no |  |
+| `cedula` | text | sí |  |
+| `nombres` | text | sí |  |
+| `apellidos` | text | no |  |
+| `telefono` | text | no |  |
+| `correo` | text | no |  |
+| `ciudad` | text | no |  |
+| `fuente` | text | no |  |
+| `referido_por` | text | no |  |
+| `tipo_licencia` | text | no |  |
+| `licencia_vence` | date | no |  |
+| `experiencia_anios` | numeric(4,1) | no |  |
+| `etapa` | text | sí |  |
+| `etapa_en` | timestamptz | sí |  |
+| `entrevista_fecha` | timestamptz | no |  |
+| `entrevista_resultado` | text | no |  |
+| `entrevista_nota` | text | no |  |
+| `prueba_fecha` | timestamptz | no |  |
+| `prueba_resultado` | text | no |  |
+| `prueba_nota` | text | no |  |
+| `documentos` | jsonb | sí |  |
+| `induccion_fecha` | timestamptz | no |  |
+| `induccion_ok` | boolean | sí |  |
+| `fecha_ingreso` | date | no |  |
+| `vehiculo_reservado_id` | uuid | no |  |
+| `conductor_id` | uuid | no |  |
+| `vehiculo_asignado_id` | uuid | no |  |
+| `acta_entrega_id` | uuid | no |  |
+| `asignado_en` | timestamptz | no |  |
+| `descartado_motivo` | text | no |  |
+| `observaciones` | text | no |  |
+| `anulado` | boolean | sí |  |
+| `anulado_motivo` | text | no |  |
+| `anulado_por` | uuid | no |  |
+| `anulado_en` | timestamptz | no |  |
+| `creado_en` | timestamptz | sí |  |
+| `creado_por` | uuid | no |  |
+| `actualizado_en` | timestamptz | no |  |
+| `actualizado_por` | uuid | no |  |
 
 ## conductores
 
@@ -3516,6 +3564,7 @@ La flota.
 | `fuera_cuadrilla_motivo` | text | no | Por qué se sacó del tablero de la cuadrilla. |
 | `fuera_cuadrilla_en` | timestamptz | no | Cuándo se sacó (o se volvió a poner) en el tablero de la cuadrilla. |
 | `fuera_cuadrilla_por` | uuid | no | Quién la sacó (o la volvió a poner) en el tablero de la cuadrilla. |
+| `conductor_flota_id` | uuid | no | 103: último chofer que trajo la sincronización de flota. La sincronización cambia el chofer de la unidad solo si el sistema de flota trae uno distinto a este (así no deshace el acta de entrega o recepción hecha en el taller). |
 
 ## ventas_cotizacion_ediciones
 

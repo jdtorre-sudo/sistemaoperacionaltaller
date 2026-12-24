@@ -8,7 +8,7 @@ const GRUPOS: { n: string; icono: string; k: string[] }[] = [
   { n: 'Operación del taller', icono: 'fa-screwdriver-wrench', k: ['ot', 'mecanica', 'soldadura', 'tareas', 'friccion', 'tablero_dia', 'rescates', 'misrescates'] },
   { n: 'Flota y control', icono: 'fa-truck-fast', k: ['flota', 'actas'] },
   { n: 'Bodega y compras', icono: 'fa-boxes-stacked', k: ['bodega', 'bodega_soldadura', 'bodega_controlistas', 'inventarios', 'compras'] },
-  { n: 'Personal', icono: 'fa-users-gear', k: ['perfil', 'produccion', 'tempario', 'historial', 'calendario', 'personal', 'nomina', 'contactos', 'mensajes'] },
+  { n: 'Personal', icono: 'fa-users-gear', k: ['perfil', 'produccion', 'tempario', 'historial', 'calendario', 'tecnicos', 'personal', 'rrhh', 'nomina', 'contactos', 'mensajes'] },
   { n: 'Gestión', icono: 'fa-chart-pie', k: ['ventas', 'cartera', 'tableros', 'costo_km'] },
   { n: 'Sistema', icono: 'fa-gear', k: ['portal', 'manual', 'maestros'] }
 ]

@@ -23,6 +23,7 @@ import Inventarios from './paginas/Inventarios'
 import Bodega from './paginas/Bodega'
 import Personal from './paginas/Personal'
 import EstadoTecnicos from './paginas/EstadoTecnicos'
+import ChoferesNuevos from './paginas/ChoferesNuevos'
 import MiCalendario from './paginas/MiCalendario'
 import MiProduccion, { MiHistorial } from './paginas/Produccion'
 import Tempario from './paginas/Tempario'
@@ -156,6 +157,8 @@ export default function App() {
           perfil.rol === 'solumar' && !['montacargas', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/montacargas" replace /> :
           /* El bodeguero de soldadura (101): su bodega, compras y OT; nunca bodega matriz ni inventarios */
           perfil.rol === 'bodega_soldadura' && !['', 'bodega-soldadura', 'compras', 'ot', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/bodega-soldadura" replace /> :
+          /* Recursos humanos (103): choferes nuevos y consulta de actas */
+          perfil.rol === 'rrhh' && !['rrhh', 'actas', 'perfil', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/rrhh" replace /> :
           /* El analista de información solo ve el tablero de costo por km (086) */
           perfil.rol === 'analista' && !['costo-km', 'mensajes', 'manual'].includes(loc.pathname.split('/')[1]) ? <Navigate to="/costo-km" replace /> :
           <Routes>
@@ -174,6 +177,8 @@ export default function App() {
             <Route path="/inventarios/:pestana" element={<Inventarios />} />
             <Route path="/personal" element={<Personal />} />
             <Route path="/tecnicos" element={<EstadoTecnicos />} />
+            <Route path="/rrhh" element={<ChoferesNuevos />} />
+            <Route path="/rrhh/:pestana" element={<ChoferesNuevos />} />
             <Route path="/personal/:pestana" element={<Personal />} />
             <Route path="/mi-calendario" element={<MiCalendario />} />
             <Route path="/mi-produccion" element={<MiProduccion />} />

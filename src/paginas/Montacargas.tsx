@@ -48,18 +48,20 @@ export default function Montacargas() {
   const sup = tiene('montacargas')
   // 089: el administrativo de Solumar solo ve y revisa las revisiones 360
   const solumar = perfil.rol === 'solumar'
-  if (!esOperador && !sup && !soloAsigna && !solumar) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores, el supervisor de montacarguistas y la supervisión del taller.</Aviso>
+  // 103: permiso «Ver revisiones 360» (técnicos de montacargas): solo consulta las revisiones
+  const soloVer = !esOperador && !sup && !soloAsigna && !solumar && tiene('revisiones_360')
+  if (!esOperador && !sup && !soloAsigna && !solumar && !soloVer) return <Aviso tipo="alerta">El módulo de montacargas es para los operadores, el supervisor de montacarguistas y la supervisión del taller.</Aviso>
   const PEST = esOperador
     ? [{ k: 'mis', n: 'Mis equipos', i: 'fa-dolly' }, { k: 'revisiones', n: 'Mis revisiones', i: 'fa-list-check' }]
     : soloAsigna ? [{ k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }]
-    : solumar ? [{ k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' }]
+    : solumar || soloVer ? [{ k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' }]
     : [{ k: 'tablero', n: 'Tablero', i: 'fa-gauge-high' }, { k: 'asignar', n: 'Operadores por equipo', i: 'fa-user-gear' }, { k: 'revisiones', n: 'Revisiones 360', i: 'fa-list-check' },
        { k: 'ot', n: 'Órdenes de trabajo', i: 'fa-clipboard-list' }, { k: 'checklist', n: 'Checklist', i: 'fa-clipboard-check' }]
   const actual = PEST.find(p => p.k === (pestana || PEST[0].k))
   if (!actual) return <Navigate to="/montacargas" replace />
   return (
     <section className="space-y-5" data-montacargas>
-      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : solumar ? 'Revisiones 360 de los montacargas: ábrala, mire los puntos y las fotos, y márquela como revisada.' : soloAsigna ? 'Asigne el operador de cada montacargas. Cada operador hace la revisión 360 del equipo que tiene asignado.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
+      <TituloSeccion icono="fa-dolly" titulo="Montacargas" subtitulo={esOperador ? 'Antes de operar su montacargas, haga la revisión 360 punto por punto.' : solumar ? 'Revisiones 360 de los montacargas: ábrala, mire los puntos y las fotos, y márquela como revisada.' : soloVer ? 'Revisiones 360 que hacen los operadores: ábralas para ver los puntos con falla, las observaciones y las fotos (solo consulta).' : soloAsigna ? 'Asigne el operador de cada montacargas. Cada operador hace la revisión 360 del equipo que tiene asignado.' : 'Revisiones 360 con calificación, operador de cada equipo, novedades con su responsable y OT de montacargas.'} />
       <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto custom-scrollbar">
         {PEST.map(p => <button key={p.k} onClick={() => nav(p.k === PEST[0].k ? '/montacargas' : `/montacargas/${p.k}`)} data-pestana-mc={p.k}
           className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.i}`} />{p.n}</button>)}

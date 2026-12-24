@@ -30,7 +30,7 @@ export default function ActasModulo() {
   const { tiene, perfil } = useSesion()
   const [cat, setCat] = useState<Catalogos | null>(null)
   useEffect(() => { cargarCatalogos().then(setCat).catch(() => undefined) }, [])
-  if (!tiene('actas') && !tiene('operar_ot') && !tiene('gestion_personal') && perfil?.rol !== 'coordinador_flota') return <Aviso tipo="alerta">Las actas son para el controlista, el supervisor y el maestro.</Aviso>
+  if (!tiene('actas') && !tiene('operar_ot') && !tiene('gestion_personal') && !tiene('rrhh') && perfil?.rol !== 'coordinador_flota') return <Aviso tipo="alerta">Las actas son para el controlista, el supervisor y el maestro.</Aviso>
   const actual = PESTANAS.find(p => p.k === (pestana || 'camiones'))
   if (!actual) return <Navigate to="/actas" replace />
   return (

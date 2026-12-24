@@ -20,8 +20,8 @@ interface Sesion {
 /** Permisos que trae cada rol (igual que la función tiene_permiso de la base). */
 const POR_ROL: Record<Rol, Permiso[]> = {
   maestro: [], supervisor: ['operar_ot', 'gestion_personal', 'actas'], bodega: ['bodega'], tecnico: [], compras: ['compras'], controlista: ['actas'], proveedor: [], lider_taller: ['operar_ot'],
-  gerente: ['operar_ot', 'gestion_personal', 'actas', 'ver_costos', 'aprobar_cambios_bodega', 'ventas', 'cartera', 'bodega', 'bodega_soldadura', 'compras', 'montacargas', 'lineas_ot'], ventas: ['ventas', 'lineas_ot'], coordinador_flota: [],
-  operador_montacargas: [], supervisor_montacargas: [], jefe_montacargas: ['operar_ot', 'montacargas'], analista: [], solumar: [], bodega_soldadura: ['bodega_soldadura']
+  gerente: ['operar_ot', 'gestion_personal', 'actas', 'ver_costos', 'aprobar_cambios_bodega', 'ventas', 'cartera', 'bodega', 'bodega_soldadura', 'compras', 'montacargas', 'lineas_ot', 'rrhh'], ventas: ['ventas', 'lineas_ot'], coordinador_flota: [],
+  operador_montacargas: [], supervisor_montacargas: [], jefe_montacargas: ['operar_ot', 'montacargas'], analista: [], solumar: [], bodega_soldadura: ['bodega_soldadura'], rrhh: ['rrhh']
 }
 export function tienePermiso(u: Usuario | null, p: Permiso): boolean {
   if (!u || !u.activo) return false

@@ -15,11 +15,12 @@ insert into auth.users (id,email,raw_user_meta_data) values
  ('63636363-6363-6363-6363-636363636363','jefemc@taller.local','{"nombre_completo":"Damián Jefe Montacargas"}'),
  ('86868686-8686-8686-8686-868686868686','analista@taller.local','{"nombre_completo":"Andrea Analista"}'),
  ('89898989-8989-8989-8989-898989898989','solumar@taller.local','{"nombre_completo":"Sonia Solumar"}'),
- ('10101010-1010-1010-1010-101010101010','bodsold@taller.local','{"nombre_completo":"Bruno Bodega Soldadura"}');
+ ('10101010-1010-1010-1010-101010101010','bodsold@taller.local','{"nombre_completo":"Bruno Bodega Soldadura"}'),
+ ('10301030-1030-1030-1030-103010301030','rrhh@taller.local','{"nombre_completo":"Rita Recursos Humanos"}');
 update usuarios set taller = 'soldadura' where correo = 'lider@taller.local';
 update usuarios set proveedor_id = (select id from proveedores order by nombre limit 1) where correo = 'proveedor@taller.local';
 update usuarios set activo = true, rol = case correo when 'admin@taller.local' then 'maestro' when 'jefe@taller.local' then 'supervisor'
-  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' when 'lider@taller.local' then 'lider_taller' when 'gerente@taller.local' then 'gerente' when 'ventas@taller.local' then 'ventas' when 'coordinador@taller.local' then 'coordinador_flota' when 'operador@taller.local' then 'operador_montacargas' when 'supmc@taller.local' then 'supervisor_montacargas' when 'jefemc@taller.local' then 'jefe_montacargas' when 'analista@taller.local' then 'analista' when 'solumar@taller.local' then 'solumar' when 'bodsold@taller.local' then 'bodega_soldadura' else 'bodega' end;
+  when 'tecnico@taller.local' then 'tecnico' when 'compras@taller.local' then 'compras' when 'control@taller.local' then 'controlista' when 'proveedor@taller.local' then 'proveedor' when 'lider@taller.local' then 'lider_taller' when 'gerente@taller.local' then 'gerente' when 'ventas@taller.local' then 'ventas' when 'coordinador@taller.local' then 'coordinador_flota' when 'operador@taller.local' then 'operador_montacargas' when 'supmc@taller.local' then 'supervisor_montacargas' when 'jefemc@taller.local' then 'jefe_montacargas' when 'analista@taller.local' then 'analista' when 'solumar@taller.local' then 'solumar' when 'bodsold@taller.local' then 'bodega_soldadura' when 'rrhh@taller.local' then 'rrhh' else 'bodega' end;
 -- Desde el 067 montacargas es un permiso por usuario: el supervisor de pruebas lo tiene dado (las pruebas 061/064 lo usan; la 067 se lo quita)
 update usuarios set permisos_extra = array_append(permisos_extra, 'montacargas') where correo = 'jefe@taller.local' and not ('montacargas' = any(permisos_extra));
 update tecnicos set usuario_id = '22222222-2222-2222-2222-222222222222' where nombres = 'Carlos Mora';
