@@ -6,9 +6,9 @@ import { fM, fN } from '../lib/inventario'
 import { Cargando, Modal, useToast } from './ui'
 
 type R = any
-const C = { navy: '#0f172a', azul: '#224f69', rojo: '#dc2626', rojoSuave: '#fee2e2', ambar: '#d97706', ambarSuave: '#fef3c7', verde: '#059669', verdeSuave: '#d1fae5',
+export const C = { navy: '#0f172a', azul: '#224f69', rojo: '#dc2626', rojoSuave: '#fee2e2', ambar: '#d97706', ambarSuave: '#fef3c7', verde: '#059669', verdeSuave: '#d1fae5',
   gris: '#64748b', grisClaro: '#e2e8f0', fondo: '#f1f5f9', blanco: '#ffffff', texto: '#0f172a' }
-const F = 'Inter, "Segoe UI", Arial, sans-serif'
+export const F = 'Inter, "Segoe UI", Arial, sans-serif'
 const ANCHO = 1500
 
 /** Datos que entran al reporte (las unidades paradas en este momento). */
@@ -17,7 +17,7 @@ export interface DatosReporteParados { paradas: R[]; entran: number; salen: numb
 const semaforo = (p: R) => p.atraso > 0 ? C.rojo : p.atraso >= -1 ? C.ambar : C.verde
 
 /** Parte el texto en líneas que caben en el ancho; si sobra, la última termina en “…”. */
-function cortar(ctx: CanvasRenderingContext2D, t: string, ancho: number, lineas: number): string[] {
+export function cortar(ctx: CanvasRenderingContext2D, t: string, ancho: number, lineas: number): string[] {
   const palabras = (t || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); const out: string[] = []; let l = ''; let sobra = false
   for (const w of palabras) {
     const prueba = l ? l + ' ' + w : w
@@ -32,16 +32,16 @@ function cortar(ctx: CanvasRenderingContext2D, t: string, ancho: number, lineas:
   return out
 }
 
-function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno: string, borde?: string) {
+export function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno: string, borde?: string) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath()
   ctx.fillStyle = relleno; ctx.fill(); if (borde) { ctx.strokeStyle = borde; ctx.lineWidth = 1; ctx.stroke() }
 }
 
-function texto(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, tam: number, color = C.texto, peso = 400, alin: CanvasTextAlign = 'left') {
+export function texto(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, tam: number, color = C.texto, peso = 400, alin: CanvasTextAlign = 'left') {
   ctx.font = `${peso} ${tam}px ${F}`; ctx.fillStyle = color; ctx.textAlign = alin; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x, y)
 }
 
-async function cargarLogo(): Promise<HTMLImageElement | null> {
+export async function cargarLogo(): Promise<HTMLImageElement | null> {
   return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = (import.meta.env.BASE_URL || '/') + 'logo-blanco.png' })
 }
 

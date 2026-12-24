@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-24', titulo: 'Producción de técnicos como imagen para WhatsApp',
+    anadido: ['Tableros → Producción por técnico: botón “Imagen para WhatsApp” con el promedio del taller, cuántos están en verde, amarillo y rojo, y cada técnico con su barra de color, ordenados de mejor a peor.'] },
   { fecha: '2026-12-24', titulo: 'Pantallas que descansan y vigilante de la base',
     anadido: ['Vigilante: cada 5 minutos GitHub revisa que la base de datos responda; si no responde, avisa por correo.', 'Mensajes, Solicitudes de flota, Tablero del día, avisos y chat se actualizan al instante cuando uno vuelve a mirarlos.'],
     quitado: ['Las consultas automáticas de las pantallas que quedan abiertas pero escondidas (otra pestaña, celular con la pantalla apagada): antes consultaban la base todo el día.'] },

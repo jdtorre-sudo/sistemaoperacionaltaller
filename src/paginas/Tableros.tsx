@@ -14,6 +14,7 @@ import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 import { CtxInventario } from './Inventarios'
 import Resumen from './inventario/Resumen'
 import { HistorialTecnico, ProduccionTecnico } from './Produccion'
+import ReporteProduccion from '../components/ReporteProduccion'
 import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
 import { Leyenda, Personita, RejillaPersonas, colorSemaforo, useFotosPerfil } from '../components/Personitas'
 
@@ -148,6 +149,7 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
   const [tec, setTec] = useState('')
   const [vista, setVista] = useState<'prod' | 'hist'>('prod')
   const [comoTabla, setComoTabla] = useState(false)
+  const [imagen, setImagen] = useState(false)
   const { fotos } = useFotosPerfil((filas || []).map(f => f.tecnico_id))
   const verde = Number(cat.config.semaforo_utilizacion_verde || 85), amarillo = Number(cat.config.semaforo_utilizacion_amarillo || 70)
   const ex = useExport('Producción por técnico', `produccion_tecnicos_${per.desde}`)
@@ -162,6 +164,7 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <Leyenda items={[['verde', `Está bien (desde ${verde} %)`], ['amarillo', `Debe mejorar (${amarillo} a ${verde} %)`], ['rojo', `Está mal (menos de ${amarillo} %)`], ['gris', 'Sin asistencia']]} />
           <span className="flex-1" />
+          <button type="button" className="btn-rojo !py-1 text-xs" data-imagen-produccion disabled={!filas.length} onClick={() => setImagen(true)}><i className="fa-brands fa-whatsapp" />Imagen para WhatsApp</button>
           <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
         </div>
         {comoTabla ? <Tabla s={sec()[0]} render={(f, i) => f.map((c, j) => j === 1 ? <button key={j} type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setTec(filas[i].tecnico_id)}>{c as string}</button> : j === 6 ? (c === '' ? '—' : fN(c as number, 1) + '%') : typeof c === 'number' ? fN(c, j >= 7 ? 0 : 2) : String(c))} />
@@ -175,6 +178,7 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
         <div className="w-64"><Autocompletar etiqueta="Técnico" vacio="— Elija un técnico —" valor={tec} onChange={setTec} opciones={opcionesPersonas(cat.tecnicos)} /></div>
         {tec && <div className="flex gap-1">{([['prod', 'Producción'], ['hist', 'Historial']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setVista(k)} className={'py-1 px-2.5 border rounded-lg text-[11px] font-bold ' + (vista === k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white')}>{n}</button>)}</div>}
       </div>
+      {imagen && filas && <ReporteProduccion datos={{ filas, periodo: per.label, verde, amarillo }} onCerrar={() => setImagen(false)} />}
       {tec && (vista === 'prod' ? <ProduccionTecnico key={tec} tecnicoId={tec} corte={corte} /> : <HistorialTecnico key={tec} tecnicoId={tec} corte={corte} />)}
     </div>
   )

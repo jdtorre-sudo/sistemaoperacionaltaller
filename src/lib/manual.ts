@@ -504,8 +504,8 @@ export const MANUAL: Grupo[] = [
     { id: 'produccion_semaforo', titulo: 'Producción por técnico con semáforo', icono: 'fa-traffic-light', roles: ['supervisor', 'maestro', 'gerente'], ruta: '/tableros',
       para: 'Ver de un vistazo cómo rinde cada técnico en el período, con su foto y un color.',
       flujo: ['Verde: está bien', 'Amarillo: debe mejorar', 'Rojo: está mal', 'Gris: sin asistencia'],
-      pasos: ['Tableros y reportes → Producción por técnico → elija el período.', 'Cada técnico es una personita con su % de utilización (horas estándar ÷ horas presentes).', 'Tóquela para ver su producción e historial, o escriba su código o nombre en «Ver el detalle de».', 'Ver como tabla: la lista de siempre; Excel y PDF igual que antes.'],
-      ojo: ['Los límites se cambian en Parámetros: semaforo_utilizacion_verde (85 %) y semaforo_utilizacion_amarillo (70 %).', 'En Gestión de personal → Horas y utilización se ve igual.'] }
+      pasos: ['Tableros y reportes → Producción por técnico → elija el período.', 'Cada técnico es una personita con su % de utilización (horas estándar ÷ horas presentes).', 'Tóquela para ver su producción e historial, o escriba su código o nombre en «Ver el detalle de».', 'Ver como tabla: la lista de siempre; Excel y PDF igual que antes.', 'Para mandarlo por WhatsApp: botón rojo Imagen para WhatsApp. En el celular toque Compartir y elija WhatsApp; en la PC toque Copiar imagen y péguela en WhatsApp Web (Ctrl+V), o Descargar.'],
+      ojo: ['La imagen ordena a los técnicos de mejor a peor dentro de cada taller (mecánica, soldadura) y deja al final, en una línea, a los que no tuvieron asistencia.', 'Los límites se cambian en Parámetros: semaforo_utilizacion_verde (85 %) y semaforo_utilizacion_amarillo (70 %).', 'En Gestión de personal → Horas y utilización se ve igual.'] }
   ] }
 ]
 
