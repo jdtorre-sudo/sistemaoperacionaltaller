@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-25', sql: '110', titulo: 'Producción en 2 imágenes: Mecánica y Soldadura',
+    anadido: ['Una imagen por taller, con sus carros atendidos y trabajos terminados.', 'La imagen es más ancha y el nombre de cada técnico sale completo.', 'En “No trabajaron en el período” se ve el motivo: vacaciones, enfermo, día libre, permiso o falta.'],
+    quitado: ['La imagen única con los dos talleres juntos.'] },
   { fecha: '2026-12-24', sql: '109', titulo: 'Imagen de producción con carros y trabajos',
     anadido: ['Arriba de la imagen: carros atendidos y trabajos terminados por el taller en el período.', 'Junto a cada técnico: cuántos trabajos terminó y en cuántos carros.'],
     quitado: ['Los cuadros Bien / Debe mejorar / Bajo de la imagen.'] },

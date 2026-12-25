@@ -178,7 +178,7 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
         <div className="w-64"><Autocompletar etiqueta="Técnico" vacio="— Elija un técnico —" valor={tec} onChange={setTec} opciones={opcionesPersonas(cat.tecnicos)} /></div>
         {tec && <div className="flex gap-1">{([['prod', 'Producción'], ['hist', 'Historial']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setVista(k)} className={'py-1 px-2.5 border rounded-lg text-[11px] font-bold ' + (vista === k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white')}>{n}</button>)}</div>}
       </div>
-      {imagen && filas && <ReporteProduccion datos={{ filas, periodo: per.label, verde, amarillo, conteos: null }} desde={per.desde} hasta={per.hasta} onCerrar={() => setImagen(false)} />}
+      {imagen && filas && <ReporteProduccion datos={{ filas, periodo: per.label, verde, amarillo }} desde={per.desde} hasta={per.hasta} onCerrar={() => setImagen(false)} />}
       {tec && (vista === 'prod' ? <ProduccionTecnico key={tec} tecnicoId={tec} corte={corte} /> : <HistorialTecnico key={tec} tecnicoId={tec} corte={corte} />)}
     </div>
   )
