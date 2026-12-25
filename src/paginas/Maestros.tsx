@@ -10,6 +10,7 @@ import Listas from './Listas'
 import Parametros from './Parametros'
 import Exportacion from './Exportacion'
 import PlanesPreventivos from './PlanesPreventivos'
+import ImportarInnova from './ImportarInnova'
 
 interface Pestana { k: string; n: string; icono: string; grupo: string; c: () => JSX.Element; ver?: (tiene: (p: Permiso) => boolean, maestro: boolean) => boolean }
 
@@ -37,7 +38,8 @@ const PESTANAS: Pestana[] = [
   { k: 'listas', n: 'Listas', icono: 'fa-list-ul', grupo: 'Otros', c: Listas },
   { k: 'checklist', n: 'Checklist de accesorios', icono: 'fa-clipboard-check', grupo: 'Otros', c: ItemsChecklist },
   { k: 'parametros', n: 'Parámetros y clave', icono: 'fa-sliders', grupo: 'Otros', c: Parametros, ver: (_, m) => m },
-  { k: 'exportacion', n: 'Exportación y bitácora', icono: 'fa-file-export', grupo: 'Otros', c: Exportacion, ver: (_, m) => m }
+  { k: 'exportacion', n: 'Exportación y bitácora', icono: 'fa-file-export', grupo: 'Otros', c: Exportacion, ver: (_, m) => m },
+  { k: 'innova', n: 'Importar OT del Innova', icono: 'fa-file-import', grupo: 'Otros', c: ImportarInnova, ver: (_, m) => m }
 ]
 
 /** Módulo Maestros: catálogos, técnicos, vehículos y parámetros (sección 7). */

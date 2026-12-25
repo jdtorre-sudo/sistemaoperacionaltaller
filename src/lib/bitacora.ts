@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-25', sql: '111', titulo: 'Importar OT cerradas del Innova',
+    anadido: ['Maestros → Importar OT del Innova: se sube el Excel de trabajos del Innova, se ve una vista previa y se importan las OT cerradas como entregadas (número INN- y la orden del Innova), con su fecha de cierre, trabajos, horas nominales y técnicos.', 'Los trabajos se asocian al tempario por código o por nombre; los que no tienen igual se guardan tal cual en la cápsula oculta «Histórico Innova».', 'Se elige una sola vez qué técnico del sistema es cada código del Innova y el sistema lo recuerda.', 'Subir el mismo archivo otra vez no duplica nada.'] },
   { fecha: '2026-12-25', sql: '110', titulo: 'Producción en 2 imágenes: Mecánica y Soldadura',
     anadido: ['Una imagen por taller, con sus carros atendidos y trabajos terminados.', 'La imagen es más ancha y el nombre de cada técnico sale completo.', 'En “No trabajaron en el período” se ve el motivo: vacaciones, enfermo, día libre, permiso o falta.'],
     quitado: ['La imagen única con los dos talleres juntos.'] },
