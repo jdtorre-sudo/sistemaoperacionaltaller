@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', sql: '112', titulo: 'Inventario visual y plan de compra del mes',
+    anadido: ['Inventarios → Saldo actual → vista Visual: los fluidos se ven como tanques que suben con los ingresos y bajan con las salidas (solos, cada 30 segundos), con su capacidad real; los filtros (por tipo), baterías y motores de arranque como dibujos con el stock debajo.', 'Botón Clasificar artículos para corregir lo que el sistema clasificó por el nombre y poner la capacidad de cada tanque.', 'Compras → Plan de compra del mes: compra solo los aceites y filtros que piden los cambios pronosticados del mes, con un stock de seguridad, comparado con lo que antes se compraba por mes. Se guarda, lo aprueba el maestro o el gerente y arma la solicitud de compra.'] },
   { fecha: '2026-12-25', sql: '111', titulo: 'Importar OT cerradas del Innova',
     anadido: ['Maestros → Importar OT del Innova: se sube el Excel de trabajos del Innova, se ve una vista previa y se importan las OT cerradas como entregadas (número INN- y la orden del Innova), con su fecha de cierre, trabajos, horas nominales y técnicos.', 'Los trabajos se asocian al tempario por código o por nombre; los que no tienen igual se guardan tal cual en la cápsula oculta «Histórico Innova».', 'Se elige una sola vez qué técnico del sistema es cada código del Innova y el sistema lo recuerda.', 'Subir el mismo archivo otra vez no duplica nada.'] },
   { fecha: '2026-12-25', sql: '110', titulo: 'Producción en 2 imágenes: Mecánica y Soldadura',

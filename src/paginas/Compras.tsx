@@ -13,12 +13,13 @@ import { supabase } from '../lib/supabase'
 import { useFiltroUrl } from '../lib/navegacion'
 import CajaChica from './CajaChica'
 import AnalisisCompras from './AnalisisCompras'
+import PlanCompra from './PlanCompra'
 import SelectorProveedor from '../components/SelectorProveedor'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
 import { BarraH, BotonesExportar, usePeriodo } from '../components/Tableros'
 
 type R = any
-const PESTANAS = [{ k: 'solicitudes', n: 'Solicitudes', icono: 'fa-cart-shopping' }, { k: 'analisis', n: 'Análisis: cuánto comprar', icono: 'fa-chart-line' }, { k: 'proformas', n: 'Proformas de proveedores', icono: 'fa-file-invoice' },
+const PESTANAS = [{ k: 'solicitudes', n: 'Solicitudes', icono: 'fa-cart-shopping' }, { k: 'analisis', n: 'Análisis: cuánto comprar', icono: 'fa-chart-line' }, { k: 'plan', n: 'Plan de compra del mes', icono: 'fa-calendar-check' }, { k: 'proformas', n: 'Proformas de proveedores', icono: 'fa-file-invoice' },
   { k: 'por_facturar', n: 'Pendiente por facturar', icono: 'fa-file-invoice-dollar' }, { k: 'caja', n: 'Caja chica', icono: 'fa-cash-register' }, { k: 'indicadores', n: 'Indicadores', icono: 'fa-chart-pie' }]
 const FILTROS: [string, string][] = [['abiertas', 'Abiertas'], ['por_aprobar', 'Por aprobar'], ['cotizar', 'Por cotizar'], ['recibir', 'Por recibir'], ['facturar', 'Falta factura'], ['cerradas', 'Cerradas'], ['todas', 'Todas']]
 const filtrar = (c: Compra, f: string) => f === 'todas' ? true : f === 'cerradas' ? ['recibido', 'facturado'].includes(c.estado)
@@ -41,14 +42,14 @@ export default function Compras() {
   const P = usePermisosCompra()
   if (!P.compras && !P.jefe && !P.bodega && !P.bodegaSoldadura) return <Aviso tipo="alerta">Compras es para la persona de compras, los jefes y bodega.</Aviso>
   const actual = PESTANAS.find(p => p.k === (pestana || 'solicitudes'))
-  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe) || (P.soloSoldadura && actual.k !== 'solicitudes') || (!['solicitudes', 'indicadores', 'analisis'].includes(actual.k) && !P.facturacion)) return <Navigate to="/compras" replace />
+  if (!actual || (actual.k === 'indicadores' && !P.compras && !P.jefe) || (P.soloSoldadura && actual.k !== 'solicitudes') || (!['solicitudes', 'indicadores', 'analisis', 'plan'].includes(actual.k) && !P.facturacion)) return <Navigate to="/compras" replace />
   return (
     <section className="space-y-5">
       <TituloSeccion icono="fa-cart-shopping" titulo="Compras" subtitulo={`Solicitud → cotizaciones → aprobación (hasta $500 compras; más, el maestro) → OC de Alpwin → recepción (entra sola al kardex) → factura.`} />
       {(P.compras || P.jefe || P.bodega) && !P.soloSoldadura && <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex flex-nowrap sm:flex-wrap gap-1 w-fit max-w-full overflow-x-auto custom-scrollbar">
-        {PESTANAS.filter(p => P.facturacion || ['solicitudes', 'analisis'].includes(p.k) || (p.k === 'indicadores' && (P.compras || P.jefe))).map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
+        {PESTANAS.filter(p => P.facturacion || ['solicitudes', 'analisis', 'plan'].includes(p.k) || (p.k === 'indicadores' && (P.compras || P.jefe))).map(p => <button key={p.k} onClick={() => nav(p.k === 'solicitudes' ? '/compras' : `/compras/${p.k}`)} className={'py-2 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ' + (p.k === actual.k ? 'bg-industrial-navy text-white shadow-md' : 'text-slate-600 hover:bg-white')}><i className={`fa-solid ${p.icono}`} />{p.n}</button>)}
       </div>}
-      {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'analisis' ? <AnalisisCompras /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : actual.k === 'caja' ? <CajaChica /> : <Indicadores />}
+      {actual.k === 'solicitudes' ? <Lista /> : actual.k === 'analisis' ? <AnalisisCompras /> : actual.k === 'plan' ? <PlanCompra /> : actual.k === 'proformas' ? <Proformas /> : actual.k === 'por_facturar' ? <PorFacturar /> : actual.k === 'caja' ? <CajaChica /> : <Indicadores />}
     </section>
   )
 }

@@ -52,7 +52,7 @@ export function calcular(a: ArticuloAnalisis, p: ParamAnalisis, prev = 0): Calcu
 }
 
 export interface Demanda {
-  porArticulo: Map<string, { cantidad: number; unidades: Set<string>; cambios: number; codigo: string | null; nombre: string | null; componente: string }>
+  porArticulo: Map<string, { cantidad: number; unidades: Set<string>; cambios: number; codigo: string | null; nombre: string | null; componente: string; tipo?: string }>
   sinArticulo: { componente: string; especificacion: string | null; unidad: string; cantidad: number; unidades: string[] }[]
   servicios: { codigo: string; sistema: string; fecha: string | null; estado: string; items: string[]; veces: number }[]
   sinFicha: string[]
@@ -71,9 +71,11 @@ export function vecesEnHorizonte(r: any, modo: string, hoy: string, hasta: strin
   return Math.min(12, 1 + Math.floor(diffDays(primero < hoy ? hoy : primero, hasta) / periodo))
 }
 
-/** Lo que piden los mantenimientos vencidos o que se proyectan dentro del horizonte (días). */
-export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: number): Demanda {
+/** Lo que piden los mantenimientos vencidos o que se proyectan dentro del horizonte (días).
+ *  112: con «desde» (posterior a hoy) cuenta solo los cambios entre esa fecha y el fin del horizonte (los vencidos quedan antes). */
+export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: number, desde?: string): Demanda {
   const D = prevData(F), hoy = hoyISO(), hasta = addDays(hoy, horizonte)
+  const corte = desde && desde > hoy ? addDays(desde, -1) : null
   const porVeh = new Map<string, ItemFicha[]>()
   for (const f of fichas) { if (f.fuera_cuadrilla) continue; const k = norm(f.codigo); const a = porVeh.get(k) || []; a.push(f); porVeh.set(k, a) }
   const fuera = new Set(fichas.filter(f => f.fuera_cuadrilla).map(f => norm(f.codigo)))
@@ -85,15 +87,15 @@ export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: numbe
     if (s.modo === 'falla') continue
     for (const r of D.mat[s.id] || []) {
       if (r.estadoVeh !== 'Activo' || fuera.has(norm(r.codigo))) continue
-      const veces = vecesEnHorizonte(r, s.modo, hoy, hasta)
-      if (!veces) continue
+      const veces = vecesEnHorizonte(r, s.modo, hoy, hasta) - (corte ? vecesEnHorizonte(r, s.modo, hoy, corte) : 0)
+      if (veces <= 0) continue
       const items = (porVeh.get(norm(r.codigo)) || []).filter(i => i.sistema === s.id && Number(i.cantidad) !== 0)
       if (!items.length) { if (sistemas.has(s.id) || s.id === 'aceite') sinFicha.add(r.codigo); continue }
       out.servicios.push({ codigo: r.codigo, sistema: s.n, fecha: r.estado === 'VENCIDO' ? null : r.fechaProy || null, estado: r.estado, items: items.map(i => i.componente), veces })
       for (const i of items) {
         if (i.articulo_id) {
           const q = Number(i.cantidad_articulo ?? i.cantidad ?? 0) * veces
-          const e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>(), cambios: 0, codigo: i.articulo_codigo, nombre: i.articulo_nombre, componente: i.componente }
+          const e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>(), cambios: 0, codigo: i.articulo_codigo, nombre: i.articulo_nombre, componente: i.componente, tipo: i.tipo }
           e.cantidad += q; e.cambios += veces; e.unidades.add(r.codigo); out.porArticulo.set(i.articulo_id, e)
         } else {
           const k = i.componente + '|' + (i.especificacion || ''), e = sinArt.get(k) || { componente: i.componente, especificacion: i.especificacion, unidad: i.unidad, cantidad: 0, unidades: [], set: new Set<string>() }
