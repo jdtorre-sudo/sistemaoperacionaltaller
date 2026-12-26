@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'El Hunter del costo por km alimenta el Registro de componentes', sql: '115',
+    anadido: ['Los km de Hunter que se cargan en el tablero Costo de mantenimiento vs km pasan solos al Registro de componentes: ya no hay que adjuntar el mismo archivo dos veces.', 'Solo pasan los carros que existen en Maestros → Vehículos; no crea carros nuevos.'] },
   { fecha: '2026-12-26', titulo: 'Estados Inhabilitado, Dado de baja y Vendido', sql: '114',
     anadido: ['Tres estados nuevos para las unidades: Inhabilitado, Dado de baja y Vendido (Maestros → Vehículos → Estado), con su tarjeta en Flota.', 'Esos tres solo los cambia una persona: abrir o liberar parados, la cuadrilla o asignar chofer ya no los cambian solos.', 'No entran al pronóstico de cambios ni al plan de compra. Dadas de baja y vendidas no salen para OT nuevas ni en «Todos» del Registro de componentes (tienen su filtro).'] },
   { fecha: '2026-12-26', titulo: 'Parados en rojo en el Registro de componentes',

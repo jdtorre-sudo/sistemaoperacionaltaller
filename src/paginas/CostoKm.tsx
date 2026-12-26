@@ -29,6 +29,29 @@ export async function guardarCostoKm(datos: unknown) {
   const texto = JSON.stringify(datos)
   const { error } = await supabase.rpc('costo_km_guardar', { p_datos_gz: await comprimir(texto), p_bytes: texto.length })
   if (error) throw error
+  void pasarKmAlKardex(datos)
+}
+
+/** 115: los km de Hunter del tablero ({"AAAA-MM-DD": {"DC001": km}}) pasan al Registro de componentes (recorrido_hunter).
+ *  Se mandan los días que el registro todavía no tiene y los últimos 60 días del tablero (por si se volvieron a cargar).
+ *  Si la base aún no tiene el 115, o falla, no molesta: el tablero se guarda igual. */
+export async function pasarKmAlKardex(datos: unknown): Promise<number> {
+  try {
+    const km = (datos as any)?.km as Record<string, Record<string, number>> | undefined
+    const dias = km ? Object.keys(km).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort() : []
+    if (!dias.length) return 0
+    const r = await supabase.rpc('fechas_recorrido_hunter'); if (r.error) return 0
+    const ya = new Set(((r.data as string[]) || []).map(f => String(f).slice(0, 10)))
+    const desde = dias[Math.max(0, dias.length - 60)]
+    const mandar = dias.filter(f => !ya.has(f) || f >= desde)
+    let n = 0
+    for (let i = 0; i < mandar.length; i += 60) {
+      const lote = Object.fromEntries(mandar.slice(i, i + 60).map(f => [f, km![f]]))
+      const x = await supabase.rpc('cargar_recorrido_tablero', { p_dias: lote }); if (x.error) break
+      n += Number((x.data as any)?.dias || 0)
+    }
+    return n
+  } catch { return 0 }
 }
 
 /** Saca los datos de un HTML del tablero guardado con "Guardar HTML con datos" (o de un respaldo .json). */
@@ -129,7 +152,9 @@ export default function CostoKm() {
   useEffect(() => {
     // El tablero (en el iframe) llama a estas dos funciones de la página que lo contiene
     ;(window as any).costoKm = {
-      leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); ultimos.current = r?.datos || null; return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
+      leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); ultimos.current = r?.datos || null
+          if (r?.datos && !soloLectura) { try { if (!sessionStorage.getItem('sot_km_tablero')) { sessionStorage.setItem('sot_km_tablero', '1'); void pasarKmAlKardex(r.datos) } } catch { /* */ } }
+          return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
       guardar: async (d: unknown) => { if (soloLectura) throw new Error('Solo lectura'); await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) },
       codigosInventario,
       soloLectura
