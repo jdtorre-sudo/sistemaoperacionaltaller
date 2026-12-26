@@ -467,6 +467,14 @@ Cambia la forma de comprar: en vez de comprar cada mes la misma plata de aceites
 
 ## 10. Flota, parados, cuadrilla y tablero del día
 
+**Arreglo 116 (el aceite salía en $299.000):**
+- **Causa:** la ficha técnica pide los líquidos en **litros**; la vista `v_ficha_tecnica` rellenaba *cantidad en unidad del kardex* con esos litros cuando no se había llenado. Si el kardex lleva el aceite en galones o tanques, cada litro se contaba como un galón o un tanque.
+- **Ahora:** la vista dice si la cantidad del kardex se llenó (`cantidad_articulo_llena`). Si no, el plan convierte por el **nombre del artículo**: TANQUE/CANECA/55 GAL → ÷ 208,2; BALDE/CUBETA/5 GAL → ÷ 18,93; GALÓN/GL → ÷ 3,785; CUARTO/QT → ÷ 0,946; LITRO/LT → igual. Si el nombre no lo dice, se toma 1 a 1 y la línea avisa «No sé en qué unidad…».
+- **Precio:** primero el **costo del kardex** (misma unidad que las cantidades); la última cotización solo si no hay costo (la cotización puede ser por otra presentación).
+- **Control:** una línea que pide más de **3 veces** lo que sale por mes se marca en rojo («Revise»).
+- **Muy vencidos:** un cambio atrasado más de un intervalo completo (km: faltan < −intervalo; tiempo: más de un periodo) no se cuenta en el plan y sale en un aviso: casi siempre falta registrar el último cambio.
+- **Sistemas que entran:** los componentes de la ficha ligados a un sistema de la cuadrilla: *aceite de motor* (aceite, filtros de aceite, combustible, aire y separador) y *caja y corona* (aceite de caja y de diferencial). Hidráulico, refrigerante y filtro secante no tienen sistema todavía; baterías y arranques quedan fuera (decisión del dueño, 112).
+
 ### 10.1 Estados de la unidad
 
 | Estado | Significa | Cómo llega |
@@ -1004,6 +1012,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 116 | **Plan de compra: arreglo del precio del aceite** (salía $299.000): la ficha pide litros y el kardex lleva galones o tanques; ahora se convierte por el nombre del artículo, se usa el costo del kardex, se marcan líneas fuera de lo normal y no se cuentan los muy vencidos. SQL `116_plan_compra_unidades.sql`. |
 | 115 | **El Hunter del tablero de costo por km alimenta el Registro de componentes**: pregunta del dueño «yo adjunto el Hunter en el costo por km, ¿no puedes usar ese mismo dato?». Al guardar el tablero, sus km pasan solos a los km diarios del kardex, solo de unidades existentes. SQL `115_km_hunter_desde_costo_km.sql`. |
 | 114 | **Estados Inhabilitado, Dado de baja y Vendido** para las unidades: los pone una persona en Maestros → Vehículos y lo automático no los cambia; no entran al pronóstico ni al plan de compra; baja y vendido no salen para OT nuevas. SQL `114_estados_inhabilitado_baja_vendido.sql`. |
 | 113 | **Parados en rojo en el Registro de componentes**: las unidades con parada abierta o estado parado del sistema de flota salen en rojo con la etiqueta PARADO y sus días, en la Matriz y en Flota y km, con tarjeta y botón *Parados*: no tienen recorrido y así se diferencian. Sin SQL. |

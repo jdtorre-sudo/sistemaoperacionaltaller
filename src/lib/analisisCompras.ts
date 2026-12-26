@@ -52,10 +52,26 @@ export function calcular(a: ArticuloAnalisis, p: ParamAnalisis, prev = 0): Calcu
 }
 
 export interface Demanda {
-  porArticulo: Map<string, { cantidad: number; unidades: Set<string>; cambios: number; codigo: string | null; nombre: string | null; componente: string; tipo?: string }>
+  porArticulo: Map<string, { cantidad: number; unidades: Set<string>; cambios: number; codigo: string | null; nombre: string | null; componente: string; tipo?: string; conversion?: string | null; sinConfirmar?: boolean }>
   sinArticulo: { componente: string; especificacion: string | null; unidad: string; cantidad: number; unidades: string[] }[]
   servicios: { codigo: string; sistema: string; fecha: string | null; estado: string; items: string[]; veces: number }[]
   sinFicha: string[]
+  /** 116: vencidos por más de un intervalo completo (casi siempre falta registrar el último cambio): no se cuentan si se pide. */
+  muyVencidos?: { codigo: string; sistema: string }[]
+}
+
+/** 116: la ficha técnica pide los líquidos en litros; el kardex puede llevarlos en galones, baldes o tanques.
+ *  Si en la ficha no se llenó «cantidad en unidad del kardex», se convierte por el nombre del artículo. */
+export function factorUnidad(unidadFicha: string | null | undefined, nombreArticulo: string | null | undefined): { factor: number; texto: string | null; seguro: boolean } {
+  const u = norm(unidadFicha || '')
+  if (!/^(L|LT|LTS|LITRO|LITROS)$/.test(u)) return { factor: 1, texto: null, seguro: true }
+  const n = ' ' + norm(nombreArticulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9.]+/g, ' ') + ' '
+  if (/ (TANQUE|TANQ|CANECA|TAMBOR|BARRIL|TQ) | 55 ?GL| 55 ?GAL/.test(n)) return { factor: 1 / 208.2, texto: 'litros → tanques de 55 gal', seguro: true }
+  if (/ (BALDE|CUBETA|PAIL|CANECA 5) | 5 ?GL | 5 ?GAL/.test(n)) return { factor: 1 / 18.93, texto: 'litros → baldes de 5 gal', seguro: true }
+  if (/ (GALON|GALONES|GAL|GL|GLN) /.test(n)) return { factor: 1 / 3.785, texto: 'litros → galones', seguro: true }
+  if (/ (CUARTO|QT|QUART) /.test(n)) return { factor: 1 / 0.946, texto: 'litros → cuartos', seguro: true }
+  if (/ (LITRO|LITROS|LT|LTS|L) /.test(n)) return { factor: 1, texto: null, seguro: true }
+  return { factor: 1, texto: null, seguro: false }
 }
 
 /**
@@ -73,13 +89,13 @@ export function vecesEnHorizonte(r: any, modo: string, hoy: string, hasta: strin
 
 /** Lo que piden los mantenimientos vencidos o que se proyectan dentro del horizonte (días).
  *  112: con «desde» (posterior a hoy) cuenta solo los cambios entre esa fecha y el fin del horizonte (los vencidos quedan antes). */
-export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: number, desde?: string): Demanda {
+export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: number, desde?: string, opc?: { sinMuyVencidos?: boolean }): Demanda {
   const D = prevData(F), hoy = hoyISO(), hasta = addDays(hoy, horizonte)
   const corte = desde && desde > hoy ? addDays(desde, -1) : null
   const porVeh = new Map<string, ItemFicha[]>()
   for (const f of fichas) { if (f.fuera_cuadrilla) continue; const k = norm(f.codigo); const a = porVeh.get(k) || []; a.push(f); porVeh.set(k, a) }
   const fuera = new Set(fichas.filter(f => f.fuera_cuadrilla).map(f => norm(f.codigo)))
-  const out: Demanda = { porArticulo: new Map(), sinArticulo: [], servicios: [], sinFicha: [] }
+  const out: Demanda = { porArticulo: new Map(), sinArticulo: [], servicios: [], sinFicha: [], muyVencidos: [] }
   const sinArt = new Map<string, Demanda['sinArticulo'][number] & { set: Set<string> }>()
   const sinFicha = new Set<string>()
   const sistemas = new Set(fichas.map(f => f.sistema).filter(Boolean) as string[])
@@ -89,13 +105,22 @@ export function demandaPreventiva(F: Foto, fichas: ItemFicha[], horizonte: numbe
       if (r.estadoVeh !== 'Activo' || fuera.has(norm(r.codigo))) continue
       const veces = vecesEnHorizonte(r, s.modo, hoy, hasta) - (corte ? vecesEnHorizonte(r, s.modo, hoy, corte) : 0)
       if (veces <= 0) continue
+      if (opc?.sinMuyVencidos && r.estado === 'VENCIDO') {
+        const periodo = s.modo === 'km' ? r.intv : r.fechaUlt && r.fechaProy ? diffDays(r.fechaUlt, r.fechaProy) : 0
+        const atraso = s.modo === 'km' ? (r.faltan != null ? -r.faltan : 0) : (r.fechaProy ? diffDays(r.fechaProy, hoy) : 0)
+        if (periodo > 0 && atraso > periodo) { out.muyVencidos!.push({ codigo: r.codigo, sistema: s.n }); continue }
+      }
       const items = (porVeh.get(norm(r.codigo)) || []).filter(i => i.sistema === s.id && Number(i.cantidad) !== 0)
       if (!items.length) { if (sistemas.has(s.id) || s.id === 'aceite') sinFicha.add(r.codigo); continue }
       out.servicios.push({ codigo: r.codigo, sistema: s.n, fecha: r.estado === 'VENCIDO' ? null : r.fechaProy || null, estado: r.estado, items: items.map(i => i.componente), veces })
       for (const i of items) {
         if (i.articulo_id) {
-          const q = Number(i.cantidad_articulo ?? i.cantidad ?? 0) * veces
-          const e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>(), cambios: 0, codigo: i.articulo_codigo, nombre: i.articulo_nombre, componente: i.componente, tipo: i.tipo }
+          const llena = i.cantidad_articulo_llena ?? (i.cantidad_articulo != null && Number(i.cantidad_articulo) !== Number(i.cantidad))
+          const fu = llena ? { factor: 1, texto: null, seguro: true } : factorUnidad(i.unidad, i.articulo_nombre)
+          const q = (llena ? Number(i.cantidad_articulo) : Number(i.cantidad ?? i.cantidad_articulo ?? 0) * fu.factor) * veces
+          const e = out.porArticulo.get(i.articulo_id) || { cantidad: 0, unidades: new Set<string>(), cambios: 0, codigo: i.articulo_codigo, nombre: i.articulo_nombre, componente: i.componente, tipo: i.tipo, conversion: null, sinConfirmar: false }
+          if (fu.texto) e.conversion = fu.texto
+          if (!fu.seguro) e.sinConfirmar = true
           e.cantidad += q; e.cambios += veces; e.unidades.add(r.codigo); out.porArticulo.set(i.articulo_id, e)
         } else {
           const k = i.componente + '|' + (i.especificacion || ''), e = sinArt.get(k) || { componente: i.componente, especificacion: i.especificacion, unidad: i.unidad, cantidad: 0, unidades: [], set: new Set<string>() }

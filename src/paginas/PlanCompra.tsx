@@ -28,6 +28,8 @@ export interface LineaPlan {
   articulo_id: string; codigo: string | null; nombre: string; tipo: 'fluido' | 'filtro'; cambios: number; unidades: number
   antes: number; mes: number; seguridad: number; saldo: number; en_camino: number; sugerido: number; comprar: number
   precio: number | null; valor: number; consumo_mes: number
+  /** 116: conversión de litros de la ficha a la unidad del kardex, o aviso si no se pudo saber la unidad */
+  conversion?: string | null; sinConfirmar?: boolean
 }
 interface Plan { id: string; mes: string; estado: 'borrador' | 'aprobado'; seguridad_pct: number; lineas: LineaPlan[]; total: number; cambios: number; observacion: string | null; aprobado_en: string | null; solicitud_id: string | null; creado_en: string }
 
@@ -78,8 +80,8 @@ export default function PlanCompra() {
     const ini = mes < hoy ? hoy : mes, fin = finMes(mes)
     if (fin < hoy) return null
     const hasta = dias(hoy, fin)
-    const delMes: Demanda = demandaPreventiva(base.F, base.fichas, hasta, ini > hoy ? ini : undefined)
-    const antes: Demanda | null = ini > hoy ? demandaPreventiva(base.F, base.fichas, Math.max(0, dias(hoy, ini) - 1)) : null
+    const delMes: Demanda = demandaPreventiva(base.F, base.fichas, hasta, ini > hoy ? ini : undefined, { sinMuyVencidos: true })
+    const antes: Demanda | null = ini > hoy ? demandaPreventiva(base.F, base.fichas, Math.max(0, dias(hoy, ini) - 1), undefined, { sinMuyVencidos: true }) : null
     return { delMes, antes }
   }, [base, mes])
 
@@ -98,9 +100,11 @@ export default function PlanCompra() {
       const saldo = a?.saldo ?? 0, en_camino = a?.en_camino ?? 0
       const antes = Math.round((b?.cantidad || 0) * 1000) / 1000, delMes = Math.round((m?.cantidad || 0) * 1000) / 1000
       const k = calcularLinea({ saldo, en_camino }, antes, delMes, pct)
-      const precio = a ? (a.precio ?? a.costo) : null
+      // 116: primero el costo del kardex (viene en la misma unidad del kardex); la cotización puede ser por otra presentación
+      const precio = a ? (a.costo != null && a.costo > 0 ? a.costo : a.precio) : null
       out.push({ articulo_id: id, codigo: a?.codigo ?? e.codigo, nombre: a?.nombre || e.nombre || e.componente, tipo, cambios: m?.cambios || 0, unidades: m?.unidades.size || 0,
-        antes, mes: delMes, seguridad: k.seguridad, saldo, en_camino, sugerido: k.sugerido, comprar: k.sugerido, precio, valor: precio ? k.sugerido * precio : 0, consumo_mes: a?.mensual || 0 })
+        antes, mes: delMes, seguridad: k.seguridad, saldo, en_camino, sugerido: k.sugerido, comprar: k.sugerido, precio, valor: precio ? k.sugerido * precio : 0, consumo_mes: a?.mensual || 0,
+        conversion: m?.conversion || b?.conversion || null, sinConfirmar: !!(m?.sinConfirmar || b?.sinConfirmar) })
     }
     return out.sort((x, y) => x.tipo.localeCompare(y.tipo) || y.valor - x.valor || x.nombre.localeCompare(y.nombre))
   }, [base, dem, pct])
@@ -171,7 +175,8 @@ export default function PlanCompra() {
     <div className="space-y-4" data-plan-compra>
       <Aviso tipo="info">
         <b>Comprar lo planificado:</b> el sistema cuenta los cambios de aceite y filtros que les tocan a las unidades en el mes (por kilometraje o tiempo, con la ficha técnica de cada una),
-        les suma un pequeño stock de seguridad y resta lo que hay en bodega y lo ya pedido. Baterías y motores de arranque no entran todavía.
+        les suma un pequeño stock de seguridad y resta lo que hay en bodega y lo ya pedido. Entran el <b>cambio de aceite de motor</b> (aceite y sus filtros) y el de <b>caja y corona</b> (aceite de caja y de diferencial).
+        Hidráulico, refrigerante, filtro secante, baterías y motores de arranque no entran todavía. Los litros de la ficha se pasan a la unidad del kardex (galón, balde o tanque) y el valor usa el costo del kardex.
       </Aviso>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-bold text-slate-600">Mes:</span>
@@ -198,6 +203,9 @@ export default function PlanCompra() {
       </Aviso>}
       {dem && dem.delMes.sinArticulo.length > 0 && <Aviso tipo="alerta">
         <b>Componentes de la ficha sin artículo del kardex</b> (no se pueden comprar desde aquí): {dem.delMes.sinArticulo.map(s => `${s.componente}${s.especificacion ? ' ' + s.especificacion : ''} (${fN(s.cantidad, 2)} ${s.unidad})`).join(', ')}.
+      </Aviso>}
+      {dem && ((dem.antes?.muyVencidos?.length || 0) + (dem.delMes.muyVencidos?.length || 0)) > 0 && <Aviso tipo="info">
+        <b>No se cuentan {new Set([...(dem.antes?.muyVencidos || []), ...(dem.delMes.muyVencidos || [])].map(x => x.codigo + x.sistema)).size} cambios «muy vencidos»</b> (atrasados más de un intervalo completo): casi siempre es que falta registrar el último cambio. Revíselos en Inventarios → Registro de componentes: {[...new Set([...(dem.antes?.muyVencidos || []), ...(dem.delMes.muyVencidos || [])].map(x => `${x.codigo} (${x.sistema})`))].slice(0, 15).join(', ')}{((dem.antes?.muyVencidos?.length || 0) + (dem.delMes.muyVencidos?.length || 0)) > 15 ? '…' : ''}.
       </Aviso>}
       {pasado && <Aviso tipo="info">Es un mes que ya pasó: se muestra el plan guardado y lo que de verdad salió de bodega.</Aviso>}
       {!dem && !guardado && <Aviso tipo="info">No hay plan guardado para {nombreMes(mes)}.</Aviso>}
@@ -226,7 +234,9 @@ export default function PlanCompra() {
               const r = real[l.articulo_id]
               return (
                 <tr key={l.articulo_id} className="border-t border-slate-100 [&>td]:p-2 [&>td]:text-right" data-linea-plan={l.codigo || l.articulo_id}>
-                  <td className="!text-left"><b>{l.nombre}</b><div className="text-slate-400">{l.codigo || 's/c'} · {l.tipo === 'fluido' ? 'fluido' : 'filtro'}</div></td>
+                  <td className="!text-left"><b>{l.nombre}</b><div className="text-slate-400">{l.codigo || 's/c'} · {l.tipo === 'fluido' ? 'fluido' : 'filtro'}{l.conversion && <> · <span className="text-industrial-blue" data-conversion>{l.conversion}</span></>}</div>
+                    {l.sinConfirmar && <div className="text-[10px] text-amber-700 font-bold" data-sin-confirmar>No sé en qué unidad lleva el kardex este artículo: se tomó 1 litro = 1 unidad. Llene «cantidad en unidad del kardex» en la ficha técnica.</div>}
+                    {l.consumo_mes > 0 && l.comprar > 3 * l.consumo_mes && <div className="text-[10px] text-industrial-red font-bold" data-muy-alto>Revise: es {fN(l.comprar / l.consumo_mes, 0)} veces lo que sale por mes</div>}</td>
                   <td>{l.cambios}</td><td>{fN(l.antes)}</td><td>{fN(l.mes)}</td><td>{fN(l.seguridad)}</td>
                   <td className={l.saldo <= 0 ? 'text-industrial-red font-bold' : ''}>{fN(l.saldo)}</td><td>{fN(l.en_camino)}</td>
                   <td>{editable && !pasado

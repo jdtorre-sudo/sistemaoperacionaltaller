@@ -9,6 +9,8 @@ export interface ItemFicha {
   vehiculo_id: string; codigo: string; placa: string | null; marca: string | null; modelo: string | null; ficha_id: string | null
   componente_id: string; componente: string; tipo: string; unidad: string; sistema: string | null; orden: number; origen: 'modelo' | 'vehiculo'
   cantidad: number | null; especificacion: string | null; articulo_id: string | null; articulo_codigo: string | null; articulo_nombre: string | null; cantidad_articulo: number | null
+  /** 116: la ficha trae de verdad la cantidad en unidad del kardex (si no, cantidad_articulo repite los litros) */
+  cantidad_articulo_llena?: boolean
   fuera_cuadrilla?: boolean
 }
 export interface ModeloFicha { marca: string; modelo: string; ficha_id: string | null; observacion: string | null; unidades: number; codigos: string | null; componentes: number; con_excepcion: number }

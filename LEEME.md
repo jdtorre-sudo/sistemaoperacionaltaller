@@ -341,6 +341,7 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/106_menos_escrituras.sql` → **Run** (después del 105: la sincronización automática de flota ya no reescribe las unidades y choferes que no cambiaron; alertas de actas cada 15 min; regla de la cuadrilla del servidor cada 10 min. Debe decir *Listo 106*).
    Y otra con `base_de_datos/109_produccion_trabajos_carros.sql` → **Run** (solo lee: trabajos y carros atendidos por técnico para la imagen de WhatsApp de Producción. Debe decir *Listo 109*).
    Y otra con `base_de_datos/110_produccion_imagen.sql` → **Run** (solo lee: datos de las 2 imágenes de producción, Mecánica y Soldadura, con el motivo de las ausencias. Debe decir *Listo 110*).
+   **116:** ejecute `base_de_datos/116_plan_compra_unidades.sql` y suba el zip; el plan de compra pasa los litros de la ficha a galones o tanques. Prueba: `node pruebas/prueba_116.cjs` (con `preparar_112.sql`).
    **115:** ejecute `base_de_datos/115_km_hunter_desde_costo_km.sql` y suba el zip; al abrir el tablero de costo por km los km de Hunter pasan solos al Registro de componentes. Prueba: `node pruebas/prueba_115.cjs`.
    **114:** ejecute `base_de_datos/114_estados_inhabilitado_baja_vendido.sql` y suba el zip. Prueba: `reiniciar_bd.sh`, `preparar_fase13.sql` y `node pruebas/prueba_114.cjs`.
    **113 (sin SQL):** suba el zip: en Inventarios → Registro de componentes las unidades paradas salen en rojo. Para probar: `reiniciar_bd.sh`, `psql … -f pruebas/preparar_fase13.sql` y `node pruebas/prueba_113.cjs`.

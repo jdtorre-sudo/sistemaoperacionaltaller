@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'Plan de compra: arreglo del precio del aceite', sql: '116',
+    arreglo: ['El plan de compra contaba los litros de la ficha técnica como si fueran galones o tanques del kardex (por eso el aceite salía en $299.000). Ahora convierte litros a galón, balde o tanque por el nombre del artículo.'],
+    anadido: ['El valor usa el costo del kardex.', 'Aviso en rojo cuando una línea pide más de 3 veces lo que sale por mes.', 'Los cambios muy vencidos (más de un intervalo) no se cuentan y salen en un aviso para revisarlos.'] },
   { fecha: '2026-12-26', titulo: 'El Hunter del costo por km alimenta el Registro de componentes', sql: '115',
     anadido: ['Los km de Hunter que se cargan en el tablero Costo de mantenimiento vs km pasan solos al Registro de componentes: ya no hay que adjuntar el mismo archivo dos veces.', 'Solo pasan los carros que existen en Maestros → Vehículos; no crea carros nuevos.'] },
   { fecha: '2026-12-26', titulo: 'Estados Inhabilitado, Dado de baja y Vendido', sql: '114',
