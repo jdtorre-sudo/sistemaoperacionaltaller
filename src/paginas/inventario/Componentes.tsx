@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Registro de componentes — cambios y pronóstico (aceite, caja y corona, embrague, frenos, llantas,
 // radiador, inyección y baterías) con los km diarios de Hunter. Misma lógica que el kardex.
-import { useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
-import { addDays, detOpts, diffDays, estPrevTono, kmDelDia, kmDesde, norm, parseHunter, pNumX, prevData, promDia, recIdx, SIS, SISN, sisFromName, today, vehInfo, weekStart, type Foto } from '../../lib/motor'
+import { addDays, vk, detOpts, diffDays, estPrevTono, kmDelDia, kmDesde, norm, parseHunter, pNumX, prevData, promDia, recIdx, SIS, SISN, sisFromName, today, vehInfo, weekStart, type Foto } from '../../lib/motor'
 import { fD, fM, fN } from '../../lib/inventario'
 import { repCompExcel, repCompPDF } from '../../lib/reportesKardex'
 import { Aviso, Campo, Modal, Pildora, useMensaje, useToast, type TonoInsignia } from '../../components/ui'
@@ -16,7 +16,19 @@ import { useInventario } from '../Inventarios'
 
 type R = any
 const tono = (e: string) => estPrevTono(e) as TonoInsignia
-const vehLbl = (r: R) => <><b>{r.codigo || r.key}</b>{r.placa && <span className="text-slate-400"> {r.placa}</span>}</>
+// 113: unidades paradas (parada abierta en Flota y parados, o estado «parado» del sistema de flota) se ven en rojo: no tienen recorrido
+interface Parada { desde: string | null; dias: number | null; motivo: string | null }
+const CtxParados = createContext<Map<string, Parada>>(new Map())
+const useParada = () => useContext(CtxParados)
+export const paradaDe = (m: Map<string, Parada>, r: R): Parada | null => m.get(vk(r.codigo || r.key)) || m.get(r.key) || (/^parado$/i.test(String(r.estadoVeh ?? r.estado ?? '')) ? { desde: null, dias: null, motivo: 'Parado en el sistema de flota' } : null)
+const CLASE_FILA_PARADA = '!bg-red-50 text-red-800 border-l-4 border-l-red-500'
+function VehLbl({ r }: { r: R }) {
+  const p = paradaDe(useParada(), r)
+  return <><b>{r.codigo || r.key}</b>{r.placa && <span className="text-slate-400"> {r.placa}</span>}
+    {p && <span className="ml-1 inline-block text-[10px] font-extrabold text-white bg-industrial-red rounded px-1" title={p.motivo || ''} data-parado>
+      PARADO{p.dias != null ? ` ${p.dias} d` : ''}</span>}</>
+}
+const vehLbl = (r: R) => <VehLbl r={r} />
 const valPill = (e: R) => e.prem ? <Pildora tipo="mal">⚠ PREMATURO</Pildora> : e.kmErr ? <Pildora tipo="alerta">Km menor</Pildora> : e.falla ? <Pildora tipo="mal">Falla</Pildora> : e.dDias == null ? <Pildora tipo="neutro">Primer registro</Pildora> : <Pildora tipo="ok">OK</Pildora>
 
 export default function Componentes() {
@@ -27,11 +39,17 @@ export default function Componentes() {
   const [ficha, setFicha] = useState<string | null>(null)
   const [reporte, setReporte] = useState(false)
   const [hunter, setHunter] = useState<'' | 'archivo' | 'pegar'>('')
+  const [parados, setParados] = useState<Map<string, Parada>>(new Map())
+  useEffect(() => {
+    supabase.from('v_parados').select('codigo,fecha_parada,dias_parado,tipo_dano').eq('estado', 'parado').eq('anulado', false)
+      .then(r => setParados(new Map(((r.data as any[]) || []).map(x => [vk(x.codigo), { desde: x.fecha_parada, dias: x.dias_parado == null ? null : Number(x.dias_parado), motivo: x.tipo_dano ? `Parado desde ${x.fecha_parada}: ${x.tipo_dano}` : `Parado desde ${x.fecha_parada}` }]))))
+  }, [])
   if (!foto) return null
   const D = prevData(foto), R0 = recIdx(foto)
   const poner = (v: string) => { setVista(v); try { sessionStorage.setItem('comp_vista', v) } catch { /* */ } }
   const vistas: [string, string][] = [['mat', '📋 Matriz y pronóstico'], ['hist', '🗂️ Historial de cambios'], ['sug', `🔎 Por confirmar desde kardex (${D.sug.length})`], ['plan', '🗓️ Plan semanal'], ['flota', '🚛 Flota y km'], ['par', '⚙️ Parámetros']]
   return (
+    <CtxParados.Provider value={parados}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-extrabold text-industrial-navy">Registro de componentes — cambios y pronóstico</h3>
@@ -51,6 +69,7 @@ export default function Componentes() {
       {reporte && <ModalPeriodo titulo="Reporte de componentes" conSistemas onCerrar={() => setReporte(false)} onGenerar={(p, f) => f === 'xlsx' ? repCompExcel(foto, p) : repCompPDF(foto, p, perfil?.nombre_completo)} />}
       {hunter && <CargarHunter modo={hunter} onCerrar={() => setHunter('')} />}
     </div>
+    </CtxParados.Provider>
   )
 }
 
@@ -58,10 +77,11 @@ export default function Componentes() {
 function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; setSis: (s: string) => void; onFicha: (k: string) => void }) {
   const costos = useSesion().tiene('ver_costos')
   const [est, setEst] = useState(''); const [q, setQ] = useState('')
+  const parados = useParada()
   const s = SIS.find(x => x.id === sis)!, sp = D.P.sis[s.id]
-  const all: R[] = D.mat[s.id], cnt = (e: string) => all.filter(r => r.estado === e).length
+  const all: R[] = D.mat[s.id], cnt = (e: string) => e === 'PARADOS' ? all.filter(r => paradaDe(parados, r)).length : all.filter(r => r.estado === e).length
   const orden: Record<string, number> = { 'VENCIDO': 0, 'PRÓXIMO': 1, 'REINCIDENTE': 1, 'OK': 2, '1 DAÑO': 2, 'BAJO USO': 3, 'SIN DATO': 4, 'SIN REGISTRO': 5 }
-  const filas = all.filter(r => (est ? r.estado === est : !(s.modo === 'falla' && r.estado === 'SIN REGISTRO')) && (!q || norm(`${r.codigo} ${r.placa} ${r.key}`).includes(norm(q))))
+  const filas = all.filter(r => (est === 'PARADOS' ? !!paradaDe(parados, r) : est ? r.estado === est : !(s.modo === 'falla' && r.estado === 'SIN REGISTRO')) && (!q || norm(`${r.codigo} ${r.placa} ${r.key}`).includes(norm(q))))
     .sort((a, b) => (orden[a.estado] ?? 6) - (orden[b.estado] ?? 6) || (a.dias ?? 1e9) - (b.dias ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)))
   const evs = all.flatMap(r => r.evs); const prem = evs.filter((e: R) => e.prem).length
   const first = evs.length ? evs.reduce((a: string, e: R) => e.fecha < a ? e.fecha : a, today()) : today(); const meses = Math.max(1, diffDays(first, today()) / 30.4)
@@ -104,16 +124,20 @@ function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; se
           <Tarjeta k={`Próximos (${D.P.prox} días)`} v={fN(cnt('PRÓXIMO'), 0)} tono={cnt('PRÓXIMO') ? 'alerta' : undefined} />
           {s.modo === 'km' && <Tarjeta k="Bajo uso" v={fN(cnt('BAJO USO'), 0)} s={`pronóstico > ${D.P.tope} días`} />}
           <Tarjeta k="Sin registro" v={fN(cnt('SIN REGISTRO'), 0)} />
+          <Tarjeta k="Parados" v={<span data-parados-total>{fN(cnt('PARADOS'), 0)}</span>} s="en rojo: sin recorrido" tono={cnt('PARADOS') ? 'mal' : undefined} />
           {+sp.pre > 0 && <Tarjeta k="Cambios prematuros" v={fN(prem, 0)} s={`antes del ${sp.pre}% del intervalo`} tono={prem ? 'mal' : undefined} />}
           {costos && <Tarjeta k="Costo registrado en kardex" v={fM(costo)} s={evs.length ? fM(costo / meses) + ' por mes' : ''} />}
         </>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ChipsFiltro opciones={[['', 'Todos'], ...(s.modo === 'falla' ? [['REINCIDENTE', 'Reincidentes'], ['1 DAÑO', '1 daño'], ['SIN REGISTRO', 'Sin daños']] : [['VENCIDO', 'Vencidos'], ['PRÓXIMO', 'Próximos'], ['OK', 'OK'], ...(s.modo === 'km' ? [['BAJO USO', 'Bajo uso']] : []), ['SIN REGISTRO', 'Sin registro'], ['PARADO', 'Parados'], ['VENTA', 'Venta']]) as [string, string][]]} valor={est} onChange={setEst} />
+        <ChipsFiltro opciones={[['', 'Todos'], ...(s.modo === 'falla' ? [['REINCIDENTE', 'Reincidentes'], ['1 DAÑO', '1 daño'], ['SIN REGISTRO', 'Sin daños']] : [['VENCIDO', 'Vencidos'], ['PRÓXIMO', 'Próximos'], ['OK', 'OK'], ...(s.modo === 'km' ? [['BAJO USO', 'Bajo uso']] : []), ['SIN REGISTRO', 'Sin registro'], ['VENTA', 'Venta']]) as [string, string][]]} valor={est} onChange={setEst} />
         <input className="campo-texto max-w-xs" placeholder="Buscar móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
-        <span className="text-xs text-slate-400 ml-auto">Clic en un móvil para ver su historial</span>
+        <button type="button" onClick={() => setEst(est === 'PARADOS' ? '' : 'PARADOS')} data-filtro-parados
+          className={'px-3 py-1.5 rounded-xl text-xs font-bold border ' + (est === 'PARADOS' ? 'bg-industrial-red text-white border-industrial-red' : 'bg-red-50 text-industrial-red border-red-200')}>
+          <i className="fa-solid fa-circle-stop mr-1" />Parados ({cnt('PARADOS')})</button>
+        <span className="text-xs text-slate-400 ml-auto">Clic en un móvil para ver su historial · <span className="text-industrial-red font-bold">en rojo: parados, sin recorrido</span></span>
       </div>
-      <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} />
+      <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} claseFila={r => paradaDe(parados, r) ? CLASE_FILA_PARADA : ''} />
     </div>
   )
 }
@@ -308,10 +332,11 @@ function Plan({ F, D }: { F: Foto; D: R }) {
 // ---------------------------------------------------------------- Flota y km de Hunter
 function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'archivo' | 'pegar') => void; onFicha: (k: string) => void }) {
   const [est, setEst] = useState(''); const [q, setQ] = useState('')
+  const parados = useParada()
   const R0 = recIdx(F)
   const filas = [...F.flota.values()].map(v => ({ ...v, lect: (() => { const o = F.odo?.get(v.key); return o?.length ? o[o.length - 1] : null })(), prom: promDia(F, v.key), tot: kmDesde(F, v.key, '0000'), ult: (() => { const o = R0.per.get(v.key); return o ? o.f[o.f.length - 1] : null })() }))
-    .filter(r => (!est || r.estado === est) && (!q || norm([r.codigo, r.placa, r.nombre].join(' ')).includes(norm(q))))
-  const cols: Col<R>[] = [{ k: 'codigo', h: 'Código', render: r => <b>{r.codigo}</b> }, { k: 'placa', h: 'Placa' }, { k: 'nombre', h: 'Nombre en Hunter' }, { k: 'tipo', h: 'Tipo' },
+    .filter(r => (!est || (est === 'Parado' ? !!paradaDe(parados, r) : r.estado === est)) && (!q || norm([r.codigo, r.placa, r.nombre].join(' ')).includes(norm(q))))
+  const cols: Col<R>[] = [{ k: 'codigo', h: 'Código', render: r => <VehLbl r={{ ...r, placa: null }} /> }, { k: 'placa', h: 'Placa' }, { k: 'nombre', h: 'Nombre en Hunter' }, { k: 'tipo', h: 'Tipo' },
     { k: 'estado', h: 'Estado', render: r => <Pildora tipo={r.estado === 'Activo' ? 'ok' : 'neutro'}>{r.estado}</Pildora> }, { k: 'prom', h: `Prom. km/día (${D.P.ventana} d)`, num: true, dec: 1 },
     { k: 'lectura', h: 'Km actual (sistema de flota)', num: true, v: r => r.lect?.km ?? '', render: r => r.lect ? <>{fN(r.lect.km, 0)} <span className="text-slate-400 text-[10px]">{fD(r.lect.f)}</span></> : <span className="text-slate-300">—</span> },
     { k: 'ult', h: 'Último dato km', fecha: true }, { k: 'tot', h: `Km cargados desde ${R0.first ? fD(R0.first) : '—'}`, num: true, dec: 0 }]
@@ -329,7 +354,7 @@ function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'arch
         <Tarjeta k="Último día con datos" v={R0.last ? fD(R0.last) : '—'} s={R0.last ? diffDays(R0.last, today()) + ' días atrás' : ''} tono={R0.last && diffDays(R0.last, today()) > 7 ? 'alerta' : undefined} />
       </div>
       <p className="text-xs text-slate-500"><b>Los km se actualizan solos:</b> el sistema de flota (SID) manda el km de cada unidad cada 5 minutos, de 6:00 a 23:00, y también cuenta el km de actas y OT. Con eso sale el recorrido diario, el km actual y el km de cada cambio que llega del kardex sin km (dice «(flota)»). Si un día no se actualizó, revise en Flota → Sistema de flota que diga la última sincronización. El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
-      <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} />
+      <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} claseFila={r => paradaDe(parados, r) ? CLASE_FILA_PARADA : ''} />
     </div>
   )
 }

@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'Parados en rojo en el Registro de componentes',
+    anadido: ['Inventarios → Registro de componentes: las unidades paradas salen en rojo con la etiqueta PARADO y los días que llevan, en la Matriz y en Flota y km, porque no tienen recorrido.', 'Tarjeta y botón rojo «Parados» para ver solo esas unidades.'],
+    quitado: ['El filtro «Parados» anterior de la matriz, que no mostraba las unidades con parada abierta.'] },
   { fecha: '2026-12-26', sql: '112', titulo: 'Inventario visual y plan de compra del mes',
     anadido: ['Inventarios → Saldo actual → vista Visual: los fluidos se ven como tanques que suben con los ingresos y bajan con las salidas (solos, cada 30 segundos), con su capacidad real; los filtros (por tipo), baterías y motores de arranque como dibujos con el stock debajo.', 'Botón Clasificar artículos para corregir lo que el sistema clasificó por el nombre y poner la capacidad de cada tanque.', 'Compras → Plan de compra del mes: compra solo los aceites y filtros que piden los cambios pronosticados del mes, con un stock de seguridad, comparado con lo que antes se compraba por mes. Se guarda, lo aprueba el maestro o el gerente y arma la solicitud de compra.'] },
   { fecha: '2026-12-25', sql: '111', titulo: 'Importar OT cerradas del Innova',
