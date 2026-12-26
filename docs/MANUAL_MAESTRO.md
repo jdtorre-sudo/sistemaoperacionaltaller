@@ -356,6 +356,46 @@ Recibida ──► En proceso ──► Terminada ──► Entregada a la OT
 
 ---
 
+### Baterías por número de serie (117)
+
+Pedido del dueño: «controlar al 100 % cada batería con el soporte respectivo». Decisiones: se identifica por el **número de serie de fábrica**; el soporte es la **foto instalada con la serie** y **devolver la batería vieja** (sin casco no sale la nueva); el casco **queda en bodega con estado**.
+
+**Estados:** `bodega` (nueva, para usar) → `instalada` (en un carro) → al cambiarla, la vieja pasa a `casco` (por decidir), `reclamo` (garantía), `recargar` o `chatarra` → `salida` (vendida o entregada al proveedor: se anota a quién y por qué). Una `recargar` puede volver a `bodega`.
+
+**Flujo:**
+1. **Ingreso:** bodega registra las series (Inventarios → Baterías → Registrar baterías nuevas). La serie se guarda en mayúsculas, sin espacios ni guiones, y no se repite.
+2. **Despacho en la OT** (`despachar_bateria`): solo con «Un repuesto», cantidad 1, la OT debe tener carro. Pide la serie de la nueva (debe estar en bodega y ser del mismo artículo), la serie del casco, su estado y su **foto**. Si el casco no estaba registrado se crea como *ya estaba en un carro*; si figura instalado en **otro** carro, no deja. Sale del kardex igual que cualquier repuesto.
+3. **Foto instalada:** el técnico, bodega o el supervisor la sube en la OT (Repuestos → «Subir foto instalada»). **La OT no se cierra** sin ella (condición `baterias` de `condiciones_cierre_ot`).
+4. **Casco:** en Inventarios → Baterías se toca la serie y se cambia el estado. *Salida*, *chatarra* y *volver a bodega* piden detalle.
+5. **Inventario inicial:** «Registrar batería ya puesta en un carro» para las que ya están en la flota.
+
+**Carros de 2 baterías (119):**
+- Cada carro tiene `num_baterias` (cuántas lleva; 2 por defecto, lo cambia el maestro en «Por carro»; `fijar_num_baterias`).
+- **Posición:** cada batería instalada tiene posición 1 o 2 (índice único: no puede haber dos en la misma posición del mismo carro). Al cambiar, la nueva toma la posición elegida o la del casco. Si en esa posición figura otra batería, el casco debe ser esa.
+- **Cambiar el par:** `despachar_baterias` recibe la lista de pares (nueva, casco, estado, foto, posición) y llama `despachar_bateria` por cada una **en una sola transacción**: si una falla no se guarda ninguna. Cada batería sigue siendo una línea de repuesto con cantidad 1.
+- **Control por carro** (`control_baterias_vehiculos`): lleva vs. registradas instaladas, sin dados de baja ni vendidos. *Faltan* = completar el inventario inicial; *Sobran* = error a revisar (aviso rojo).
+- **Inventario inicial:** no deja registrar más baterías de las que lleva el carro ni dos en la misma posición.
+- **Días en uso:** desde la instalación hasta hoy o hasta su retiro (`retirada_en`). Las registradas como *ya estaban en el carro* no tienen fecha de instalación.
+
+**Revisión de las fotos (118):** el dueño pidió que se marque que el número cuadre. El sistema no lee la foto: una persona la compara.
+- Quién revisa: **supervisor, maestro o gerente** (`revisar_foto_bateria`). **Nadie revisa una foto que subió** (salvo el maestro).
+- Cada cambio tiene dos revisiones: la **foto instalada** contra la serie de la nueva y la **foto del casco** contra la serie del casco. Resultado: *Coincide* o *No coincide* (pide escribir qué serie se ve).
+- *No coincide* → aviso al maestro (campanita), la batería sale en rojo «NO COINCIDE». Solo se corrige subiendo una **foto nueva** (vuelve a «por revisar»); el maestro puede cambiar el resultado. Si la serie escrita estaba mal, se anula la línea y se despacha otra vez.
+- Una foto revisada como *Coincide* ya no se cambia.
+- Al subir la foto instalada, los supervisores reciben el aviso «Batería por revisar».
+- La condición de cierre `baterias` exige: foto instalada + las dos revisiones en *Coincide*.
+
+**Candados:**
+- El kardex **rechaza** cualquier salida de una batería **a un carro** que no venga de `despachar_bateria` (Movimientos, Despachar varios, rescates). Las salidas sin carro (consumo, ajustes) y la importación del kardex no se tocan. Un rescate que cambia batería se liga a su OT.
+- La línea de una batería no se corrige (artículo o cantidad): se **anula** o se **devuelve**. Al anular (aprobado) o devolver, la nueva vuelve a bodega, se anulan la instalación y el retiro, y el casco vuelve a figurar en el carro (si no se movió después).
+- Una batería con instalaciones o retiros no se anula: se cambia su estado.
+
+**Qué es batería:** artículo clasificado como batería en la vista visual (`inventario_visual.categoria = 'bateria'`) o, si no está clasificado, nombre que empieza con BATERÍA (`es_bateria`).
+
+**Control:** la pantalla compara el **saldo del kardex** de cada artículo batería con las **baterías con serie en bodega** (`control_baterias`); si no cuadran, aviso amarillo.
+
+---
+
 ## 7. Compras, proveedores y caja chica
 
 ### 7.1 Flujo de compra
@@ -1012,6 +1052,9 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 119 | **Baterías: carros de 2 baterías**: posición 1/2 de cada batería, cambio del par en una sola ventana (todo o nada), control por carro (lleva vs. registradas) y días en uso. |
+| 118 | **Baterías: revisión de fotos**: el supervisor, maestro o gerente marca si la serie de cada foto (instalada y casco) coincide con la escrita; nadie revisa su propia foto; si no coincide se avisa al maestro y se pide foto nueva; la OT no cierra sin las dos revisiones en *Coincide*. |
+| 117 | **Control de baterías por número de serie**: tablas `baterias` y `baterias_movimientos`; despacho en la OT con serie de la nueva y casco obligatorio (serie, estado y foto); foto instalada obligatoria para cerrar la OT; cascos con estado (reclamo, recargar, chatarra, salida); el kardex no deja sacar baterías a un carro por otro camino. |
 | 116 | **Plan de compra: arreglo del precio del aceite** (salía $299.000): la ficha pide litros y el kardex lleva galones o tanques; ahora se convierte por el nombre del artículo, se usa el costo del kardex, se marcan líneas fuera de lo normal y no se cuentan los muy vencidos. SQL `116_plan_compra_unidades.sql`. |
 | 115 | **El Hunter del tablero de costo por km alimenta el Registro de componentes**: pregunta del dueño «yo adjunto el Hunter en el costo por km, ¿no puedes usar ese mismo dato?». Al guardar el tablero, sus km pasan solos a los km diarios del kardex, solo de unidades existentes. SQL `115_km_hunter_desde_costo_km.sql`. |
 | 114 | **Estados Inhabilitado, Dado de baja y Vendido** para las unidades: los pone una persona en Maestros → Vehículos y lo automático no los cambia; no entran al pronóstico ni al plan de compra; baja y vendido no salen para OT nuevas. SQL `114_estados_inhabilitado_baja_vendido.sql`. |

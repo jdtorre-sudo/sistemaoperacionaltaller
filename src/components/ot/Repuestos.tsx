@@ -12,6 +12,8 @@ import { PildoraTipo } from '../TablaKardex'
 import Fotos from '../Fotos'
 import { subirFoto } from '../../lib/fotos'
 import Autocompletar, { opcionesPersonas } from '../Autocompletar'
+import RevisarBateria from '../RevisarBateria'
+import { ESTADOS_CASCO, enBodega, esBateria, leerInstalacionesOT, limpiarSerie, nombreEstadoBateria, type MovBateria } from '../../lib/baterias'
 
 export interface LineaRepuesto {
   id: string; numero_linea: number; articulo_id: string; codigo: string | null; articulo: string; tipo: string
@@ -65,9 +67,11 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
   const [varios, setVarios] = useState(false)
   const [devolver, setDevolver] = useState<LineaRepuesto | null>(null)
   const [cambios, setCambios] = useState<any[]>([])
+  const [bats, setBats] = useState<MovBateria[]>([])
 
   const cargar = async () => {
     try { setLineas(await leerRepuestos(ot)); setError(null) } catch (e) { setError(mensajeError(e)) }
+    leerInstalacionesOT(ot).then(setBats).catch(() => setBats([]))
     supabase.from('v_repuestos_cambios').select('*').eq('orden_trabajo_id', ot).eq('estado', 'pendiente').then(r => setCambios(r.data || []))
   }
   useEffect(() => { void cargar() // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,6 +91,7 @@ export function SegmentoRepuestos({ ot, otNumero, cerrada, trabajos, tecnicos, p
           <button type="button" className="btn-rojo" onClick={() => setVarios(true)}><i className="fa-solid fa-layer-group" />Despachar varios</button></div>}
       </div>
       <CambiosPendientes cambios={cambios} onCambio={recargar} />
+      {bats.length > 0 && <BateriasOT ot={ot} otNumero={otNumero} cerrada={cerrada} bats={bats} onCambio={recargar} />}
       {lineas && !lineas.length && <p className="text-xs text-slate-400 font-semibold">Todavía no se han despachado repuestos a esta OT.</p>}
       {!!lineas?.length && (
         <div className="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
@@ -207,9 +212,57 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
   const [fotoRet, setFotoRet] = useState<File | null>(null)
 
   const esLlanta = sistema?.codigo === 'llantas' || !!(v.llanta || '').trim() || !!v.motivo_llanta
+  // 117: batería = serie de la nueva (registrada en bodega) + casco obligatorio (serie, estado y foto)
+  const [esBat, setEsBat] = useState(false)
+  const [seriesBodega, setSeriesBodega] = useState<{ id: string; serie: string }[]>([])
+  // 119: una o varias (el par) con su posición; cada una con su casco y la foto del casco
+  type Par = { nueva: string; casco: string; estado: string; posicion: string; foto: File | null }
+  const parVacio = (posicion = ''): Par => ({ nueva: '', casco: '', estado: 'casco', posicion, foto: null })
+  const [pares, setPares] = useState<Par[]>([parVacio()])
+  const [enCarro, setEnCarro] = useState<{ serie: string; posicion: number | null }[]>([])
+  const [numBat, setNumBat] = useState(2)
+  useEffect(() => {
+    if (!art || linea) { setEsBat(false); return }
+    let vivo = true
+    esBateria(art.id).then(s => { if (!vivo) return; setEsBat(s); if (s) { setV(x => ({ ...x, cantidad: '1' })); enBodega(art.id).then(l => vivo && setSeriesBodega(l)).catch(() => undefined) } }).catch(() => undefined)
+    supabase.from('ordenes_trabajo').select('vehiculo_id, vehiculos(num_baterias)').eq('id', ot).single().then(async r => {
+      const d = r.data as { vehiculo_id: string | null; vehiculos: { num_baterias: number } | null } | null
+      if (!vivo || !d?.vehiculo_id) return
+      setNumBat(d.vehiculos?.num_baterias ?? 2)
+      const b = await supabase.from('v_baterias').select('serie, posicion').eq('vehiculo_id', d.vehiculo_id).eq('estado', 'instalada').order('posicion')
+      if (vivo) setEnCarro((b.data as { serie: string; posicion: number | null }[]) || [])
+    })
+    return () => { vivo = false }
+  }, [art?.id, linea, ot])
+  const cambiarPar = (i: number, cambio: Partial<Par>) => setPares(ps => ps.map((x, j) => {
+    if (j !== i) return x
+    const n = { ...x, ...cambio }
+    // al elegir la posición se propone como casco la batería registrada en esa posición
+    if (cambio.posicion && !x.casco) n.casco = enCarro.find(b => String(b.posicion) === cambio.posicion)?.serie || ''
+    return n
+  }))
+  const cuantas = (n: number) => {
+    setPares(ps => Array.from({ length: n }, (_, i) => {
+      const x = ps[i] || parVacio()
+      if (n === 1 || x.posicion) return x
+      const pos = String(i + 1)
+      return { ...x, posicion: pos, casco: x.casco || enCarro.find(b => String(b.posicion) === pos)?.serie || '' }
+    }))
+    setV(x => ({ ...x, cantidad: String(n) }))
+  }
   async function guardar() {
     msg.limpiar()
     if (!art) { msg.mal('Elija el artículo.'); return }
+    if (esBat && !linea) {
+      for (const [i, x] of pares.entries()) {
+        const q = pares.length > 1 ? ` (batería ${i + 1})` : ''
+        if (!x.nueva) { msg.mal('Elija la serie de la batería nueva' + q + '.'); return }
+        if (limpiarSerie(x.casco).length < 4) { msg.mal('Reciba la batería vieja (casco): escriba su serie' + q + '. Sin casco no sale la nueva.'); return }
+        if (!x.foto) { msg.mal('Tome la foto del casco (la batería vieja) con su serie' + q + '.'); return }
+      }
+      if (pares.length > 1 && pares.some(x => !x.posicion)) { msg.mal('Elija la posición de cada batería (1 o 2).'); return }
+      if (cant !== pares.length) { msg.mal('La cantidad debe ser igual al número de baterías que cambia.'); return }
+    }
     if (esLlanta && !(v.llanta_marca || '').trim()) { msg.mal('Escriba la marca de la llanta.'); return }
     if (!cant || cant <= 0) { msg.mal('La cantidad debe ser mayor a 0.'); return }
     if (!v.tecnico_id) { msg.mal('Elija el técnico que retira.'); return }
@@ -222,9 +275,14 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
     try {
       let foto: string | null = null
       if (!linea && fotoRet) foto = await subirFoto(fotoRet, { modulo: 'ot', carpeta: otNumero, categoria: 'retirado', tabla: 'ordenes_trabajo', registro: ot })
+      const fotosC: string[] = []
+      if (!linea && esBat) for (const x of pares) fotosC.push(await subirFoto(x.foto as File, { modulo: 'ot', carpeta: otNumero, categoria: 'bateria_casco', tabla: 'ordenes_trabajo', registro: ot }))
       const r = linea
         ? await supabase.rpc('editar_repuesto', { p_id: linea.id, p: datos })
-        : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id, foto_retirado: foto } })
+        : esBat
+          ? await supabase.rpc('despachar_baterias', { p: { ...datos, cantidad: 1, orden_trabajo_id: ot, articulo_id: art.id, foto_retirado: foto,
+              pares: pares.map((x, i) => ({ serie_nueva: x.nueva, serie_casco: x.casco, estado_casco: x.estado, posicion: x.posicion || null, foto_casco: fotosC[i], foto_retirado: fotosC[i] })) } })
+          : await supabase.rpc('despachar_repuesto', { p: { ...datos, orden_trabajo_id: ot, articulo_id: art.id, foto_retirado: foto } })
       if (r.error) throw new Error(mensajeError(r.error))
       if ((r.data as { pendiente?: boolean }).pendiente) { await onGuardado('Corrección enviada', 'Queda esperando la aprobación del maestro; el kardex no cambia hasta entonces.'); onCerrar(); return }
       const saldo = Number((r.data as { saldo: number }).saldo)
@@ -256,7 +314,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         }} />}
         <span className="flex-1" />
         <button type="button" className="btn-gris" onClick={onCerrar}>Cancelar</button>
-        <button type="button" className="btn-rojo" disabled={ocupado || (!!linea && !art)} onClick={() => void guardar()}><i className="fa-solid fa-check" />{linea ? 'Guardar corrección' : 'Despachar'}</button>
+        <button type="button" className="btn-rojo" data-guardar-repuesto disabled={ocupado || (!!linea && !art)} onClick={() => void guardar()}><i className="fa-solid fa-check" />{linea ? 'Guardar corrección' : 'Despachar'}</button>
       </>}>
       {/* Artículo */}
       {art ? (
@@ -284,7 +342,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <Campo etiqueta="Cantidad" ayuda={saldoDespues !== null ? <span className={saldoDespues < 0 ? 'text-industrial-red font-bold' : ''}>Saldo después: {fN(saldoDespues)}{saldoDespues < 0 && ' ⚠ quedará en negativo'}</span> : undefined}>
-          <input className="campo-texto" inputMode="decimal" value={v.cantidad} onChange={set('cantidad')} />
+          <input className="campo-texto" inputMode="decimal" value={v.cantidad} onChange={set('cantidad')} disabled={esBat && !linea} title={esBat && !linea ? 'Baterías: la cantidad sale de cuántas cambia' : undefined} />
         </Campo>
         <div className="md:col-span-2">
           <Campo etiqueta="Técnico que retira">
@@ -323,8 +381,45 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
           {lista('inyeccion', 'Trabajo de inyección', listas.inyeccion || [])}
         </div>
       </div>
+      {esBat && !linea && <div className="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 space-y-3" data-despacho-bateria>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[11px] font-black uppercase tracking-wide text-amber-800 flex-1"><i className="fa-solid fa-car-battery" /> Batería: serie de la nueva y casco (la vieja) obligatorios</p>
+          {numBat > 1 && <div className="flex gap-1 text-xs" data-cuantas-baterias>
+            {Array.from({ length: numBat }, (_, i) => i + 1).map(n => <button key={n} type="button" data-cambiar={n}
+              className={'px-3 py-1 rounded-lg font-bold border ' + (pares.length === n ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-800 border-amber-300')}
+              onClick={() => cuantas(n)}>{n === 1 ? 'Cambia 1' : n === numBat ? `Cambia las ${n}` : `Cambia ${n}`}</button>)}
+          </div>}
+        </div>
+        <p className="text-[11px] text-amber-900">Este carro lleva <b>{numBat}</b> batería(s). Registradas hoy en el carro: {enCarro.length ? enCarro.map(b => `${b.posicion ? `#${b.posicion} ` : ''}${b.serie}`).join(' · ') : <i>ninguna (el casco se registrará al recibirlo)</i>}</p>
+        <datalist id="cascos-carro">{enCarro.map(b => <option key={b.serie} value={b.serie} />)}</datalist>
+        {pares.map((x, i) => (
+          <div key={i} className={'space-y-2 ' + (pares.length > 1 ? 'border border-amber-300 rounded-xl p-2 bg-white/60' : '')} data-par={i + 1}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Campo etiqueta={pares.length > 1 ? 'Posición *' : 'Posición'}>
+                <select className="campo-texto" value={x.posicion} onChange={e => cambiarPar(i, { posicion: e.target.value })} data-posicion>
+                  <option value="">{pares.length > 1 ? '— Elija —' : 'No sé / la del casco'}</option>{Array.from({ length: numBat }, (_, k) => k + 1).map(n => <option key={n} value={String(n)}>Batería {n}</option>)}
+                </select>
+              </Campo>
+              <Campo etiqueta="Serie de la nueva *" ayuda={i === 0 ? (seriesBodega.length ? `${seriesBodega.length} en bodega con serie` : <span className="text-industrial-red font-bold">No hay series en bodega para este artículo: regístrelas en Inventarios → Baterías.</span>) : undefined}>
+                <select className="campo-texto font-mono" value={x.nueva} onChange={e => cambiarPar(i, { nueva: e.target.value })} data-serie-nueva>
+                  <option value="">— Elija —</option>{seriesBodega.filter(s => s.serie === x.nueva || !pares.some(o => o.nueva === s.serie)).map(s => <option key={s.id} value={s.serie}>{s.serie}</option>)}
+                </select>
+              </Campo>
+              <Campo etiqueta="Serie del casco (la vieja) *"><input className="campo-texto font-mono uppercase" list="cascos-carro" value={x.casco} onChange={e => cambiarPar(i, { casco: e.target.value })} data-serie-casco /></Campo>
+              <Campo etiqueta="Qué se hace con el casco">
+                <select className="campo-texto" value={x.estado} onChange={e => cambiarPar(i, { estado: e.target.value })} data-estado-casco>
+                  {ESTADOS_CASCO.map(k => <option key={k} value={k}>{nombreEstadoBateria(k)}</option>)}
+                </select>
+              </Campo>
+            </div>
+            <label className={'border-2 border-dashed rounded-xl p-2 text-xs flex items-center gap-2 cursor-pointer ' + (x.foto ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-400 text-amber-800')} data-foto-casco>
+              <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del casco recibido *</b> · {x.foto ? `lista (${x.foto.name})` : 'tome la foto de la batería vieja donde se vea su serie'}</span>
+              <input type="file" accept="image/*" capture="environment" className="hidden" aria-label={`Foto del casco ${i + 1}`} onChange={e => cambiarPar(i, { foto: e.target.files?.[0] || null })} /></label>
+          </div>))}
+        <p className="text-[11px] text-amber-800">Después, el técnico sube la foto de cada batería instalada (con la serie) en esta misma OT y el supervisor revisa que coincida: sin eso la OT no se cierra.{pares.length > 1 && ' Se guardan juntas: si una tiene un error, no se guarda ninguna.'}</p>
+      </div>}
       <Campo etiqueta="Observación (opcional)"><input className="campo-texto" value={v.observacion} onChange={set('observacion')} /></Campo>
-      {!linea && <label className={'border-2 border-dashed rounded-xl p-3 text-xs flex items-center gap-2 cursor-pointer ' + (fotoRet ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 text-slate-500 hover:border-industrial-red')} data-foto-retirado>
+      {!linea && !esBat && <label className={'border-2 border-dashed rounded-xl p-3 text-xs flex items-center gap-2 cursor-pointer ' + (fotoRet ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 text-slate-500 hover:border-industrial-red')} data-foto-retirado>
         <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del repuesto retirado</b> · {fotoRet ? `lista (${fotoRet.name})` : 'tome la foto de la pieza vieja antes de entregar la nueva'}</span>
         <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Foto del repuesto retirado" onChange={e => setFotoRet(e.target.files?.[0] || null)} /></label>}
       {linea && !aprueba && <Campo etiqueta="Motivo de la corrección (la aprueba el maestro)"><input className="campo-texto" value={motivoCambio} onChange={e => setMotivoCambio(e.target.value)} /></Campo>}
@@ -473,5 +568,18 @@ function FormVarios({ ot, otNumero, trabajos, tecnicos, preventivos, onCerrar, o
       <Campo etiqueta="Observación (para todos)"><input className="campo-texto" value={v.observacion} onChange={e => setV({ ...v, observacion: e.target.value })} /></Campo>
       {msg.vista}
     </Modal>
+  )
+}
+
+// --------------------------------------------------------------------------- 117/118: baterías cambiadas en la OT
+function BateriasOT({ otNumero, cerrada, bats, onCambio }: { ot: string; otNumero: string; cerrada: boolean; bats: MovBateria[]; onCambio: () => Promise<void> }) {
+  const pendientes = bats.filter(m => !m.foto_instalada || m.rev_instalada !== 'coincide' || m.rev_casco !== 'coincide').length
+  return (
+    <div className="border border-amber-300 bg-amber-50/60 rounded-xl p-3 space-y-3" data-baterias-ot>
+      <p className="text-[11px] font-black uppercase tracking-wide text-amber-800"><i className="fa-solid fa-car-battery" /> Baterías cambiadas en esta OT
+        {pendientes > 0 ? <span className="ml-2 normal-case text-industrial-red" data-baterias-pendientes>· {pendientes} por completar o revisar (la OT no cierra)</span> : <span className="ml-2 normal-case text-emerald-700">· todo revisado ✓</span>}</p>
+      {bats.map(m => <RevisarBateria key={m.id} m={m} otNumero={otNumero} cerrada={cerrada} onCambio={onCambio} />)}
+      <p className="text-[11px] text-amber-800">El técnico sube la foto de la batería ya puesta, con la serie visible. El supervisor, el maestro o el gerente compara cada foto con la serie escrita y marca <b>Coincide</b> o <b>No coincide</b>. La OT no se cierra hasta que las dos fotos coincidan.</p>
+    </div>
   )
 }

@@ -7,7 +7,7 @@ import { mensajeError } from '../lib/supabase'
 const ICONO: Record<string, string> = {
   compra_por_aprobar: 'fa-stamp', compra_aprobada: 'fa-circle-check', compra_devuelta: 'fa-rotate-left', compra_recibida: 'fa-box-open',
   proveedor: 'fa-handshake', invitacion: 'fa-envelope-open-text', adjudicado: 'fa-trophy', factura_revisada: 'fa-file-invoice-dollar',
-  chat: 'fa-comment-dots', ot_calidad: 'fa-clipboard-check'
+  chat: 'fa-comment-dots', ot_calidad: 'fa-clipboard-check', bateria_por_revisar: 'fa-car-battery', bateria_no_coincide: 'fa-car-battery'
 }
 
 function hace(t: string) {

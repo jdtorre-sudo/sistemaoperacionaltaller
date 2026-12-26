@@ -13,6 +13,13 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'Baterías: carros de 2 baterías', sql: '119',
+    anadido: ['Posición de cada batería en el carro (batería 1 o 2); no puede haber dos en la misma posición. La nueva toma la posición del casco que reemplaza.', 'En la OT, «Cambia las 2»: se despacha el par en una sola ventana, cada una con su casco y su foto; si una tiene un error no se guarda ninguna.', 'Inventarios → Baterías → «Por carro»: cuántas lleva cada carro y cuántas tiene registradas (Cuadra / Faltan / Sobran); el maestro cambia cuántas lleva un carro.', 'Días en uso de cada batería.', 'El inventario inicial no deja registrar más baterías de las que lleva el carro.'] },
+  { fecha: '2026-12-26', titulo: 'Baterías: revisar que la serie de la foto coincida', sql: '118',
+    anadido: ['El supervisor, el maestro o el gerente marca en cada foto de batería (instalada y casco) si la serie que se ve COINCIDE con la escrita. Nadie revisa su propia foto.', 'Si no coincide: se escribe qué serie se ve, llega un aviso al maestro y la batería sale en rojo («NO COINCIDE»). Se corrige subiendo una foto nueva.', 'Inventarios → Baterías: tarjetas y filtros «Fotos por revisar» y «Serie no coincide».', 'La OT no se cierra hasta que las dos fotos de cada batería estén revisadas y coincidan.'] },
+  { fecha: '2026-12-26', titulo: 'Control de baterías por número de serie', sql: '117',
+    anadido: ['Inventarios → Baterías: cada batería con su serie de fábrica y su estado (en bodega, instalada, casco, reclamo, recargar, chatarra o salida), con su historia y fotos.', 'Al despachar una batería en la OT se elige la serie de la nueva y se recibe el casco (serie, estado y foto): sin casco no sale la nueva.', 'Foto de la batería instalada con la serie: la OT no se cierra sin ella.', 'Aviso cuando el saldo del kardex no cuadra con las series en bodega.', 'Registro de las baterías que ya están puestas en los carros (inventario inicial).'],
+    quitado: ['Las baterías ya no salen a un carro por Movimientos, «Despachar varios» ni rescates: solo con «Un repuesto» en la OT.'] },
   { fecha: '2026-12-26', titulo: 'Plan de compra: arreglo del precio del aceite', sql: '116',
     arreglo: ['El plan de compra contaba los litros de la ficha técnica como si fueran galones o tanques del kardex (por eso el aceite salía en $299.000). Ahora convierte litros a galón, balde o tanque por el nombre del artículo.'],
     anadido: ['El valor usa el costo del kardex.', 'Aviso en rojo cuando una línea pide más de 3 veces lo que sale por mes.', 'Los cambios muy vencidos (más de un intervalo) no se cuentan y salen en un aviso para revisarlos.'] },

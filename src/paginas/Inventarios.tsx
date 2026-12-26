@@ -12,6 +12,7 @@ import Movimientos from './inventario/Movimientos'
 import SaldoActual from './inventario/SaldoActual'
 import Importar from './inventario/Importar'
 import Componentes from './inventario/Componentes'
+import Baterias from './inventario/Baterias'
 import Conteos from './inventario/Conteos'
 import Cierre from './inventario/Cierre'
 import { Compras, Herramientas, Perdidas } from './inventario/Registros'
@@ -26,6 +27,7 @@ const PESTANAS: Pestana[] = [
   { k: 'movimientos', n: 'Movimientos', icono: 'fa-arrow-right-arrow-left', c: Movimientos },
   { k: 'saldo', n: 'Saldo actual', icono: 'fa-boxes-stacked', c: SaldoActual },
   { k: 'componentes', n: 'Registro de componentes', icono: 'fa-gears', c: Componentes, foto: true },
+  { k: 'baterias', n: 'Baterías', icono: 'fa-car-battery', c: Baterias }, // 117: control por número de serie
   { k: 'conteos', n: 'Conteos', icono: 'fa-clipboard-check', c: Conteos }, // 105: sin esperar el kardex completo
   { k: 'cierre', n: 'Comparación mensual', icono: 'fa-scale-balanced', c: Cierre, foto: true },
   { k: 'compras', n: 'Compras (histórico kardex)', icono: 'fa-cart-shopping', c: Compras, foto: true },
