@@ -20,6 +20,7 @@ import type { Dano, FilaChecklist } from '../lib/tipos'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, type TonoInsignia, useToast } from '../components/ui'
 import { SegmentoRepuestos } from '../components/ot/Repuestos'
 import { IngresoReparado } from '../components/ot/IngresoReparado'
+import { AvisoReingreso } from '../components/ot/Reingreso'
 import { SoldaduraOT } from '../components/ot/SoldaduraOT'
 import { FriccionEnOT } from './Friccion'
 import { FichaRescate, ModalRescate } from './Rescates'
@@ -208,6 +209,7 @@ export default function OrdenDetalle() {
           </div>
         )}
       </div>
+      {ot.vehiculo_id && !ot.anulado && <AvisoReingreso otId={ot.id} clave={activos.map(t => t.id + t.estado).join()} />}
 
       {/* PESTAÑAS */}
       <div className="bg-slate-200/70 px-2 pt-2 flex gap-0.5 overflow-x-auto custom-scrollbar border-b border-slate-300" role="tablist" data-pestanas-ot>

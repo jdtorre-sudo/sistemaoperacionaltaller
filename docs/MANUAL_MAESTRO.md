@@ -678,6 +678,18 @@ Período = del 24 al 23 (parámetro periodo_produccion_dia_corte)
 ```
 Ya **no** se llenan hora de inicio y fin de cada trabajo: el indicador sale del tempario.
 
+**Días libres, vacaciones, permisos médicos y faltas no bajan el indicador:** las horas presentes salen de la asistencia y en esos estados (`dia_libre`, `vacaciones`, `licencia_medica`, `falta`, `no_programado`) valen 0. El técnico no tiene horas exigidas ese día, así que el % se calcula solo sobre los días que estuvo. Un **permiso** de unas horas descuenta solo esas horas (`horas_descuento`). (Confirmado con el dueño, dic-2026.)
+
+### 11.2b Reingresos (120)
+
+Un carro **reingresa** cuando vuelve con un trabajo del **mismo sistema** (ej. frenos; aunque la pieza sea otra) en una OT abierta hasta **15 días** (`reingreso_dias`) después de terminado el trabajo anterior del mismo carro.
+
+- **No cuentan:** trabajos con origen preventivo y OT de tipo preventivo, siniestro, fabricación o reparación de stock.
+- **A quién se carga:** a los técnicos del trabajo anterior (el que falló) y a su taller; no al que lo arregla ahora.
+- **Descartar:** supervisor, maestro o gerente, con motivo de 5 letras o más (tabla `ot_reingresos_descartes`, se anula con motivo para volver a contarlo; nada se borra).
+- **Indicador:** reingresos del período ÷ trabajos terminados en el período × 100, por técnico y por taller (`reingresos(desde, hasta)`). En la OT nueva sale la franja REINGRESO (`reingresos_ot`).
+- El tablero Taller mantiene los **retrabajos** (mismo trabajo exacto en 90 días, `dias_retrabajo`); son indicadores distintos.
+
 ### 11.3 Horas extras
 
 - Las sugiere la asistencia (salió 15 min o más después del fin del turno; se cuentan en cuartos de hora).
@@ -780,7 +792,8 @@ Factura (compra o tercero con XML, o manual) → entra sola a la cartera con:
 | Tablero | Qué mide |
 |---|---|
 | Taller | OT abiertas y atrasadas (compromiso o 3 días), horas de vehículo parado, cumplimiento, % hallazgos, no realizados, retrabajos (misma unidad y trabajo antes de 90 días) |
-| Producción | Horas estándar, imprevistos, presentes y utilización de cada técnico |
+| Producción | Horas estándar, imprevistos, presentes y utilización de cada técnico (días libres, vacaciones y permisos no bajan el %) |
+| Reingresos (120) | Carros que vuelven por el mismo sistema en 15 días; % por taller y por técnico (se carga al trabajo anterior); descartes con motivo |
 | Mecánica | Costo por km (gasto mecánica ÷ km Hunter, centros marcados), preventivos, rescates |
 | Soldadura | Gasto por causa, zona y edad; **fabricar o comprar** (reparar > 55 % de la pieza nueva en 12 meses) |
 | Bodega | Indicadores del kardex |
@@ -1052,6 +1065,7 @@ Celular toma la foto → se achica (1280 px, ~150 KB) → /api/fotos (Cloudflare
 | — | Flota y SID cada 5 minutos (075) | Pedido del dueño: actualizar más seguido. Se baja la espera de la flota a 4 min y la tarea de GitHub corre cada 5 min (el mínimo que permite GitHub). |
 | — | Flota por internet sin la PC (074) | La API de unidades cambió a la dirección https de SID y ya responde desde fuera de Ecuador. Se aprovecha la función de Cloudflare de SID para traerla cada 10 minutos: no hay que reinstalar la PC con la dirección nueva y se quita la dependencia de que esté prendida. |
 | — | Solicitudes de flota desde SID (073) | El programador de flota entregó la API de turnos: las inspecciones reprobadas y los pedidos del coordinador llegan al taller y las OT se abren con las fallas del chofer escritas. El dueño eligió abrir la OT al llegar el carro (antes se programa la hora) y recibir solo desde el día de conexión. La conexión la hace Cloudflare (la nueva dirección https de SID sí responde desde fuera de Ecuador), sin la PC de la oficina. |
+| 120 | **Reingresos**: carro que vuelve con un trabajo del mismo sistema en 15 días; se carga a los técnicos del trabajo anterior; no cuentan preventivos ni siniestros; el jefe descarta con motivo. Se confirmó que días libres, vacaciones y permisos no bajan la utilización. | Pedido del dueño: medir la calidad del trabajo, no solo la cantidad. Se eligió «mismo sistema» para atrapar más casos y el descarte con motivo para no castigar fallas ajenas al taller. |
 | 119 | **Baterías: carros de 2 baterías**: posición 1/2 de cada batería, cambio del par en una sola ventana (todo o nada), control por carro (lleva vs. registradas) y días en uso. |
 | 118 | **Baterías: revisión de fotos**: el supervisor, maestro o gerente marca si la serie de cada foto (instalada y casco) coincide con la escrita; nadie revisa su propia foto; si no coincide se avisa al maestro y se pide foto nueva; la OT no cierra sin las dos revisiones en *Coincide*. |
 | 117 | **Control de baterías por número de serie**: tablas `baterias` y `baterias_movimientos`; despacho en la OT con serie de la nueva y casco obligatorio (serie, estado y foto); foto instalada obligatoria para cerrar la OT; cascos con estado (reclamo, recargar, chatarra, salida); el kardex no deja sacar baterías a un carro por otro camino. |

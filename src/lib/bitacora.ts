@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'Indicador de reingresos (vuelve por lo mismo en 15 días)', sql: '120',
+    anadido: ['Tableros → Reingresos: carros que vuelven con un trabajo del mismo sistema dentro de 15 días de terminado el anterior; total, % de los trabajos terminados, por taller y por técnico, con Excel y PDF.', 'Se carga a los técnicos del trabajo anterior (el que falló).', 'En la OT nueva sale la franja amarilla REINGRESO con la OT anterior y sus técnicos.', 'El supervisor, el maestro o el gerente puede descartar un reingreso con motivo (mal uso, choque, otra causa) y volver a contarlo.', 'No cuentan los preventivos ni las OT de siniestro. Parámetro reingreso_dias (15).'] },
   { fecha: '2026-12-26', titulo: 'Baterías: carros de 2 baterías', sql: '119',
     anadido: ['Posición de cada batería en el carro (batería 1 o 2); no puede haber dos en la misma posición. La nueva toma la posición del casco que reemplaza.', 'En la OT, «Cambia las 2»: se despacha el par en una sola ventana, cada una con su casco y su foto; si una tiene un error no se guarda ninguna.', 'Inventarios → Baterías → «Por carro»: cuántas lleva cada carro y cuántas tiene registradas (Cuadra / Faltan / Sobran); el maestro cambia cuántas lleva un carro.', 'Días en uso de cada batería.', 'El inventario inicial no deja registrar más baterías de las que lleva el carro.'] },
   { fecha: '2026-12-26', titulo: 'Baterías: revisar que la serie de la foto coincida', sql: '118',

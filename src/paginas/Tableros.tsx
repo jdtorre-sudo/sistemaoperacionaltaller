@@ -16,12 +16,14 @@ import Resumen from './inventario/Resumen'
 import { HistorialTecnico, ProduccionTecnico } from './Produccion'
 import ReporteProduccion from '../components/ReporteProduccion'
 import Autocompletar, { opcionesPersonas } from '../components/Autocompletar'
+import { BotonDescarte, type Reingreso } from '../components/ot/Reingreso'
 import { Leyenda, Personita, RejillaPersonas, colorSemaforo, useFotosPerfil } from '../components/Personitas'
 
 type R = any
 const PESTANAS = [
   { k: 'taller', n: 'Taller', icono: 'fa-warehouse' }, { k: 'produccion', n: 'Producción por técnico', icono: 'fa-user-gear' },
   { k: 'mecanica', n: 'Mecánica', icono: 'fa-screwdriver-wrench' }, { k: 'soldadura', n: 'Soldadura', icono: 'fa-fire-flame-curved' },
+  { k: 'reingresos', n: 'Reingresos', icono: 'fa-rotate-left' },
   { k: 'bodega', n: 'Bodega', icono: 'fa-boxes-stacked' }, { k: 'clientes', n: 'Clientes', icono: 'fa-handshake' }
 ]
 const pct = (v: unknown) => v == null ? '—' : fN(v as number, 1) + '%'
@@ -52,6 +54,7 @@ export default function Tableros() {
         {actual.k === 'produccion' && <TabProduccion cat={cat} corte={corte} />}
         {actual.k === 'mecanica' && <TabMecanica corte={corte} />}
         {actual.k === 'soldadura' && <TabSoldadura corte={corte} />}
+        {actual.k === 'reingresos' && <TabReingresos corte={corte} />}
         {actual.k === 'bodega' && <TabBodega />}
         {actual.k === 'clientes' && <TabClientes corte={corte} />}
       </div>}
@@ -294,6 +297,63 @@ function TabBodega() {
     <CtxInventario.Provider value={{ saldos: [], cargando: false, error: null, recargar: async () => undefined, abrirArticulo: () => undefined, foto: F, recargarFoto: async () => undefined, parcheFoto: () => undefined }}>
       <Resumen />
     </CtxInventario.Provider>
+  )
+}
+
+// ======================================================================= Reingresos (120)
+function TabReingresos({ corte }: { corte: number }) {
+  const per = usePeriodo('periodo', corte)
+  const [n, setN] = useState(0)
+  const [d, setD] = useState<R | null>(null)
+  const [error, setError] = useState('')
+  const [verDesc, setVerDesc] = useState(false)
+  useEffect(() => { setError(''); leer('reingresos', { p_desde: per.desde, p_hasta: per.hasta }).then(setD).catch(e => setError((e as Error).message)) }, [per.desde, per.hasta, n])
+  const ex = useExport('Reingresos', `reingresos_${per.desde}`)
+  if (error) return <Aviso tipo="alerta">{error}</Aviso>
+  const lista: Reingreso[] = d ? d.lista : []
+  const validos = lista.filter(r => !r.descarte_id)
+  const pctTotal = d && Number(d.trabajos_terminados) > 0 ? Math.round(Number(d.total) * 1000 / Number(d.trabajos_terminados)) / 10 : null
+  const sec = (): Seccion[] => [
+    { titulo: 'Reingresos', cab: ['Unidad', 'Sistema', 'OT anterior', 'Terminado', 'Técnicos (se les carga)', 'OT nueva', 'Abierta', 'Días', 'Trabajo nuevo', 'Descartado'], num: [7],
+      filas: lista.map(r => [r.vehiculo, r.sistema, r.ot_anterior, fecha(r.terminado_en), r.tecnicos || '', r.ot_numero, fecha(r.fecha_apertura), Number(r.dias), r.trabajo_nuevo, r.descarte_id ? `Sí: ${r.descarte_motivo}` : '']) },
+    { titulo: 'Por técnico', cab: ['Código', 'Técnico', 'Taller', 'Trabajos terminados', 'Reingresos', '% reingreso'], num: [3, 4, 5],
+      filas: (d?.por_tecnico || []).map((t: R) => [t.codigo, t.nombres, nombreTaller(t.taller), Number(t.terminados), Number(t.reingresos), t.porcentaje == null ? '' : Number(t.porcentaje)]) },
+    { titulo: 'Por taller', cab: ['Taller', 'Trabajos terminados', 'Reingresos', '% reingreso'], num: [1, 2, 3],
+      filas: (d?.por_taller || []).map((t: R) => [nombreTaller(t.taller), Number(t.terminados), Number(t.reingresos), t.porcentaje == null ? '' : Number(t.porcentaje)]) }
+  ]
+  const kpis = (): Kpi[] => [['Reingresos', Number(d?.total || 0)], ['% de los trabajos terminados', pctTotal ?? ''], ['Descartados', Number(d?.descartados || 0)], ['Días para contar', Number(d?.dias || 15)]]
+  return (
+    <div className="space-y-4" data-tablero-reingresos>
+      <Cabecera per={per} listo={!!d} onExcel={() => ex.excel(per.label, kpis(), sec())} onPdf={() => ex.pdf(per.label, kpis(), sec())} />
+      <Aviso tipo="info">Es <b>reingreso</b> cuando un carro vuelve con un trabajo del <b>mismo sistema</b> (ej. frenos) dentro de <b>{d?.dias ?? 15} días</b> de terminado el anterior.
+        Se carga a los técnicos del trabajo anterior. No cuentan los preventivos ni las OT de siniestro. El supervisor, el maestro o el gerente puede descartar uno con motivo (ej. mal uso del chofer).</Aviso>
+      {!d ? <Cargando /> : <>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <Tarjeta k="Reingresos" v={d.total} s={`${new Set(validos.map(r => r.vehiculo)).size} carros`} tono={Number(d.total) ? 'alerta' : 'ok'} />
+          <Tarjeta k="% de los trabajos" v={pct(pctTotal)} s={`de ${d.trabajos_terminados} terminados`} />
+          {(d.por_taller as R[]).map(t => <Tarjeta key={t.taller} k={nombreTaller(t.taller)} v={`${t.reingresos} · ${pct(t.porcentaje)}`} s={`de ${t.terminados} trabajos`} />)}
+          <Tarjeta k="Descartados" v={d.descartados} s="no cuentan" />
+        </div>
+        <Panel titulo="Por técnico (se carga a quien hizo el trabajo que falló)">
+          {!(d.por_tecnico as R[]).length ? <p className="text-xs text-slate-500">Sin trabajos terminados en el período.</p> : <Tabla s={sec()[1]} render={(f) => f.map((c, j) => j === 5 ? (c === '' ? '—' : <span className={Number(c) > 0 ? 'text-red-700 font-bold' : ''}>{pct(c)}</span>) : j === 4 ? <b className={Number(c) ? 'text-red-700' : ''}>{String(c)}</b> : String(c))} />}
+        </Panel>
+        <Panel titulo={`Carros que volvieron (${validos.length})`} extra={lista.length > validos.length && <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1"><input type="checkbox" checked={verDesc} onChange={e => setVerDesc(e.target.checked)} />Ver descartados</label>}>
+          {!lista.length ? <p className="text-xs text-slate-500">Ningún carro volvió por lo mismo en el período. 👍</p> :
+          <div className="overflow-x-auto custom-scrollbar"><table className="w-full text-xs">
+            <thead><tr className="text-left text-slate-500 border-b">{['Unidad', 'Sistema', 'Antes', 'Volvió', 'Días', 'Técnicos', 'Trabajo nuevo', ''].map(h => <th key={h} className="py-1.5 pr-2">{h}</th>)}</tr></thead>
+            <tbody>{lista.filter(r => verDesc || !r.descarte_id).map(r => (
+              <tr key={r.orden_trabajo_id + r.sistema_id} data-fila-reingreso className={'border-b last:border-0 align-top ' + (r.descarte_id ? 'text-slate-400' : '')}>
+                <td className="py-1.5 pr-2 font-bold">{r.vehiculo}</td><td className="pr-2">{r.sistema}</td>
+                <td className="pr-2"><Link className="text-industrial-blue font-bold hover:underline" to={`/ot/${r.ot_anterior_id}`}>{r.ot_anterior}</Link><br /><span className="text-slate-500">{fecha(r.terminado_en)} · {r.trabajo_anterior}</span></td>
+                <td className="pr-2"><Link className="text-industrial-blue font-bold hover:underline" to={`/ot/${r.orden_trabajo_id}`}>{r.ot_numero}</Link><br /><span className="text-slate-500">{fecha(r.fecha_apertura)}</span></td>
+                <td className="pr-2 font-bold">{r.dias}</td><td className="pr-2">{r.tecnicos || '—'}</td>
+                <td className="pr-2">{r.trabajo_nuevo}{r.descarte_id && <p className="italic">Descartado: {r.descarte_motivo}{r.descartado_por ? ` (${r.descartado_por})` : ''}</p>}</td>
+                <td className="text-right"><BotonDescarte r={r} onListo={() => setN(n + 1)} /></td>
+              </tr>))}</tbody>
+          </table></div>}
+        </Panel>
+      </>}
+    </div>
   )
 }
 
