@@ -81,7 +81,7 @@ function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; se
   const s = SIS.find(x => x.id === sis)!, sp = D.P.sis[s.id]
   const all: R[] = D.mat[s.id], cnt = (e: string) => e === 'PARADOS' ? all.filter(r => paradaDe(parados, r)).length : all.filter(r => r.estado === e).length
   const orden: Record<string, number> = { 'VENCIDO': 0, 'PRÓXIMO': 1, 'REINCIDENTE': 1, 'OK': 2, '1 DAÑO': 2, 'BAJO USO': 3, 'SIN DATO': 4, 'SIN REGISTRO': 5 }
-  const filas = all.filter(r => (est === 'PARADOS' ? !!paradaDe(parados, r) : est ? r.estado === est : !(s.modo === 'falla' && r.estado === 'SIN REGISTRO')) && (!q || norm(`${r.codigo} ${r.placa} ${r.key}`).includes(norm(q))))
+  const filas = all.filter(r => (est === 'PARADOS' ? !!paradaDe(parados, r) : est ? r.estado === est : !(s.modo === 'falla' && r.estado === 'SIN REGISTRO') && r.estado !== 'BAJA' && r.estado !== 'VENDIDO') && (!q || norm(`${r.codigo} ${r.placa} ${r.key}`).includes(norm(q))))
     .sort((a, b) => (orden[a.estado] ?? 6) - (orden[b.estado] ?? 6) || (a.dias ?? 1e9) - (b.dias ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)))
   const evs = all.flatMap(r => r.evs); const prem = evs.filter((e: R) => e.prem).length
   const first = evs.length ? evs.reduce((a: string, e: R) => e.fecha < a ? e.fecha : a, today()) : today(); const meses = Math.max(1, diffDays(first, today()) / 30.4)
@@ -130,7 +130,7 @@ function Matriz({ F, D, sis, setSis, onFicha }: { F: Foto; D: R; sis: string; se
         </>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ChipsFiltro opciones={[['', 'Todos'], ...(s.modo === 'falla' ? [['REINCIDENTE', 'Reincidentes'], ['1 DAÑO', '1 daño'], ['SIN REGISTRO', 'Sin daños']] : [['VENCIDO', 'Vencidos'], ['PRÓXIMO', 'Próximos'], ['OK', 'OK'], ...(s.modo === 'km' ? [['BAJO USO', 'Bajo uso']] : []), ['SIN REGISTRO', 'Sin registro'], ['VENTA', 'Venta']]) as [string, string][]]} valor={est} onChange={setEst} />
+        <ChipsFiltro opciones={[['', 'Todos'], ...(s.modo === 'falla' ? [['REINCIDENTE', 'Reincidentes'], ['1 DAÑO', '1 daño'], ['SIN REGISTRO', 'Sin daños']] : [['VENCIDO', 'Vencidos'], ['PRÓXIMO', 'Próximos'], ['OK', 'OK'], ...(s.modo === 'km' ? [['BAJO USO', 'Bajo uso']] : []), ['SIN REGISTRO', 'Sin registro'], ['VENTA', 'Venta'], ['INHABILITADO', 'Inhabilitados'], ['BAJA', 'Dados de baja'], ['VENDIDO', 'Vendidos']]) as [string, string][]]} valor={est} onChange={setEst} />
         <input className="campo-texto max-w-xs" placeholder="Buscar móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
         <button type="button" onClick={() => setEst(est === 'PARADOS' ? '' : 'PARADOS')} data-filtro-parados
           className={'px-3 py-1.5 rounded-xl text-xs font-bold border ' + (est === 'PARADOS' ? 'bg-industrial-red text-white border-industrial-red' : 'bg-red-50 text-industrial-red border-red-200')}>

@@ -25,7 +25,7 @@ import SolicitudesFlota from './SolicitudesFlota'
 
 type R = any
 const PEST = [{ k: 'unidades', n: 'Unidades', i: 'fa-truck' }, { k: 'solicitudes', n: 'Solicitudes de SID', i: 'fa-satellite-dish' }, { k: 'parados', n: 'Tabla de parados', i: 'fa-triangle-exclamation' }, { k: 'cuadrilla', n: 'Cuadrilla y listas para asignar', i: 'fa-people-group' }, { k: 'fichas', n: 'Fichas técnicas', i: 'fa-oil-can' }, { k: 'piezas', n: 'Piezas entre unidades', i: 'fa-right-left' }]
-const TONO_EST: Record<string, 'ok' | 'info' | 'mal' | 'neutro' | 'alerta'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta' }
+const TONO_EST: Record<string, 'ok' | 'info' | 'mal' | 'neutro' | 'alerta'> = { activo: 'ok', disponible: 'info', parado: 'mal', venta: 'neutro', tramite: 'alerta', inhabilitado: 'alerta', baja: 'neutro', vendido: 'neutro' }
 export const nombreEstadoVeh = (k: string) => ESTADOS_VEHICULO.find(e => e.k === k)?.n || k
 
 export default function Flota() {

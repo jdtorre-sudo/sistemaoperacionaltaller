@@ -56,7 +56,7 @@ async function paginado(tabla: string, columnas = '*', filtro?: (q: any) => any,
 }
 
 const TIPO_VEH: Record<string, string> = { Cabezal: 'Cabezal', Plataforma: 'Plataforma', Recolector: 'Plataforma', Montacargas: 'Montacarga' }
-const ESTADO_VEH: Record<string, string> = { activo: 'Activo', parado: 'Parado', venta: 'Venta', tramite: 'Tramite' }
+const ESTADO_VEH: Record<string, string> = { activo: 'Activo', parado: 'Parado', venta: 'Venta', tramite: 'Tramite', inhabilitado: 'Inhabilitado', baja: 'Baja', vendido: 'Vendido' }
 
 // 098: todo el kardex en UN viaje (foto_kardex) y después solo lo que cambió. Se guarda en memoria mientras la app
 // está abierta; cada 15 minutos se vuelve a bajar completo. Si la base todavía no tiene el 098, se lee como antes.

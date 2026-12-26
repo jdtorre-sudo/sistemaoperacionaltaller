@@ -158,7 +158,8 @@ export const TALLERES: { k: 'mecanica' | 'soldadura'; n: string }[] = [{ k: 'mec
 export const nombreTaller = (k?: string | null) => TALLERES.find(e => e.k === k)?.n || (k === 'ambas' ? 'Ambas' : k || '')
 export const ESPECIALIDADES = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }, { k: 'ambas', n: 'Ambas' }, { k: 'friccion', n: 'Fricción (sueldo fijo)' }]
 export const ESTADOS_VEHICULO = [
-  { k: 'activo', n: 'Activo' }, { k: 'disponible', n: 'Disponible para asignación' }, { k: 'parado', n: 'Parado' }, { k: 'venta', n: 'En venta' }, { k: 'tramite', n: 'En trámite' }
+  { k: 'activo', n: 'Activo' }, { k: 'disponible', n: 'Disponible para asignación' }, { k: 'parado', n: 'Parado' }, { k: 'venta', n: 'En venta' }, { k: 'tramite', n: 'En trámite' },
+  { k: 'inhabilitado', n: 'Inhabilitado' }, { k: 'baja', n: 'Dado de baja' }, { k: 'vendido', n: 'Vendido' }
 ]
 export const LISTAS: { k: string; n: string; porTaller?: boolean; grupo?: 'kardex'; d: string }[] = [
   { k: 'causa_dano', n: 'Causas de daño', d: 'Se eligen en cada trabajo de soldadura.' },

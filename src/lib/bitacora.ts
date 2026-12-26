@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-26', titulo: 'Estados Inhabilitado, Dado de baja y Vendido', sql: '114',
+    anadido: ['Tres estados nuevos para las unidades: Inhabilitado, Dado de baja y Vendido (Maestros → Vehículos → Estado), con su tarjeta en Flota.', 'Esos tres solo los cambia una persona: abrir o liberar parados, la cuadrilla o asignar chofer ya no los cambian solos.', 'No entran al pronóstico de cambios ni al plan de compra. Dadas de baja y vendidas no salen para OT nuevas ni en «Todos» del Registro de componentes (tienen su filtro).'] },
   { fecha: '2026-12-26', titulo: 'Parados en rojo en el Registro de componentes',
     anadido: ['Inventarios → Registro de componentes: las unidades paradas salen en rojo con la etiqueta PARADO y los días que llevan, en la Matriz y en Flota y km, porque no tienen recorrido.', 'Tarjeta y botón rojo «Parados» para ver solo esas unidades.'],
     quitado: ['El filtro «Parados» anterior de la matriz, que no mostraba las unidades con parada abierta.'] },

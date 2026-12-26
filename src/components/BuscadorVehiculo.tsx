@@ -11,7 +11,7 @@ export default function BuscadorVehiculo({ cat, valor, onChange }: { cat: Catalo
   const lista = useMemo(() => {
     const t = texto.trim().toUpperCase().replace(/[\s-]/g, '')
     if (!t) return []
-    return cat.vehiculos.filter(v => v.estado !== 'venta' && (v.codigo.toUpperCase().includes(t) || (v.placa || '').toUpperCase().replace(/-/g, '').includes(t))).slice(0, 8)
+    return cat.vehiculos.filter(v => !['venta', 'baja', 'vendido'].includes(v.estado) && (v.codigo.toUpperCase().includes(t) || (v.placa || '').toUpperCase().replace(/-/g, '').includes(t))).slice(0, 8)
   }, [texto, cat])
 
   if (valor) {
