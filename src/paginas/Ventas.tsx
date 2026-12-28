@@ -252,6 +252,11 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const gerencia = !!perfil && ['maestro', 'gerente'].includes(perfil.rol)
   const [lineas, setLineas] = useState<R[]>([])
   const [fin, setFin] = useState(false)
+  const [vendedores, setVendedores] = useState<R[] | null>(null)
+  const cambiarVendedor = async (id: string) => {
+    const m = prompt('¿Por qué cambia el vendedor? (ej. la venta la hizo la empresa, la gestionó Steven)')
+    if (m) await hacer('cambiar_vendedor_venta', { p_id: c.id, p_vendedor: id || null, p_motivo: m }, 'Vendedor cambiado')
+  }
   const [ediciones, setEdiciones] = useState<R[]>([])
   useEffect(() => { supabase.from('v_ventas_ediciones').select('*').eq('cotizacion_id', c.id).order('creado_en', { ascending: false }).then(r => setEdiciones((r.data || []) as R[])) }, [c.id, c.total])
   useEffect(() => { supabase.from('v_ventas_lineas').select('*').eq('cotizacion_id', c.id).order('orden').then(r => setLineas((r.data || []) as R[])) }, [c.id, c.estado])
@@ -260,13 +265,17 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
   const totales = `<table class="tot"><tr><td>Subtotal</td><td class="n">${fM(c.subtotal)}</td></tr>${Number(c.descuento) > 0 ? `<tr><td>Incluye descuento</td><td class="n">${fM(c.descuento)}</td></tr>` : ''}<tr><td>${c.sin_iva ? 'Sin IVA' : `IVA ${fN(c.iva_pct, 0)} %`}</td><td class="n">${fM(c.iva)}</td></tr><tr class="g"><td>TOTAL</td><td class="n">${fM(c.total)}</td></tr></table>`
   const cliente = datosHtml([['Cliente', c.cliente], ['Cédula / RUC', c.cliente_ruc], ['Teléfono', c.cliente_telefono], ['Correo', c.cliente_correo], ['Dirección', c.cliente_direccion], ['Contacto', c.contacto], ['Unidad', c.vehiculo], ['Fecha', fecha(c.fecha)]])
   const imprimirCot = () => imprimirDocumento('Cotización de servicios de mantenimiento', c.numero, seccionHtml('Cliente', cliente) + seccionHtml('Detalle', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
-    + (c.condiciones ? seccionHtml('Condiciones', `<p>${esc(c.condiciones)}</p><p class="mute">Válida hasta el ${esc(fecha(c.validez_hasta))}.</p>`) : ''), { subtitulo: `Válida hasta el ${fecha(c.validez_hasta)}`, pie: '<div class="firmas"><div>Elaborado por · ' + esc(c.vendedor || '') + '</div><div></div><div>Aceptación del cliente</div></div>' })
+    + (c.condiciones ? seccionHtml('Condiciones', `<p>${esc(c.condiciones)}</p><p class="mute">Válida hasta el ${esc(fecha(c.validez_hasta))}.</p>`) : ''), { subtitulo: `Válida hasta el ${fecha(c.validez_hasta)}`, pie: '<div class="firmas"><div>Elaborado por · ' + esc(c.elaborado_por || c.vendedor || '') + '</div><div></div><div>Aceptación del cliente</div></div>' })
   const imprimirFact = () => imprimirDocumento('Solicitud de facturación', c.numero, seccionHtml('Datos para la factura', cliente) + seccionHtml('Detalle a facturar', tablaHtml(['#', 'Descripción', 'Cant.', 'Precio', 'Desc.', 'P. unitario', 'Subtotal'], filas, [2, 3, 4, 5, 6]) + totales)
     + seccionHtml('Control', datosHtml([['Cotización', c.numero], ['Aceptada', c.respuesta_en ? fecha(c.respuesta_en) : ''], ['Descuento aprobado por', c.aprobado_por || (Number(c.descuento) > 0 ? '' : 'sin descuento')], ['OT', c.ot_numero], ['Vendedor', c.vendedor], ['Guía Syscompsa', c.guia_syscompsa], ['Correo del reporte', c.correo_referencia], ['Factura Alpwin', c.factura_numero], ['Fecha factura', c.factura_fecha ? fecha(c.factura_fecha) : ''], ['', '']])),
     { subtitulo: 'Para el área de facturación (emitir en Alpwin)', pie: '<div class="firmas"><div>Ventas</div><div>Aprobación</div><div>Facturación</div></div>' })
   return (
     <Modal titulo={`${c.numero} · ${c.cliente}`} icono="fa-file-invoice-dollar" ancho="max-w-4xl" onCerrar={onCerrar}>
-      <div className="flex flex-wrap items-center gap-2 text-xs"><Pildora tipo={EST[c.estado_vista][1]}>{EST[c.estado_vista][0]}</Pildora><span>{c.vehiculo}</span><span className="text-slate-400">válida hasta {fecha(c.validez_hasta)} · {c.vendedor}</span>
+      <div className="flex flex-wrap items-center gap-2 text-xs"><Pildora tipo={EST[c.estado_vista][1]}>{EST[c.estado_vista][0]}</Pildora><span>{c.vehiculo}</span><span className="text-slate-400">válida hasta {fecha(c.validez_hasta)}</span>
+        <span data-vendedor-cot className={c.vendedor ? 'text-slate-600' : 'text-amber-700 font-bold'}>Vendedor: {c.vendedor || 'sin vendedor (venta de la empresa)'}</span>
+        {gerencia && !c.anulado && (vendedores ? <select aria-label="Cambiar vendedor" className="border border-slate-300 rounded-md px-1 py-0.5 text-[11px]" value={c.vendedor_id || ''} onChange={e => void cambiarVendedor(e.target.value)}>
+            <option value="">Sin vendedor</option>{vendedores.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
+          : <button type="button" data-cambiar-vendedor className="text-industrial-blue underline text-[11px]" onClick={() => rpc('vendedores_ventas', {}).then(r => setVendedores((r as R[]) || []))}>cambiar</button>)}
         {c.margen_pct != null && <span className="ml-auto font-bold">Costo {fM(c.costo)} · margen {fN(c.margen_pct, 1)} %</span>}</div>
       {c.comentario_aprobacion && <Aviso tipo="info">{c.estado === 'borrador' ? 'No aprobado: ' : 'Aprobación: '}{c.comentario_aprobacion}</Aviso>}
       {c.motivo_rechazo && <Aviso tipo="alerta">El cliente no aceptó: {c.motivo_rechazo}</Aviso>}

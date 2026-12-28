@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-28', titulo: 'Comisiones: el vendedor es solo el de Ventas', sql: '121',
+    arreglo: ['El maestro salía como vendedor en Comisiones porque el sistema tomaba como vendedor a quien creaba la cotización.'],
+    anadido: ['Solo cobran comisión de vendedor los usuarios con rol Ventas (hoy Steven Acuña).', 'Si la cotización la crea otra persona, queda a nombre del vendedor de Ventas.', 'En la ficha de la cotización, el maestro o el gerente cambia el vendedor (o «Sin vendedor») con motivo.', 'Las ventas sin vendedor salen como «Sin vendedor (venta de la empresa)», sin bono.'] },
   { fecha: '2026-12-26', titulo: 'Indicador de reingresos (vuelve por lo mismo en 15 días)', sql: '120',
     anadido: ['Tableros → Reingresos: carros que vuelven con un trabajo del mismo sistema dentro de 15 días de terminado el anterior; total, % de los trabajos terminados, por taller y por técnico, con Excel y PDF.', 'Se carga a los técnicos del trabajo anterior (el que falló).', 'En la OT nueva sale la franja amarilla REINGRESO con la OT anterior y sus técnicos.', 'El supervisor, el maestro o el gerente puede descartar un reingreso con motivo (mal uso, choque, otra causa) y volver a contarlo.', 'No cuentan los preventivos ni las OT de siniestro. Parámetro reingreso_dias (15).'] },
   { fecha: '2026-12-26', titulo: 'Baterías: carros de 2 baterías', sql: '119',

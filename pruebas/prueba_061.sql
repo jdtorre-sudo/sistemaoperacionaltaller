@@ -167,8 +167,9 @@ do $$ declare r jsonb; v jsonb; begin
   r := comisiones_mes('2026-11-15');
   select x into v from jsonb_array_elements(r->'vendedores') x where x->>'nombre' = 'Víctor Ventas';
   assert (v->>'venta')::numeric = 6000 and (v->>'margen_pct')::numeric = 40 and (v->>'pct_total')::numeric = 3.5 and (v->>'comision')::numeric = 210, v::text;
-  select x into v from jsonb_array_elements(r->'vendedores') x where x->>'nombre' = 'Gabriela Gerente';
-  assert (v->>'comision')::numeric = 0 and v->>'explicacion' like 'Venta menor%', v::text;
+  -- (121) Gabriela es gerente, no vendedora: su venta sale como «Sin vendedor», sin bono
+  select x into v from jsonb_array_elements(r->'vendedores') x where x->>'nombre' like 'Sin vendedor%';
+  assert (v->>'comision')::numeric = 0 and v->>'explicacion' like 'Sin vendedor%', v::text;
   -- Técnicos: 3 % de $1.000 de mano de obra = $30, repartido 3 a 1
   assert (select (x->>'comision')::numeric from jsonb_array_elements(r->'tecnicos') x where x->>'nombre' = 'Pedro Zambrano') = 22.50, r->>'tecnicos';
   assert (select (x->>'comision')::numeric from jsonb_array_elements(r->'tecnicos') x where x->>'nombre' = 'Wilson Cedeño') = 7.50, r->>'tecnicos';
