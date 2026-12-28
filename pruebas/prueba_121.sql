@@ -34,4 +34,12 @@ end $$;
 -- 3. Volver a ponerle vendedor
 select cambiar_vendedor_venta('c1210000-0000-0000-0000-000000000001', '99999999-9999-9999-9999-999999999999', 'Sí la gestionó Víctor');
 do $$ begin assert (select count(*) from vendedores_ventas()) = 1, 'lista de vendedores'; end $$;
+-- 4. (121b) Un supervisor con el permiso extra Ventas también es vendedor (como Steven); el maestro y el gerente no
+reset role; update usuarios set permisos_extra = array_append(coalesce(permisos_extra, '{}'), 'ventas') where id = '11111111-1111-1111-1111-111111111111';
+update usuarios set permisos_extra = array_append(coalesce(permisos_extra, '{}'), 'ventas') where id = '88888888-8888-8888-8888-888888888888';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+do $$ begin assert (select count(*) from vendedores_ventas()) = 2, 'Víctor y el supervisor con permiso Ventas';
+  assert not exists (select 1 from vendedores_ventas() where id = '88888888-8888-8888-8888-888888888888'), 'el gerente no es vendedor'; end $$;
+select cambiar_vendedor_venta('c1210000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'La venta la hizo el supervisor con permiso Ventas');
+do $$ begin assert (select count(*) from jsonb_array_elements(comisiones_mes('2026-11-01')->'vendedores') x where x->>'vendedor_id' = '11111111-1111-1111-1111-111111111111') = 1, 'cobra el supervisor-vendedor'; end $$;
 \echo 'PRUEBA 121 OK'

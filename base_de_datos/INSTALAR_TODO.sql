@@ -24362,27 +24362,37 @@ select 'Listo 120: reingresos (mismo sistema en ' || parametro_num('reingreso_di
 
 -- >>>>>>>>>>>>>>>>>>>> 121_vendedor_por_cotizacion.sql
 -- =====================================================================================================
--- 121 · Vendedor de cada cotización (decisión del dueño, dic-2026): el único vendedor es quien tiene el rol
---  Ventas (hoy Steven Acuña). El maestro no es vendedor.
+-- 121 · Vendedor de cada cotización (decisión del dueño, dic-2026): vendedor es quien tiene el rol Ventas o el
+--  permiso extra Ventas (hoy Steven Acuña: Supervisor + Ventas). El maestro y el gerente no son vendedores.
+--  (121b: antes solo contaba el rol Ventas y Steven no aparecía. Vuelva a ejecutar este script: se puede repetir.)
 --  · Antes el vendedor era quien creaba la cotización, por eso el maestro salía en Comisiones.
 --  · Ahora: si la crea alguien que no es de Ventas, el vendedor queda el usuario de Ventas (si hay uno solo);
 --    se puede cambiar en cada cotización (otro de Ventas o «sin vendedor») por el maestro o el gerente, con motivo.
---  · Comisiones: solo cobran los vendedores con rol Ventas. Las ventas sin vendedor (o de otra persona) salen
+--  · Comisiones: solo cobran los vendedores con rol o permiso Ventas. Las ventas sin vendedor (o de otra persona) salen
 --    aparte como «Sin vendedor (venta de la empresa)», sin bono.
 --  · Las cotizaciones viejas NO se cambian solas: el maestro las corrige una por una si hace falta.
 --  Ejecutar una vez en Supabase → SQL Editor. Se puede repetir sin daño.
 -- =====================================================================================================
 
--- Vendedor por defecto: el único usuario activo con rol Ventas (si hay más de uno, ninguno).
+-- Es vendedor: usuario activo con rol Ventas o con el permiso extra Ventas (ej. Steven: Supervisor + Ventas).
+-- El maestro y el gerente no son vendedores aunque puedan entrar a Ventas.
+create or replace function _es_vendedor(p_usuario uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select u.activo and u.rol not in ('maestro','gerente','proveedor')
+                          and (u.rol = 'ventas' or 'ventas' = any(coalesce(u.permisos_extra, '{}')))
+                     from usuarios u where u.id = p_usuario), false)
+$$;
+
+-- Vendedor por defecto: el único vendedor (si hay más de uno, ninguno).
 create or replace function _vendedor_defecto() returns uuid
 language sql stable security definer set search_path = public as $$
-  select case when count(*) = 1 then (array_agg(id))[1] end from usuarios where activo and rol = 'ventas'
+  select case when count(*) = 1 then (array_agg(id))[1] end from usuarios where _es_vendedor(id)
 $$;
 
 create or replace function tg_vendedor_cotizacion() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.vendedor_id is not null and not exists (select 1 from usuarios where id = new.vendedor_id and rol = 'ventas') then
+  if new.vendedor_id is not null and not _es_vendedor(new.vendedor_id) then
     new.vendedor_id := _vendedor_defecto();
   end if;
   return new;
@@ -24390,10 +24400,10 @@ end $$;
 drop trigger if exists t4_vendedor_cotizacion on ventas_cotizaciones;
 create trigger t4_vendedor_cotizacion before insert on ventas_cotizaciones for each row execute function tg_vendedor_cotizacion();
 
--- Lista de vendedores (rol Ventas) para elegir
+-- Lista de vendedores (rol o permiso Ventas) para elegir
 create or replace function vendedores_ventas() returns table (id uuid, nombre text)
 language sql stable security definer set search_path = public as $$
-  select u.id, u.nombre_completo from usuarios u where u.activo and u.rol = 'ventas' and (select rol_actual()) is not null order by 2
+  select u.id, u.nombre_completo from usuarios u where _es_vendedor(u.id) and (select rol_actual()) is not null order by 2
 $$;
 grant execute on function vendedores_ventas() to authenticated;
 
@@ -24406,8 +24416,8 @@ begin
   if coalesce(length(trim(p_motivo)), 0) < 5 then raise exception 'Escriba el motivo del cambio.'; end if;
   select * into c from ventas_cotizaciones where id = p_id;
   if c.id is null or c.anulado then raise exception 'La cotización no existe o está anulada.'; end if;
-  if p_vendedor is not null and not exists (select 1 from usuarios where id = p_vendedor and activo and rol = 'ventas') then
-    raise exception 'El vendedor debe ser un usuario activo con rol Ventas.';
+  if p_vendedor is not null and not _es_vendedor(p_vendedor) then
+    raise exception 'El vendedor debe ser un usuario activo con rol Ventas o con el permiso Ventas (no el maestro ni el gerente).';
   end if;
   if c.vendedor_id is not distinct from p_vendedor then return; end if;
   v_antes := coalesce((select nombre_completo from usuarios where id = c.vendedor_id), 'sin vendedor');
@@ -24438,7 +24448,7 @@ select q.id, q.numero, q.fecha, q.cliente_id, cl.nombre as cliente, cl.ruc as cl
  where (select ve_ventas());
 grant select on v_ventas_cotizaciones to authenticated;
 
--- Comisiones: solo cobran los vendedores con rol Ventas; lo demás sale como «Sin vendedor (venta de la empresa)» sin bono.
+-- Comisiones: solo cobran los vendedores con rol o permiso Ventas; lo demás sale como «Sin vendedor (venta de la empresa)» sin bono.
 create or replace function comisiones_mes(p_mes date) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -24453,7 +24463,7 @@ declare
 begin
   if rol_actual() is distinct from 'maestro' then raise exception 'Las comisiones solo las ve el maestro.'; end if;
   with q as (
-    select c.id, c.numero, c.orden_trabajo_id, case when exists (select 1 from usuarios u where u.id = c.vendedor_id and u.rol = 'ventas') then c.vendedor_id end as vendedor_id,
+    select c.id, c.numero, c.orden_trabajo_id, case when _es_vendedor(c.vendedor_id) then c.vendedor_id end as vendedor_id,
            coalesce(c.factura_fecha, (c.finalizada_en at time zone 'America/Guayaquil')::date, c.fecha) as fecha_factura, c.factura_numero, c.cliente_id
       from ventas_cotizaciones c
      where not c.anulado and c.estado in ('facturada','finalizada')
@@ -24528,4 +24538,4 @@ end $$;
 
 
 notify pgrst, 'reload schema';
-select 'Listo 121: vendedor por cotización. Vendedores con rol Ventas: ' || coalesce((select string_agg(nombre_completo, ', ') from usuarios where activo and rol = 'ventas'), 'NINGUNO (ponga el rol Ventas a Steven)') as resultado;
+select 'Listo 121: vendedor por cotización. Vendedores: ' || coalesce((select string_agg(nombre_completo, ', ') from usuarios where _es_vendedor(id)), 'NINGUNO (dé a Steven el rol o el permiso Ventas)') as resultado;

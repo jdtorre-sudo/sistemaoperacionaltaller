@@ -274,8 +274,11 @@ function FichaCotizacion({ c, onCerrar, onEditar, onCambio }: { c: R; onCerrar: 
       <div className="flex flex-wrap items-center gap-2 text-xs"><Pildora tipo={EST[c.estado_vista][1]}>{EST[c.estado_vista][0]}</Pildora><span>{c.vehiculo}</span><span className="text-slate-400">válida hasta {fecha(c.validez_hasta)}</span>
         <span data-vendedor-cot className={c.vendedor ? 'text-slate-600' : 'text-amber-700 font-bold'}>Vendedor: {c.vendedor || 'sin vendedor (venta de la empresa)'}</span>
         {gerencia && !c.anulado && (vendedores ? <select aria-label="Cambiar vendedor" className="border border-slate-300 rounded-md px-1 py-0.5 text-[11px]" value={c.vendedor_id || ''} onChange={e => void cambiarVendedor(e.target.value)}>
+            {c.vendedor_id && !vendedores.some(u => u.id === c.vendedor_id) && <option value={c.vendedor_id} disabled>{c.vendedor} (no es vendedor)</option>}
             <option value="">Sin vendedor</option>{vendedores.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
-          : <button type="button" data-cambiar-vendedor className="text-industrial-blue underline text-[11px]" onClick={() => rpc('vendedores_ventas', {}).then(r => setVendedores((r as R[]) || []))}>cambiar</button>)}
+          : null)}
+        {gerencia && !c.anulado && vendedores && !vendedores.length && <span className="text-red-700 font-bold text-[11px]" data-sin-vendedores>No hay ningún vendedor: en Usuarios dé a Steven el permiso «Ventas» (y vuelva a ejecutar el SQL 121 si es necesario).</span>}
+        {gerencia && !c.anulado && !vendedores && (<button type="button" data-cambiar-vendedor className="text-industrial-blue underline text-[11px]" onClick={() => rpc('vendedores_ventas', {}).then(r => setVendedores((r as R[]) || []), e => toast('No se pudo abrir la lista de vendedores', /vendedores_ventas/.test(String((e as Error).message)) ? 'Falta ejecutar el SQL 121 en Supabase.' : (e as Error).message, 'alerta'))}>cambiar</button>)}
         {c.margen_pct != null && <span className="ml-auto font-bold">Costo {fM(c.costo)} · margen {fN(c.margen_pct, 1)} %</span>}</div>
       {c.comentario_aprobacion && <Aviso tipo="info">{c.estado === 'borrador' ? 'No aprobado: ' : 'Aprobación: '}{c.comentario_aprobacion}</Aviso>}
       {c.motivo_rechazo && <Aviso tipo="alerta">El cliente no aceptó: {c.motivo_rechazo}</Aviso>}
