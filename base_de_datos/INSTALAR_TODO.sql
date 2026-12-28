@@ -24548,7 +24548,7 @@ select 'Listo 121: vendedor por cotización. Vendedores: ' || coalesce((select s
 --    se registra en ese momento (queda con su historia: «Registrada al despacharla en la OT …»).
 --  · Transición: la serie de la VIEJA (casco) ya no es obligatoria. Si se deja vacía, se toma la batería
 --    registrada en esa posición del carro; si el carro no tiene ninguna registrada, el casco queda como
---    «sin serie» (SINSERIE-…) para poder seguirlo en bodega. La foto del casco sigue obligatoria.
+--    «sin serie» (SINSERIE-…) para poder seguirlo en bodega. La foto del casco también es opcional (si no hay foto, no se revisa el casco).
 --  · Si la serie ya está instalada en otro carro o es de otro artículo, no deja (como antes).
 --  Ejecutar después del 117 (o del 117 completo). Se puede repetir sin daño.
 -- =====================================================================================================
@@ -24592,7 +24592,6 @@ begin
     end loop;
   end if;
   if s_casco = s_nueva then raise exception 'La serie del casco no puede ser la misma de la nueva.'; end if;
-  if coalesce(p->>'foto_casco', '') = '' then raise exception 'Falta la foto del casco (la batería vieja).'; end if;
   if v_est not in ('casco','reclamo','recargar','chatarra') then raise exception 'Estado del casco no válido.'; end if;
   select * into v_casco from baterias where serie = s_casco and not anulado for update;
   if v_casco.id is not null then
@@ -24635,6 +24634,14 @@ end $$;
 
 grant execute on function despachar_bateria(jsonb) to authenticated;
 
+-- Para cerrar la OT: la revisión del casco solo se pide si se subió su foto
+create or replace function _ot_baterias_pendientes(p_ot uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from baterias_movimientos where orden_trabajo_id = p_ot and tipo = 'instalacion' and not anulado
+     and (coalesce(foto_instalada, '') = '' or rev_instalada is distinct from 'coincide'
+          or (coalesce(foto_casco, '') <> '' and rev_casco is distinct from 'coincide'))
+$$;
+
 -- El par: la serie del casco puede venir vacía; solo se revisa que no se repita la que sí se escribió
 create or replace function despachar_baterias(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -24658,4 +24665,4 @@ end $$;
 grant execute on function despachar_baterias(jsonb) to authenticated;
 
 notify pgrst, 'reload schema';
-select 'Listo 122: la serie de la nueva se escribe al despachar y la del casco es opcional.' as resultado;
+select 'Listo 122: la serie de la nueva se escribe al despachar y la del casco y su foto son opcionales.' as resultado;

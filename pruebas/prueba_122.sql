@@ -46,20 +46,13 @@ select (select estado from baterias where serie = 'NUEVA9001') = 'recargar' and 
 \if :ok3b \else \echo 'FALLA: no tomó como casco la batería de la posición 1' \\ select 1/0; \endif
 \echo '--- 4. casco sin serie y sin batería registrada en la posición: queda «sin serie»'
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-\set ON_ERROR_STOP 0
-select despachar_bateria(jsonb_build_object('orden_trabajo_id',:'ot','articulo_id','aaaaaaaa-0117-0000-0000-000000000001','cantidad',1,
-  'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',:'trabajo','serie_nueva','NUEVA9004','posicion',2));
-\set ON_ERROR_STOP 1
-reset role;
-select not exists (select 1 from baterias where serie = 'NUEVA9004') as ok4a \gset
-\if :ok4a \else \echo 'FALLA: salió sin la foto del casco' \\ select 1/0; \endif
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select despachar_bateria(jsonb_build_object('orden_trabajo_id',:'ot','articulo_id','aaaaaaaa-0117-0000-0000-000000000001','cantidad',1,
   'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',:'trabajo','serie_nueva','NUEVA9004',
-  'estado_casco','casco','foto_casco','z.jpg','posicion',2)) is not null as ok4 \gset
+  'estado_casco','casco','posicion',2)) is not null as ok4 \gset
 reset role;
 select count(*) = 1 as ok4b from baterias where serie like 'SINSERIE%P2' and estado = 'casco' and vehiculo_id is null \gset
 \if :ok4b \else \echo 'FALLA: el casco sin serie no quedó registrado' \\ select 1/0; \endif
-select count(*) = 1 as ok4c from baterias_movimientos m join baterias c on c.id = m.casco_id where m.tipo = 'instalacion' and c.serie like 'SINSERIE%' and m.foto_casco = 'z.jpg' \gset
+select count(*) = 1 as ok4c from baterias_movimientos m join baterias c on c.id = m.casco_id where m.tipo = 'instalacion' and c.serie like 'SINSERIE%' and coalesce(m.foto_casco,'') = '' \gset
 \if :ok4c \else \echo 'FALLA: la instalación no quedó ligada al casco sin serie' \\ select 1/0; \endif
 \echo 'PRUEBA 122 OK'

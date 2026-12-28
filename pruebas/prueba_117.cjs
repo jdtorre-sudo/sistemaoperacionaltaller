@@ -46,8 +46,7 @@ async function ingresar(p, usuario) {
   await p.locator('select[aria-label="Técnico que retira"]').selectOption({ index: 1 })
   // sin la foto del casco no deja (122: la serie del casco es opcional, la foto no)
   await p.fill('[data-serie-nueva]', 'AB1002')
-  await p.click('[data-guardar-repuesto]'); await p.waitForSelector('text=Tome la foto del casco')
-  ok(sql(`select count(*) from ot_repuestos where orden_trabajo_id = '${ot}'`) === '0', 'sin la foto del casco no sale la batería')
+
   await p.fill('[data-serie-casco]', 'vieja-555'); await p.selectOption('[data-estado-casco]', 'reclamo')
   await p.setInputFiles('[data-foto-casco] input', { name: 'casco.png', mimeType: 'image/png', buffer: PNG })
   await p.screenshot({ path: SALIDA + '/despacho_bateria.png' })

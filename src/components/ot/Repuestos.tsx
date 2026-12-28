@@ -258,7 +258,6 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
         const q = pares.length > 1 ? ` (batería ${i + 1})` : ''
         if (!x.nueva.trim()) { msg.mal('Escriba la serie de la batería nueva' + q + '.'); return }
         if (x.casco.trim() && limpiarSerie(x.casco).length < 4) { msg.mal('La serie del casco' + q + ' es muy corta: revísela o déjela vacía.'); return }
-        if (!x.foto) { msg.mal('Tome la foto del casco (la batería vieja)' + q + '.'); return }
       }
       if (pares.length > 1 && pares.some(x => !x.posicion)) { msg.mal('Elija la posición de cada batería (1 o 2).'); return }
       if (cant !== pares.length) { msg.mal('La cantidad debe ser igual al número de baterías que cambia.'); return }
@@ -276,7 +275,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       let foto: string | null = null
       if (!linea && fotoRet) foto = await subirFoto(fotoRet, { modulo: 'ot', carpeta: otNumero, categoria: 'retirado', tabla: 'ordenes_trabajo', registro: ot })
       const fotosC: string[] = []
-      if (!linea && esBat) for (const x of pares) fotosC.push(await subirFoto(x.foto as File, { modulo: 'ot', carpeta: otNumero, categoria: 'bateria_casco', tabla: 'ordenes_trabajo', registro: ot }))
+      if (!linea && esBat) for (const x of pares) fotosC.push(!x.foto ? '' : await subirFoto(x.foto, { modulo: 'ot', carpeta: otNumero, categoria: 'bateria_casco', tabla: 'ordenes_trabajo', registro: ot }))
       const r = linea
         ? await supabase.rpc('editar_repuesto', { p_id: linea.id, p: datos })
         : esBat
@@ -383,7 +382,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       </div>
       {esBat && !linea && <div className="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 space-y-3" data-despacho-bateria>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-black uppercase tracking-wide text-amber-800 flex-1"><i className="fa-solid fa-car-battery" /> Batería: serie de la nueva obligatoria · casco (la vieja): foto obligatoria</p>
+          <p className="text-[11px] font-black uppercase tracking-wide text-amber-800 flex-1"><i className="fa-solid fa-car-battery" /> Batería: serie de la nueva obligatoria · casco (la vieja) y su foto: opcionales</p>
           {numBat > 1 && <div className="flex gap-1 text-xs" data-cuantas-baterias>
             {Array.from({ length: numBat }, (_, i) => i + 1).map(n => <button key={n} type="button" data-cambiar={n}
               className={'px-3 py-1 rounded-lg font-bold border ' + (pares.length === n ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-800 border-amber-300')}
@@ -412,7 +411,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
               </Campo>
             </div>
             <label className={'border-2 border-dashed rounded-xl p-2 text-xs flex items-center gap-2 cursor-pointer ' + (x.foto ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-400 text-amber-800')} data-foto-casco>
-              <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del casco recibido *</b> · {x.foto ? `lista (${x.foto.name})` : 'tome la foto de la batería vieja (si se ve la serie, mejor)'}</span>
+              <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del casco recibido</b> (opcional) · {x.foto ? `lista (${x.foto.name})` : 'tome la foto de la batería vieja (si se ve la serie, mejor)'}</span>
               <input type="file" accept="image/*" capture="environment" className="hidden" aria-label={`Foto del casco ${i + 1}`} onChange={e => cambiarPar(i, { foto: e.target.files?.[0] || null })} /></label>
           </div>))}
         <p className="text-[11px] text-amber-800">Después, el técnico sube la foto de cada batería instalada (con la serie) en esta misma OT y el supervisor revisa que coincida: sin eso la OT no se cierra.{pares.length > 1 && ' Se guardan juntas: si una tiene un error, no se guarda ninguna.'}</p>
