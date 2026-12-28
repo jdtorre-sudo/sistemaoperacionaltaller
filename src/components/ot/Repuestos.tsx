@@ -256,9 +256,9 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
     if (esBat && !linea) {
       for (const [i, x] of pares.entries()) {
         const q = pares.length > 1 ? ` (batería ${i + 1})` : ''
-        if (!x.nueva) { msg.mal('Elija la serie de la batería nueva' + q + '.'); return }
-        if (limpiarSerie(x.casco).length < 4) { msg.mal('Reciba la batería vieja (casco): escriba su serie' + q + '. Sin casco no sale la nueva.'); return }
-        if (!x.foto) { msg.mal('Tome la foto del casco (la batería vieja) con su serie' + q + '.'); return }
+        if (!x.nueva.trim()) { msg.mal('Escriba la serie de la batería nueva' + q + '.'); return }
+        if (x.casco.trim() && limpiarSerie(x.casco).length < 4) { msg.mal('La serie del casco' + q + ' es muy corta: revísela o déjela vacía.'); return }
+        if (!x.foto) { msg.mal('Tome la foto del casco (la batería vieja)' + q + '.'); return }
       }
       if (pares.length > 1 && pares.some(x => !x.posicion)) { msg.mal('Elija la posición de cada batería (1 o 2).'); return }
       if (cant !== pares.length) { msg.mal('La cantidad debe ser igual al número de baterías que cambia.'); return }
@@ -383,7 +383,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
       </div>
       {esBat && !linea && <div className="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 space-y-3" data-despacho-bateria>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-black uppercase tracking-wide text-amber-800 flex-1"><i className="fa-solid fa-car-battery" /> Batería: serie de la nueva y casco (la vieja) obligatorios</p>
+          <p className="text-[11px] font-black uppercase tracking-wide text-amber-800 flex-1"><i className="fa-solid fa-car-battery" /> Batería: serie de la nueva obligatoria · casco (la vieja): foto obligatoria</p>
           {numBat > 1 && <div className="flex gap-1 text-xs" data-cuantas-baterias>
             {Array.from({ length: numBat }, (_, i) => i + 1).map(n => <button key={n} type="button" data-cambiar={n}
               className={'px-3 py-1 rounded-lg font-bold border ' + (pares.length === n ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-800 border-amber-300')}
@@ -400,12 +400,11 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
                   <option value="">{pares.length > 1 ? '— Elija —' : 'No sé / la del casco'}</option>{Array.from({ length: numBat }, (_, k) => k + 1).map(n => <option key={n} value={String(n)}>Batería {n}</option>)}
                 </select>
               </Campo>
-              <Campo etiqueta="Serie de la nueva *" ayuda={i === 0 ? (seriesBodega.length ? `${seriesBodega.length} en bodega con serie` : <span className="text-industrial-red font-bold">No hay series en bodega para este artículo: regístrelas en Inventarios → Baterías.</span>) : undefined}>
-                <select className="campo-texto font-mono" value={x.nueva} onChange={e => cambiarPar(i, { nueva: e.target.value })} data-serie-nueva>
-                  <option value="">— Elija —</option>{seriesBodega.filter(s => s.serie === x.nueva || !pares.some(o => o.nueva === s.serie)).map(s => <option key={s.id} value={s.serie}>{s.serie}</option>)}
-                </select>
+              <Campo etiqueta="Serie de la nueva *" ayuda={i === 0 ? (seriesBodega.length ? `Escríbala o elija una de las ${seriesBodega.length} registradas en bodega` : 'Escriba la serie que trae la batería') : undefined}>
+                <input className="campo-texto font-mono uppercase" list={`series-bodega-${i}`} value={x.nueva} onChange={e => cambiarPar(i, { nueva: e.target.value.toUpperCase() })} placeholder="Serie de fábrica" data-serie-nueva />
+                <datalist id={`series-bodega-${i}`}>{seriesBodega.filter(s => s.serie === x.nueva || !pares.some(o => o.nueva === s.serie)).map(s => <option key={s.id} value={s.serie} />)}</datalist>
               </Campo>
-              <Campo etiqueta="Serie del casco (la vieja) *"><input className="campo-texto font-mono uppercase" list="cascos-carro" value={x.casco} onChange={e => cambiarPar(i, { casco: e.target.value })} data-serie-casco /></Campo>
+              <Campo etiqueta="Serie del casco (la vieja)" ayuda={i === 0 ? 'Opcional por ahora: si no se lee, déjela vacía' : undefined}><input className="campo-texto font-mono uppercase" list="cascos-carro" value={x.casco} onChange={e => cambiarPar(i, { casco: e.target.value })} placeholder="Opcional" data-serie-casco /></Campo>
               <Campo etiqueta="Qué se hace con el casco">
                 <select className="campo-texto" value={x.estado} onChange={e => cambiarPar(i, { estado: e.target.value })} data-estado-casco>
                   {ESTADOS_CASCO.map(k => <option key={k} value={k}>{nombreEstadoBateria(k)}</option>)}
@@ -413,7 +412,7 @@ function FormRepuesto({ ot, otNumero, linea, trabajos, tecnicos, preventivos, on
               </Campo>
             </div>
             <label className={'border-2 border-dashed rounded-xl p-2 text-xs flex items-center gap-2 cursor-pointer ' + (x.foto ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-400 text-amber-800')} data-foto-casco>
-              <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del casco recibido *</b> · {x.foto ? `lista (${x.foto.name})` : 'tome la foto de la batería vieja donde se vea su serie'}</span>
+              <i className="fa-solid fa-camera text-lg" /><span className="flex-1"><b>Foto del casco recibido *</b> · {x.foto ? `lista (${x.foto.name})` : 'tome la foto de la batería vieja (si se ve la serie, mejor)'}</span>
               <input type="file" accept="image/*" capture="environment" className="hidden" aria-label={`Foto del casco ${i + 1}`} onChange={e => cambiarPar(i, { foto: e.target.files?.[0] || null })} /></label>
           </div>))}
         <p className="text-[11px] text-amber-800">Después, el técnico sube la foto de cada batería instalada (con la serie) en esta misma OT y el supervisor revisa que coincida: sin eso la OT no se cierra.{pares.length > 1 && ' Se guardan juntas: si una tiene un error, no se guarda ninguna.'}</p>

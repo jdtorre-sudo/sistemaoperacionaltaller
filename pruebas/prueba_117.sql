@@ -35,7 +35,7 @@ select despachar_repuesto(jsonb_build_object('orden_trabajo_id',:'ot','articulo_
 select despachar_bateria(jsonb_build_object('orden_trabajo_id',:'ot','articulo_id','aaaaaaaa-0117-0000-0000-000000000001','cantidad',1,
   'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',:'trabajo','serie_nueva','AB1001X'));
 select despachar_bateria(jsonb_build_object('orden_trabajo_id',:'ot','articulo_id','aaaaaaaa-0117-0000-0000-000000000001','cantidad',1,
-  'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',:'trabajo','serie_nueva','ZZ9999','serie_casco','VIEJA1','foto_casco','x.jpg'));
+  'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',:'trabajo','serie_nueva','Z1','serie_casco','VIEJA1','foto_casco','x.jpg'));
 \set ON_ERROR_STOP 1
 select count(*) = 0 as ok2 from v_ot_repuestos where orden_trabajo_id = :'ot' \gset
 \if :ok2 \else \echo 'FALLA: salió una batería sin serie o sin casco' \\ select 1/0; \endif

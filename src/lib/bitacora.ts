@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-28', titulo: 'Baterías: serie de la nueva al despachar y casco sin serie (transición)', sql: '122',
+    anadido: ['En la OT, la serie de la batería nueva se escribe al despacharla: si no estaba registrada en Inventarios → Baterías, se registra sola en ese momento.'],
+    quitado: ['La serie del casco (la batería vieja) ya no es obligatoria mientras dura la transición: si se deja vacía se toma la batería registrada en esa posición del carro, o el casco queda como «sin serie». La foto del casco sigue obligatoria.'],
+    arreglo: ['Si no había series registradas en bodega, el cuadro de batería no dejaba despachar.'] },
   { fecha: '2026-12-28', titulo: 'Comisiones: el vendedor es solo el de Ventas', sql: '121',
     arreglo: ['El maestro salía como vendedor en Comisiones porque el sistema tomaba como vendedor a quien creaba la cotización.', '(121b) Steven es Supervisor con el permiso Ventas y no aparecía como vendedor: ahora cuenta el rol Ventas o el permiso extra Ventas (no el maestro ni el gerente). Vuelva a ejecutar el SQL 121.', '(121b) En ventas viejas a nombre del maestro, la lista de «cambiar» marcaba «Sin vendedor» y no dejaba elegir bien; ahora muestra el vendedor actual y avisa si no hay nadie con rol Ventas o si falta el SQL.'],
     anadido: ['Solo cobran comisión de vendedor quienes tienen el rol o el permiso Ventas (hoy Steven Acuña), no el maestro ni el gerente.', 'Si la cotización la crea otra persona, queda a nombre del vendedor de Ventas.', 'En la ficha de la cotización, el maestro o el gerente cambia el vendedor (o «Sin vendedor») con motivo.', 'Las ventas sin vendedor salen como «Sin vendedor (venta de la empresa)», sin bono.'] },

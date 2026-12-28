@@ -24,7 +24,7 @@ select despachar_baterias(jsonb_build_object('orden_trabajo_id',:'ot','articulo_
   'tecnico_id',(select id from tecnicos where codigo='M01'),'trabajo_id',(select id from ot_trabajos where orden_trabajo_id = :'ot' limit 1),
   'pares', jsonb_build_array(
     jsonb_build_object('serie_nueva','PAR001','serie_casco','VIEJA01','estado_casco','recargar','foto_casco','a.jpg'),
-    jsonb_build_object('serie_nueva','NOEXISTE','serie_casco','VIEJA02','estado_casco','chatarra','foto_casco','b.jpg'))));
+    jsonb_build_object('serie_nueva','X1','serie_casco','VIEJA02','estado_casco','chatarra','foto_casco','b.jpg'))));
 \set ON_ERROR_STOP 1
 select estado = 'bodega' as ok2 from baterias where serie = 'PAR001' \gset
 \if :ok2 \else \echo 'FALLA: quedó a medias' \\ select 1/0; \endif

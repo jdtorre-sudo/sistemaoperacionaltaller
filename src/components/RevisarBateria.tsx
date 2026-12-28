@@ -20,7 +20,7 @@ export default function RevisarBateria({ m, otNumero, cerrada, onCambio }: { m: 
     <div className="grid md:grid-cols-2 gap-2" data-revisar-bateria={m.serie}>
       <Lado m={m} cual="instalada" titulo="Batería nueva instalada" serie={m.serie} ruta={m.foto_instalada} rev={m.rev_instalada} por={m.rev_instalada_por} en={m.rev_instalada_en}
         mia={m.instalada_es_mia && !esMaestro} revisa={revisa} sube={subeInstalada} otNumero={otNumero} onCambio={onCambio} />
-      <Lado m={m} cual="casco" titulo="Casco recibido (la vieja)" serie={m.casco_serie || '—'} ruta={m.foto_casco} rev={m.rev_casco} por={m.rev_casco_por} en={m.rev_casco_en}
+      <Lado m={m} cual="casco" titulo="Casco recibido (la vieja)" serie={!m.casco_serie || m.casco_serie.startsWith('SINSERIE') ? 'sin serie (revise que sea una batería vieja)' : m.casco_serie} ruta={m.foto_casco} rev={m.rev_casco} por={m.rev_casco_por} en={m.rev_casco_en}
         mia={m.casco_es_mia && !esMaestro} revisa={revisa} sube={subeCasco} otNumero={otNumero} onCambio={onCambio} />
       {m.rev_obs && (m.rev_instalada === 'no_coincide' || m.rev_casco === 'no_coincide') && <p className="md:col-span-2 text-xs text-industrial-red font-bold">No coincide: {m.rev_obs}</p>}
     </div>
