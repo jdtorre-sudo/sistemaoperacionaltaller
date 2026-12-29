@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-29', titulo: 'Bitácora compacta: la base vuelve a caber en el plan gratis', sql: '123',
+    anadido: ['La bitácora de carros y choferes guarda solo los datos que cambiaron (antes guardaba dos copias completas del carro en cada cambio).', 'Compactar la bitácora vieja por tandas, sin borrar ninguna fila: queda una foto completa por carro y por día más cada cambio.'],
+    arreglo: ['La base pasaba el límite del plan gratis de Supabase (656 de 500 MB) por la bitácora de la sincronización de flota.'] },
   { fecha: '2026-12-28', titulo: 'Registro de componentes: el km actual es el odómetro real',
     arreglo: ['El km actual salía más alto que el tablero del carro después de pegar el Hunter (el GPS marca algo más y se sumaba el día completo del cambio). Ahora usa la lectura real del odómetro de los últimos 3 días; si no hay, lo estima con Hunter y lo marca «est.».'] },
   { fecha: '2026-12-28', titulo: 'Baterías: serie de la nueva al despachar y casco sin serie (transición)', sql: '122',
