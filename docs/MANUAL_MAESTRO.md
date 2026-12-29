@@ -281,6 +281,8 @@ Las OT de unidades con `propiedad = 'rentado'` se ven en **violeta** con la etiq
 - Las OT de flota propia no cambian.
 
 ### Inventario visual (112)
+**Excel del kardex de un artículo:** en la ficha del artículo (Saldo actual → artículo), botón *Descargar Excel* con Desde / Hasta opcionales (`exportarKardexArticuloExcel` en `inventarioExcel.ts`). Hoja KARDEX: saldo al inicio del período (saldo inicial 1-ago + movimientos anteriores a *Desde*), entradas, salidas, saldo al final (y valor de salidas si es contable y el usuario ve costos), luego cada movimiento con su saldo corrido. Archivo `KARDEX_<código>_<fecha>.xlsx`. Usa los mismos movimientos que la ficha (hasta 5000).
+
 Inventarios → Saldo actual tiene dos vistas: **Tabla** (la de siempre) y **Visual**. El navegador recuerda la última que se eligió (`sot_vista_saldo`).
 - **Qué entra**: fluidos, filtros, baterías y motores de arranque (lo que más plata representa). El sistema clasifica por **cómo empieza el nombre**: FILTRO… (tipo por palabras: separador/trampa/agua, combustible, secador, cabina/A-C, aire, hidráulico, transmisión, refrigerante, aceite), BATERIA…, MOTOR DE ARRANQUE / ARRANCADOR…, y fluidos que empiezan con ACEITE, LUBRICANTE, REFRIGERANTE, ANTICONGELANTE, LIQUIDO DE FRENOS/EMBRAGUE/DIRECCION, VALVULINA, ATF, o que dicen ACEITE con viscosidad (15W40, 85W140, SAE, ISO 68…) sin ser repuesto (retén, sello, bomba, tapa, sensor, filtro…). La grasa no entra sola.
 - **Corrección**: tabla `inventario_visual` (artículo, categoría fluido/filtro/bateria/arranque/**ninguno** = no mostrar, tipo, **capacidad** real del tanque y unidad). Sin fila = la clasificación por nombre. La editan bodega y el maestro (botón *Clasificar artículos* o *Poner capacidad*). No se borra.

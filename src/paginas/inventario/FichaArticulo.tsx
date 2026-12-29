@@ -6,6 +6,7 @@ import { buscarMovimientos, fD, fM, fN, habilitarArticulo, inhabilitarArticulo, 
 import { hoyISO } from '../../lib/formato'
 import { Campo, Cargando, Modal, Pildora, useMensaje, useToast } from '../../components/ui'
 import { PildoraTipo } from '../../components/TablaKardex'
+import { exportarKardexArticuloExcel } from '../../lib/inventarioExcel'
 
 export function FichaArticulo({ id, onCerrar, onGuardado }: { id: string | null; onCerrar: () => void; onGuardado: () => Promise<void> | void }) {
   const { tiene } = useSesion()
@@ -16,6 +17,8 @@ export function FichaArticulo({ id, onCerrar, onGuardado }: { id: string | null;
   const [f, setF] = useState({ tipo: 'EXTRACONTABLE', codigo: '', nombre: '', costo: '', maximo: '', minimo: '', ubicacion: '' })
   const [movs, setMovs] = useState<Movimiento[] | null>(id ? null : [])
   const [ocupado, setOcupado] = useState(false)
+  const [xDesde, setXDesde] = useState('')
+  const [xHasta, setXHasta] = useState('')
 
   useEffect(() => {
     if (!id) return
@@ -110,7 +113,17 @@ export function FichaArticulo({ id, onCerrar, onGuardado }: { id: string | null;
           {msg.vista}
           {id && (
             <div>
-              <h4 className="font-extrabold text-industrial-navy text-sm mb-2">Kardex del artículo</h4>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <h4 className="font-extrabold text-industrial-navy text-sm mr-auto">Kardex del artículo</h4>
+                <label className="text-[11px] text-slate-500">Desde <input type="date" data-kx-desde className="border border-slate-200 rounded-lg px-2 py-1" value={xDesde} onChange={e => setXDesde(e.target.value)} /></label>
+                <label className="text-[11px] text-slate-500">Hasta <input type="date" data-kx-hasta className="border border-slate-200 rounded-lg px-2 py-1" value={xHasta} onChange={e => setXHasta(e.target.value)} /></label>
+                <button type="button" className="btn-verde" data-kx-excel disabled={!art || !movs} onClick={() => {
+                  if (!art || !movs) return
+                  if (xDesde && xHasta && xDesde > xHasta) { msg.mal('La fecha «Desde» es mayor que «Hasta».'); return }
+                  const n = exportarKardexArticuloExcel(art, movs, xDesde, xHasta, costos)
+                  toast('Excel descargado', `${n} movimientos`)
+                }}><i className="fa-solid fa-file-excel" />Descargar Excel</button>
+              </div>
               {!movs ? <Cargando /> : (
                 <div className="border border-slate-200 rounded-xl overflow-auto max-h-[45vh] custom-scrollbar">
                   <table className="w-full text-xs">

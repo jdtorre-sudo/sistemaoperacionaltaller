@@ -1,7 +1,7 @@
 // Exportación del kardex a Excel con los mismos nombres de hoja y de columna que kardex_bodega.html.
 import * as XLSX from 'xlsx'
 import { supabase, ok } from './supabase'
-import { leerTodosMovimientos, type SaldoArticulo } from './inventario'
+import { leerTodosMovimientos, type Movimiento, type SaldoArticulo } from './inventario'
 import { hoyISO } from './formato'
 
 const xd = (s?: string | null) => (s ? new Date(s + 'T00:00:00') : null)
@@ -45,4 +45,38 @@ export async function exportarKardexExcel(saldos: SaldoArticulo[], costos: boole
 function num(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v); return isNaN(n) ? null : n
+}
+
+/** Kardex de UN artículo en Excel (entradas, salidas y saldo corrido), entre dos fechas opcionales. */
+export function exportarKardexArticuloExcel(art: SaldoArticulo, movs: Movimiento[], desde: string, hasta: string, costos: boolean) {
+  const conValor = costos && art.tipo === 'CONTABLE'
+  let saldo = Number(art.saldo_inicial) || 0
+  let anterior = saldo, ent = 0, sal = 0, val = 0
+  const filas: unknown[][] = []
+  for (const m of movs) {   // movs en orden del más viejo al más nuevo
+    saldo = Math.round((saldo + Number(m.entrada) - Number(m.salida)) * 1000) / 1000
+    if (desde && m.fecha < desde) { anterior = saldo; continue }
+    if (hasta && m.fecha > hasta) continue
+    ent += Number(m.entrada) || 0; sal += Number(m.salida) || 0; val += Number(m.valor) || 0
+    filas.push([xd(m.fecha), m.ajuste ? `AJUSTE ${m.ajuste}` : '', m.proveedor || m.observacion || '', m.ot_numero || m.ot_referencia, m.factura, m.s3, m.movil,
+      num(m.entrada) || null, num(m.salida) || null, saldo, ...(conValor ? [num(m.valor)] : []), m.registro])
+  }
+  const r3 = (v: number) => Math.round(v * 1000) / 1000
+  const cab = ['FECHA', 'AJUSTE', 'DETALLE / PROVEEDOR', 'OT / REFERENCIA', '# FACT/G REM', 'S3', 'MÓVIL', 'ENTRADA', 'SALIDA', 'SALDO', ...(conValor ? ['VALOR'] : []), 'REGISTRÓ']
+  const periodo = desde || hasta ? `Del ${desde || '1-ago-2026'} al ${hasta || hoyISO()}` : 'Desde el conteo inicial (1-ago-2026)'
+  const datos: unknown[][] = [
+    [`KARDEX DEL ARTÍCULO ${art.codigo || ''} · ${art.nombre}`], [`Tipo: ${art.tipo}`, '', periodo], [],
+    ['Saldo al inicio del período', r3(anterior)], ['Entradas', r3(ent)], ['Salidas', r3(sal)], ['Saldo al final del período', filas.length ? (filas[filas.length - 1][9] as number) : r3(anterior)],
+    ...(conValor ? [['Valor de las salidas', Math.round(val * 100) / 100]] : []), [],
+    cab, ...filas,
+  ]
+  const ws = XLSX.utils.aoa_to_sheet(datos, { cellDates: true })
+  ws['!cols'] = cab.map((h, i) => ({ wch: i === 2 ? 40 : Math.max(11, h.length + 2) }))
+  const fila0 = datos.length - filas.length - 1
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: fila0, c: 0 }, e: { r: fila0 + filas.length, c: cab.length - 1 } }) }
+  const libro = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(libro, ws, 'KARDEX')
+  const nombre = `KARDEX_${(art.codigo || art.nombre).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40)}_${hoyISO()}.xlsx`
+  XLSX.writeFile(libro, nombre, { cellDates: true })
+  return filas.length
 }

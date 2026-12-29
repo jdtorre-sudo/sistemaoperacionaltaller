@@ -13,6 +13,11 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-29', titulo: 'Kardex de un artículo en Excel',
+    anadido: ['Botón «Descargar Excel» en el kardex del artículo (Inventarios → Saldo actual → artículo), con fechas Desde / Hasta: saldo al inicio, entradas, salidas, saldo al final y cada movimiento.'] },
+  { fecha: '2026-12-29', titulo: 'Bitácora: qué cambió y buscador por carro o chofer',
+    anadido: ['Columna «Qué cambió» en Maestros → Exportación y bitácora: el valor de antes (tachado) y el nuevo, ej. km 198.403 → 198.520 o chofer.', 'Buscador por código, placa, cédula o nombre del chofer para ver todo su historial (hasta 500 cambios), y filtro de fechas.'],
+    arreglo: ['La base bajó de 656 MB a 265 MB con el 123: vuelve a caber en el plan gratis.'] },
   { fecha: '2026-12-29', titulo: 'Bitácora compacta: la base vuelve a caber en el plan gratis', sql: '123',
     anadido: ['La bitácora de carros y choferes guarda solo los datos que cambiaron (antes guardaba dos copias completas del carro en cada cambio).', 'Compactar la bitácora vieja por tandas, sin borrar ninguna fila: queda una foto completa por carro y por día más cada cambio.'],
     arreglo: ['La base pasaba el límite del plan gratis de Supabase (656 de 500 MB) por la bitácora de la sincronización de flota.'] },
