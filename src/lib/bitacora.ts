@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-29', titulo: 'Conector de asistentes: estado de flota de SID', sql: '124',
+    anadido: ['El conector (MCP) distingue el estado del taller (Activo, Parado…) del estado en el sistema de flota (ej. LOGISTICA IPSP) y trae el turno de hoy (cliente, camaronera, destino), el chofer y la hora del último cambio de flota, en «unidades» y «ver unidad».'],
+    arreglo: ['La vista de unidades que lee el conector era del script 007 y no tenía los datos de flota que llegaron después.'] },
   { fecha: '2026-12-29', titulo: 'Kardex de un artículo en Excel',
     anadido: ['Botón «Descargar Excel» en el kardex del artículo (Inventarios → Saldo actual → artículo), con fechas Desde / Hasta: saldo al inicio, entradas, salidas, saldo al final y cada movimiento.'] },
   { fecha: '2026-12-29', titulo: 'Bitácora: qué cambió y buscador por carro o chofer',

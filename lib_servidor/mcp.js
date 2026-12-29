@@ -16,6 +16,7 @@
 export const VERSION = '1.0.0'
 const PROTOCOLOS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const ALCANCE = 'lectura'
+const DOMINIO_INTERNO = 'taller.local' // el mismo de src/lib/sesion.tsx
 
 // ------------------------------------------------------------------ utilidades
 const enc = new TextEncoder(), dec = new TextDecoder()
@@ -109,7 +110,7 @@ export const FUENTES = {
   terceros_ot: F('v_ot_terceros', 'Trabajos de terceros (talleres externos) de cada OT: proveedor, estado, OC, fechas de salida y retorno, factura.', { buscar: ['descripcion', 'proveedor'], mod: ['creado_en'] }),
   costos_ot: F('v_ot_costos', 'Costos de cada OT (repuestos, terceros, mano de obra) por taller. Solo con permiso de ver costos.'),
   control_calidad: F('ot_control_calidad', 'Controles de calidad de las OT.', { mod: ['creado_en', 'actualizado_en'] }),
-  unidades: F('v_vehiculos', 'Unidades de la flota: código, placa, tipo, marca, modelo, estado (activo, parado, venta, tramite), km/horómetro actual, propiedad (propio/rentado), cliente.', { buscar: ['codigo', 'placa', 'marca', 'modelo', 'nombre_hunter'], mod: ['creado_en', 'actualizado_en'] }),
+  unidades: F('v_vehiculos', 'Unidades de la flota: código, placa, tipo, marca, modelo, km/horómetro actual, propiedad (propio/rentado), cliente. DOS estados distintos: «estado» = estado_taller (activo, parado, venta, tramite, inhabilitado, baja, vendido; lo decide el taller) y «estado_flota» / «estado_flota_label» = estado en el sistema de flota SID (ej. LOGISTICA IPSP, EN CAMARONERA). «turno_hoy» (y turno_cliente, turno_camaronera, turno_destino) = asignación del día según SID; «flota_actualizado_en» = última vez que cambió algún dato de flota de la unidad; «chofer» = nombre del chofer asignado. (Datos de flota: requiere el script 124.)', { buscar: ['codigo', 'placa', 'marca', 'modelo', 'nombre_hunter', 'estado_flota_label', 'chofer'], mod: ['creado_en', 'actualizado_en', 'flota_actualizado_en'] }),
   historial_estados_unidad: F('historial_estados_vehiculo', 'Cambios de estado de cada unidad (activo, parado…).', { mod: ['creado_en', 'actualizado_en'] }),
   parados: F('v_parados', 'Unidades paradas: motivo (tipo de daño), fecha de parada, pronóstico de salida, días parado, atraso, repuestos faltantes, responsable, OT, estado y fecha de salida (liberación).', { buscar: ['codigo', 'placa', 'observacion', 'tipo_dano', 'repuestos_faltantes'], mod: ['creado_en'], fecha: 'fecha_parada' }),
   seguimiento_parados: F('parados_seguimiento', 'Notas de seguimiento de cada unidad parada.', { mod: ['creado_en', 'actualizado_en'], fecha: 'fecha_hora' }),
@@ -235,7 +236,7 @@ export const HERRAMIENTAS = [
   },
   {
     name: 'ver_unidad', title: 'Detalle de una unidad',
-    description: 'Una unidad por código (ej. DP043) o placa: datos, OT abierta y últimas OT, si está parada (motivo y fecha prevista de salida), turnos de SID y últimas revisiones de cuadrilla.',
+    description: 'Una unidad por código (ej. DP043) o placa: datos, estado en el taller y estado en el sistema de flota SID con el turno de hoy y la hora del último cambio (bloque «flota»), OT abierta y últimas OT, si está parada (motivo y fecha prevista de salida), turnos de SID y últimas revisiones de cuadrilla.',
     inputSchema: { type: 'object', properties: { unidad: { type: 'string' } }, required: ['unidad'] }, annotations: SOLO_LECTURA
   },
   {
@@ -349,9 +350,16 @@ async function verUnidad(ctx, a) {
     lista(ctx, `v_sid_turnos?select=motivo,prioridad,estado,fecha_solicitud,hora_programada,turno,ot_numero&${q}&order=fecha_solicitud.desc&limit=5`).catch(() => []),
     lista(ctx, `v_cuadrilla_revisiones?select=fecha_hora,resultado,observacion,revisado_por&${q}&anulado=is.false&order=fecha_hora.desc&limit=5`).catch(() => [])
   ])
+  const sinc = await lista(ctx, 'flota_sincronizaciones?select=creado_en&order=creado_en.desc&limit=1').catch(() => [])
+  const flota = {
+    estado_taller: u.estado ?? null, estado_flota: u.estado_flota ?? null, estado_flota_label: u.estado_flota_label ?? null,
+    observacion_flota: u.observaciones_flota ?? null, turno_hoy: u.turno_hoy ?? null, chofer: u.chofer ?? null,
+    estado_flota_actualizado_en: u.flota_actualizado_en ?? null, ultima_sincronizacion: sinc[0]?.creado_en || null,
+    nota: 'estado_taller lo decide el taller; estado_flota viene de SID y se revisa cada 5 minutos de 06:00 a 23:00. El historial de viajes está en SID.'
+  }
   const abierta = ots.find(o => o.estado !== 'entregado') || null
   const parado = parados.find(p => p.estado === 'parado') || null
-  return { ...sello(), unidad: limpiar(u), ot_abierta: abierta, parado_actual: parado, fecha_prevista_salida: parado?.pronostico_actual || null, ultimas_ot: ots, historial_paradas: parados, turnos_sid: turnos, revisiones_cuadrilla: revisiones }
+  return { ...sello(), unidad: limpiar(u), flota: limpiar(flota), ot_abierta: abierta, parado_actual: parado, fecha_prevista_salida: parado?.pronostico_actual || null, ultimas_ot: ots, historial_paradas: parados, turnos_sid: turnos, revisiones_cuadrilla: revisiones }
 }
 
 async function describirFuente(ctx, a) {
@@ -542,8 +550,8 @@ const CAMPOS_AUT = ['response_type', 'client_id', 'redirect_uri', 'state', 'code
 function formulario(p, cliente, error = '', correo = '') {
   const ocultos = CAMPOS_AUT.map(k => p[k] ? `<input type="hidden" name="${k}" value="${esc(p[k])}">` : '').join('')
   return pagina('Conectar asistente · SOT', `<h1>Conectar «${esc(cliente)}» al SOT</h1>
-<p>Entre con <b>su usuario del SOT</b>. El asistente podrá <b>solo consultar</b> lo que usted ya ve en el sistema (no puede crear, editar ni anular nada).</p>
-<form method="post">${ocultos}<label>Correo</label><input name="correo" type="email" autocomplete="username" required value="${esc(correo)}">
+<p>Entre con <b>su usuario del SOT</b> (el mismo con que entra a la app). El asistente podrá <b>solo consultar</b> lo que usted ya ve en el sistema (no puede crear, editar ni anular nada).</p>
+<form method="post">${ocultos}<label>Usuario o correo</label><input name="correo" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required value="${esc(correo)}">
 <label>Contraseña</label><input name="clave" type="password" autocomplete="current-password" required>
 ${error ? `<div class="e">${esc(error)}</div>` : ''}<button type="submit">Autorizar acceso de solo lectura</button></form>
 <div class="s">Su contraseña no se entrega al asistente. Puede quitar el acceso cuando quiera desde la configuración del asistente.</div>`)
@@ -561,8 +569,9 @@ export async function autorizar(req, env) {
   if (!p.code_challenge || (p.code_challenge_method || 'S256') !== 'S256') return volver({ error: 'invalid_request', error_description: 'Se requiere PKCE S256' })
   if (req.method !== 'POST') return formulario(p, cli.n)
   const correo = String(p.correo || '').trim().toLowerCase()
-  const s = await iniciarSesion(env, correo, String(p.clave || ''))
-  if (s.error) return formulario(p, cli.n, 'Correo o contraseña incorrectos.', correo)
+  const email = correo.includes('@') ? correo : `${correo}@${DOMINIO_INTERNO}` // igual que la app: «rmorales» = rmorales@taller.local
+  const s = await iniciarSesion(env, email, String(p.clave || ''))
+  if (s.error) return formulario(p, cli.n, 'Usuario o contraseña incorrectos.', correo)
   const rol = await rolDe(env, s.access_token)
   if (!rol) return formulario(p, cli.n, 'Su usuario no está activo en el SOT. Pida al maestro que lo active.', correo)
   const code = await sellar(env, { t: 'cod', a: s.access_token, r: s.refresh_token, ea: ahora() + Number(s.expires_in || 3600), c: p.client_id, u: p.redirect_uri, ch: p.code_challenge, exp: ahora() + 300 })

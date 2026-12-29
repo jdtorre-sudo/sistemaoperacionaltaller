@@ -24730,39 +24730,89 @@ begin
   return null;
 end $$;
 
--- Compactar las filas viejas de carros y choferes, por tandas (no borra nada)
-create or replace function compactar_bitacora(p_limite int default 15000) returns text
+-- Fotos del día ya tomadas (índice pequeño: una fila por carro/chofer y día)
+create index if not exists bitacora_fotos_ix on bitacora_auditoria (tabla, registro_id, fecha_hora) where compacta = false;
+
+-- Compactar las filas viejas de carros y choferes, por tandas cortas (no borra nada).
+-- Trabaja hasta p_segundos (20 por defecto) y se detiene sola, para no pasar el límite de tiempo del editor de Supabase.
+drop function if exists compactar_bitacora(int);
+create or replace function compactar_bitacora(p_segundos int default 20, p_tanda int default 2000) returns text
 language plpgsql security definer set search_path = public as $$
-declare n_comp int := 0; n_foto int := 0; n_quedan int;
+declare n_comp int := 0; n_foto int := 0; n int; n_quedan int; t0 timestamptz := clock_timestamp();
 begin
   if usuario_actual() is not null and not es_maestro() then raise exception 'Solo el maestro (o el editor SQL de Supabase) compacta la bitácora.'; end if;
   create temp table if not exists _tanda (id uuid primary key, foto boolean) on commit drop;
-  truncate _tanda;
-  insert into _tanda (id, foto)
-  select x.id,
-         -- foto del día: la primera de ese carro/chofer en el día, si ese día todavía no tiene una de una tanda anterior
-         x.rn = 1 and not exists (select 1 from bitacora_auditoria f where f.compacta = false and f.tabla = x.tabla and f.registro_id = x.registro_id
-                                     and (f.fecha_hora at time zone 'America/Guayaquil')::date = x.dia)
-  from (
-    select b.id, b.tabla, b.registro_id, b.fecha_hora, (b.fecha_hora at time zone 'America/Guayaquil')::date as dia,
-           row_number() over (partition by b.tabla, b.registro_id, (b.fecha_hora at time zone 'America/Guayaquil')::date order by b.fecha_hora, b.id) as rn
-      from bitacora_auditoria b
-     where b.compacta is null and b.tabla in ('vehiculos', 'conductores') and b.accion = 'modificar'
-  ) x order by x.fecha_hora, x.id limit p_limite;
-
-  -- foto del día: el «después» queda completo; el «antes» solo con lo que cambió (lo demás es igual al «después»)
-  update bitacora_auditoria b set datos_antes = _bitacora_solo_cambios(b.datos_antes, b.datos_despues), compacta = false from _tanda t where t.id = b.id and t.foto;
-  get diagnostics n_foto = row_count;
-  update bitacora_auditoria b
-     set datos_antes = _bitacora_solo_cambios(b.datos_antes, b.datos_despues),
-         datos_despues = _bitacora_solo_cambios(b.datos_despues, b.datos_antes),
-         compacta = true
-    from _tanda t where t.id = b.id and not t.foto;
-  get diagnostics n_comp = row_count;
+  loop
+    truncate _tanda;
+    -- las filas pendientes más antiguas (por fecha, con el índice), de a p_tanda
+    insert into _tanda (id, foto)
+    select x.id,
+           -- foto del día: la primera de ese carro/chofer en el día, si ese día todavía no tiene una
+           x.rn = 1 and not exists (select 1 from bitacora_auditoria f where f.compacta = false and f.tabla = x.tabla and f.registro_id = x.registro_id
+                                       and f.fecha_hora >= x.dia_ini and f.fecha_hora < x.dia_ini + interval '1 day')
+    from (
+      select p.*, row_number() over (partition by p.tabla, p.registro_id, p.dia_ini order by p.fecha_hora, p.id) as rn
+      from (select b.id, b.tabla, b.registro_id, b.fecha_hora,
+                   (date_trunc('day', b.fecha_hora at time zone 'America/Guayaquil') at time zone 'America/Guayaquil') as dia_ini
+              from bitacora_auditoria b
+             where b.compacta is null and b.tabla in ('vehiculos', 'conductores') and b.accion = 'modificar'
+             order by b.fecha_hora, b.id limit p_tanda) p
+    ) x;
+    exit when not found;
+    -- foto del día: el «después» queda completo; el «antes» solo con lo que cambió (lo demás es igual al «después»)
+    update bitacora_auditoria b set datos_antes = _bitacora_solo_cambios(b.datos_antes, b.datos_despues), compacta = false from _tanda t where t.id = b.id and t.foto;
+    get diagnostics n = row_count; n_foto := n_foto + n;
+    update bitacora_auditoria b
+       set datos_antes = _bitacora_solo_cambios(b.datos_antes, b.datos_despues),
+           datos_despues = _bitacora_solo_cambios(b.datos_despues, b.datos_antes),
+           compacta = true
+      from _tanda t where t.id = b.id and not t.foto;
+    get diagnostics n = row_count; n_comp := n_comp + n;
+    exit when clock_timestamp() - t0 > make_interval(secs => p_segundos);
+  end loop;
   select count(*) into n_quedan from bitacora_auditoria where compacta is null and tabla in ('vehiculos', 'conductores') and accion = 'modificar';
   return format('Compactadas %s filas y %s quedaron como foto del día. Quedan %s. %s', n_comp, n_foto, n_quedan,
                 case when n_quedan > 0 then 'Presione Run otra vez.' else 'TERMINADO: ahora ejecute aparte  vacuum full bitacora_auditoria;' end);
 end $$;
-revoke all on function compactar_bitacora(int) from public, anon, authenticated;
+revoke all on function compactar_bitacora(int, int) from public, anon, authenticated;
 
 select 'Listo 123: la bitácora de carros y choferes guardará solo lo que cambia. Ahora ejecute:  select compactar_bitacora();' as resultado;
+
+-- >>>>>>>>>>>>>>>>>>>> 124_flota_en_conector.sql
+-- 124 · El conector de asistentes (MCP) y las consultas de unidades ven el estado del sistema de flota.
+-- La vista v_vehiculos se creó en el 007, antes de los datos de flota (041/074/106): no los traía.
+-- Ahora agrega al final: estado de flota, turno de hoy, chofer por nombre y la fecha en que cambió el estado de flota.
+-- Solo lectura; no cambia datos. Se puede ejecutar varias veces.
+
+create or replace view v_vehiculos with (security_invoker = true) as
+select v.id, v.codigo, v.placa, v.tipo_vehiculo_id, v.configuracion_ejes_id, v.marca, v.modelo, v.anio, v.numero_chasis, v.numero_motor, v.color,
+       v.conductor_asignado_id, v.lectura_actual, v.lectura_actual_fecha, v.estado, v.observaciones, v.creado_en, v.creado_por, v.actualizado_en,
+       v.actualizado_por, v.nombre_hunter, v.estado_desde, v.propiedad, v.cliente_id, v.centro_costo_id, v.fecha_ingreso_flota,
+       t.prefijo_codigo, t.nombre as tipo_vehiculo, t.unidad_medida, c.nombre as cliente, cc.codigo as centro_costo, cc.costo_por_km,
+       case when v.fecha_ingreso_flota is not null then
+         (extract(year from age(current_date, v.fecha_ingreso_flota)) * 12
+          + extract(month from age(current_date, v.fecha_ingreso_flota)))::int end as edad_meses,
+       -- (124) del sistema de flota
+       v.estado as estado_taller,
+       v.estado_flota, v.estado_flota_label, v.observaciones_flota, v.turno_hoy,
+       v.turno_hoy ->> 'cliente' as turno_cliente, v.turno_hoy ->> 'camaronera' as turno_camaronera, v.turno_hoy ->> 'destino' as turno_destino,
+       v.sincronizado_en as flota_actualizado_en,
+       nullif(trim(coalesce(k.nombres, '') || ' ' || coalesce(k.apellidos, '')), '') as chofer,
+       v.conductor_cambio_en as chofer_desde,
+       v.es_fga, v.tiene_rastreo, v.asignado_logistica, v.tipo_combustible, v.tonelaje, v.capacidad_bines, v.num_baterias,
+       v.fuera_cuadrilla, v.fuera_cuadrilla_motivo
+  from vehiculos v
+  join tipos_vehiculo t on t.id = v.tipo_vehiculo_id
+  left join clientes c on c.id = v.cliente_id
+  left join centros_costo cc on cc.id = v.centro_costo_id
+  left join conductores k on k.id = v.conductor_asignado_id;
+
+comment on column v_vehiculos.estado is 'Estado en el TALLER (activo, parado, venta, tramite, inhabilitado, baja, vendido). Lo decide el taller.';
+comment on column v_vehiculos.estado_taller is 'Igual que estado: estado de la unidad en el TALLER.';
+comment on column v_vehiculos.estado_flota is 'Estado en el sistema de flota (SID), código.';
+comment on column v_vehiculos.estado_flota_label is 'Estado en el sistema de flota (SID), como se ve en pantalla (ej. LOGISTICA IPSP, EN CAMARONERA).';
+comment on column v_vehiculos.turno_hoy is 'Asignación del día según el sistema de flota (cliente, camaronera, destino, bines y lo que mande SID).';
+comment on column v_vehiculos.flota_actualizado_en is 'Última vez que cambió algún dato de flota de la unidad (estado, turno, observación). Se revisa cada 5 minutos de 06:00 a 23:00.';
+comment on column v_vehiculos.chofer is 'Nombre del chofer asignado (viene del sistema de flota).';
+
+select 'Listo 124: el conector y la vista de unidades ya traen el estado de flota, el turno de hoy, el chofer y la fecha del cambio.' as resultado;
