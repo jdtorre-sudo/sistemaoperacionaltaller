@@ -13,6 +13,8 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-28', titulo: 'Registro de componentes: el km actual es el odómetro real',
+    arreglo: ['El km actual salía más alto que el tablero del carro después de pegar el Hunter (el GPS marca algo más y se sumaba el día completo del cambio). Ahora usa la lectura real del odómetro de los últimos 3 días; si no hay, lo estima con Hunter y lo marca «est.».'] },
   { fecha: '2026-12-28', titulo: 'Baterías: serie de la nueva al despachar y casco sin serie (transición)', sql: '122',
     anadido: ['En la OT, la serie de la batería nueva se escribe al despacharla: si no estaba registrada en Inventarios → Baterías, se registra sola en ese momento.'],
     quitado: ['La serie del casco (la batería vieja) ya no es obligatoria mientras dura la transición: si se deja vacía se toma la batería registrada en esa posición del carro, o el casco queda como «sin serie». La foto del casco también es opcional: si no se toma, la OT cierra sin esa revisión.'],

@@ -469,7 +469,12 @@ export function prevData(F: Foto) {
       r.prom = promDia(F, key); r.hasKm = recIdx(F).per.has(key)
       if (last) {
         r.fechaUlt = last.fecha; r.kmUlt = last.kmUse; r.detUlt = last.det; r.recorrido = r.hasKm ? kmDesde(F, key, last.fecha) : null
-        if (s.modo === 'km' && intv > 0 && r.hasKm) {
+        // 123: km actual = odómetro real (flota, acta u OT) si hay lectura de los últimos 3 días posterior al cambio;
+        // si no, se estima con km del cambio + recorrido (Hunter). Hunter sigue dando el promedio diario (fecha estimada).
+        const ls = F.odo?.get(key), lect = ls?.length ? ls[ls.length - 1] : null
+        const odoOk = !!lect && last.kmUse != null && lect.f >= last.fecha && diffDays(lect.f, td) <= 3 && lect.km >= last.kmUse
+        if (s.modo === 'km' && intv > 0 && (r.hasKm || odoOk)) {
+          if (odoOk) { r.recorrido = lect!.km - last.kmUse; r.kmActOdo = true; r.kmActFecha = lect!.f }
           r.kmProx = r.kmUlt != null ? r.kmUlt + intv : null; r.kmAct = r.kmUlt != null ? r.kmUlt + r.recorrido : null; r.faltan = intv - r.recorrido
           if (r.prom >= 1 && r.faltan / r.prom <= P.tope) { r.dias = Math.round(r.faltan / r.prom); r.fechaProy = addDays(td, r.dias) } else if (r.faltan >= 0) r.bajo = true
           r.metodo = 'Km'
