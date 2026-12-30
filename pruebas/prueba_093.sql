@@ -37,7 +37,7 @@ select ot_sin_cotizacion(:'ot', 'Garantía');
 \set ON_ERROR_STOP 1
 select count(*) as candidatas_debe_ser_2 from cotizaciones_para_ot(:'ot');
 select ligar_cotizacion_ot(:'ot', '09309309-1111-0000-0000-000000000002');
-select bool_and((x->>'ok')::boolean) as todas_ok from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x \gset
+select bool_and((x->>'ok')::boolean) as todas_ok from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x where x->>'k' not like 'cierre\_%' \gset
 \if :todas_ok
 \else
   \echo 'FALLA: con la cotización ligada debería poder cerrar'
@@ -59,6 +59,8 @@ select ot_sin_cotizacion(:'ot', null);
 set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 select ligar_cotizacion_ot(:'ot', '09309309-1111-0000-0000-000000000001');
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+-- 128: los cierres de área
+select count(cerrar_area_ot(:'ot', x->>'area')) >= 0 as cierres_128 from jsonb_array_elements(cierres_ot(:'ot')) x where (x->>'aplica')::boolean and not (x->>'cerrado')::boolean;
 select cambiar_estado_ot(:'ot', 'entregado');
 reset role;
 select estado as entregado from ordenes_trabajo where id = :'ot';

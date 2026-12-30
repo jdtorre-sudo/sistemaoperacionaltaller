@@ -8,9 +8,11 @@ import { cargarCatalogos, type Catalogos } from '../lib/catalogos'
 import { fechaHora, nombreEstado, nombreTaller } from '../lib/formato'
 import { leerTrabajos, nombreTipoOT, rentados, type Trabajo } from '../lib/ot'
 import { norm } from '../lib/inventario'
-import { Aviso, Cargando, LeyendaPropiedad, pasaPropiedad, type FiltroPropiedad, Pildora, PildoraRentado, TituloSeccion } from '../components/ui'
+import { Aviso, Cargando, PildoraCuadrilla, LeyendaPropiedad, pasaPropiedad, type FiltroPropiedad, Pildora, PildoraRentado, TituloSeccion } from '../components/ui'
 import { ChipsFiltro } from '../components/TablaKardex'
 import { CambiosPendientes, SegmentoRepuestos } from '../components/ot/Repuestos'
+import { CierresArea } from '../components/ot/Cierre'
+import { PERIODOS_OT, fechaHoraEcuador, rangoPeriodoOT, turnoOT } from '../lib/ot'
 
 interface TarjetaOT {
   id: string; numero: string; estado: string; motivo_ingreso: string; fecha_apertura: string; lectura: number | null
@@ -33,6 +35,13 @@ function Tablero() {
   const [ots, setOts] = useState<TarjetaOT[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useFiltroUrl('buscar', ''); const [filtro, setFiltro] = useFiltroUrl('ver', ''); const [prop, setProp] = useFiltroUrl('propiedad', '') as [FiltroPropiedad, (v: FiltroPropiedad) => void]
+  // 128: los mismos filtros de fecha y turno que en Órdenes de trabajo, por tipo de equipo y por cierre de bodega
+  const [periodo, setPeriodo] = useFiltroUrl('fecha', ''); const [desde, setDesde] = useFiltroUrl('desde', ''); const [hasta, setHasta] = useFiltroUrl('hasta', '')
+  const [turnoF, setTurnoF] = useFiltroUrl('turno', ''); const [equipo, setEquipo] = useFiltroUrl('equipo', '')
+  const [noche, setNoche] = useState(19)
+  useEffect(() => { void supabase.from('configuracion').select('valor').eq('clave', 'hora_inicio_turno_noche').maybeSingle().then(({ data }) => { const n = Number(data?.valor); if (Number.isFinite(n) && n > 0) setNoche(n) }) }, [])
+  const [cierreBod, setCierreBod] = useState<Set<string>>(new Set())
+  const rango = rangoPeriodoOT(periodo, desde, hasta)
   const [cambios, setCambios] = useState<any[]>([])
   const [rent, setRent] = useState<Map<string, string>>(new Map())
   useEffect(() => { rentados().then(setRent).catch(() => undefined) }, [])
@@ -40,10 +49,15 @@ function Tablero() {
   useEffect(() => { void cargarCambios() }, [])
   useEffect(() => {
     supabase.from('v_bodega_ot').select('*').order('fecha_apertura').then(r => { try { setOts(ok(r) as TarjetaOT[]) } catch (e) { setError(mensajeError(e)) } })
+    void supabase.from('ot_cierres_area').select('orden_trabajo_id').eq('area', 'bodega').eq('anulado', false).then(({ data }) => setCierreBod(new Set((data || []).map((x: any) => x.orden_trabajo_id))))
   }, [])
-  const vis = useMemo(() => (ots || []).filter(o => (!filtro || (filtro === 'esp' ? o.esperando_repuestos : o.lineas_repuesto === 0))
+  const esMC = (o: TarjetaOT) => /montacarg/i.test(o.tipo_vehiculo || '')
+  const pasaFecha = (o: TarjetaOT) => { if (!rango) return true; const d = fechaHoraEcuador(o.fecha_apertura).fecha; return d >= rango[0] && d <= rango[1] }
+  const vis = useMemo(() => (ots || []).filter(o => (!filtro || (filtro === 'esp' ? o.esperando_repuestos : filtro === 'por_cerrar' ? o.lineas_repuesto > 0 && !cierreBod.has(o.id) : filtro === 'cerrada' ? cierreBod.has(o.id) : o.lineas_repuesto === 0))
+    && pasaFecha(o) && (!turnoF || turnoOT(o.fecha_apertura, noche) === turnoF) && (!equipo || (equipo === 'montacargas') === esMC(o))
     && pasaPropiedad(prop, rent.has(o.codigo || ''))
-    && (!q || norm(`${o.numero} ${o.codigo || ''} ${o.placa || ''} ${o.fabricacion_descripcion || ''}`).includes(norm(q)))), [ots, q, filtro, prop, rent])
+    && (!q || norm(`${o.numero} ${o.codigo || ''} ${o.placa || ''} ${o.fabricacion_descripcion || ''}`).includes(norm(q)))), [ots, q, filtro, prop, rent, cierreBod, rango?.[0], rango?.[1], turnoF, equipo, noche])
+  const chip = (on: boolean, color = 'bg-industrial-navy text-white border-industrial-navy') => 'px-2.5 py-1 rounded-full border font-bold ' + (on ? color : 'bg-white text-slate-600 border-slate-200')
 
   return (
     <section className="space-y-5">
@@ -53,8 +67,20 @@ function Tablero() {
       <LeyendaPropiedad valor={prop} onChange={setProp} propias={(ots || []).filter(o => !rent.has(o.codigo || '')).length} rentadas={(ots || []).filter(o => rent.has(o.codigo || '')).length} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="campo-texto max-w-xs" placeholder="Buscar OT, móvil o placa…" value={q} onChange={e => setQ(e.target.value)} />
-        <ChipsFiltro opciones={[['', 'Todas'], ['esp', 'Esperando repuestos'], ['sin', 'Sin repuestos todavía']]} valor={filtro} onChange={setFiltro} />
+        <ChipsFiltro opciones={[['', 'Todas'], ['esp', 'Esperando repuestos'], ['sin', 'Sin repuestos todavía'], ['por_cerrar', 'Cierre de bodega pendiente'], ['cerrada', 'Bodega ya cerrada']]} valor={filtro} onChange={setFiltro} />
         {ots && <span className="text-xs text-slate-500 ml-auto">{vis.length} OT abiertas</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-[11px]" data-filtro-fecha>
+        <span className="font-bold text-slate-500"><i className="fa-solid fa-calendar-day mr-1" />Ingreso:</span>
+        {PERIODOS_OT.map(([k, n]) => <button key={k || 'todas'} type="button" data-periodo={k || 'todas'} onClick={() => setPeriodo(k)} className={chip(periodo === k)}>{n}</button>)}
+        {periodo === 'rango' && <span className="flex items-center gap-1"><input type="date" aria-label="Desde" className="campo-texto !py-1 w-auto" value={desde} onChange={e => setDesde(e.target.value)} />a<input type="date" aria-label="Hasta" className="campo-texto !py-1 w-auto" value={hasta} onChange={e => setHasta(e.target.value)} /></span>}
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        {[{ k: '', n: 'Día y noche', i: '' }, { k: 'dia', n: 'Día', i: 'fa-sun' }, { k: 'noche', n: 'Noche', i: 'fa-moon' }].map(x =>
+          <button key={x.k || 'ambos'} type="button" data-turno-ot={x.k || 'ambos'} onClick={() => setTurnoF(x.k)} title={x.k === 'noche' ? `Abiertas desde las ${noche}:00 hasta antes de las 6:00` : x.k === 'dia' ? `Abiertas de 6:00 a ${noche}:00` : ''}
+            className={chip(turnoF === x.k, x.k === 'noche' ? 'bg-indigo-700 text-white border-indigo-700' : x.k === 'dia' ? 'bg-amber-400 text-slate-900 border-amber-400' : undefined)}>{x.i && <i className={`fa-solid ${x.i} mr-1`} />}{x.n}</button>)}
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        {[{ k: '', n: 'Todos los equipos' }, { k: 'camiones', n: `Camiones (${(ots || []).filter(o => !esMC(o)).length})` }, { k: 'montacargas', n: `Montacargas (${(ots || []).filter(esMC).length})` }].map(x =>
+          <button key={x.k || 'todos'} type="button" data-equipo={x.k || 'todos'} onClick={() => setEquipo(x.k)} className={chip(equipo === x.k, x.k === 'montacargas' ? 'bg-amber-500 text-white border-amber-500' : undefined)}>{x.n}</button>)}
       </div>
       {!ots ? <Cargando /> : !vis.length ? <p className="text-xs text-slate-400 font-semibold">No hay OT abiertas{q || filtro || prop ? ' con ese filtro' : ''}.</p> : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
@@ -74,6 +100,8 @@ function Tablero() {
                 {rent.has(o.codigo || '') && <PildoraRentado cliente={rent.get(o.codigo || '')} />}
                 <Pildora tipo="info">{nombreEstado(o.estado)}</Pildora>
                 {o.esperando_repuestos && <Pildora tipo="alerta"><i className="fa-solid fa-hourglass-half mr-1" />Esperando repuestos</Pildora>}
+                {cierreBod.has(o.id) && <Pildora tipo="ok"><i className="fa-solid fa-lock mr-1" />Bodega cerrada</Pildora>}
+                {o.motivo_ingreso === 'cuadrilla' && <PildoraCuadrilla />}
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 border-t border-slate-100 pt-2">
                 <span><i className="fa-solid fa-screwdriver-wrench mr-1" />{o.trabajos_mecanica} · <i className="fa-solid fa-fire-flame-curved mr-1" />{o.trabajos_soldadura} trabajos</span>
@@ -155,6 +183,8 @@ function DespachoOT({ id }: { id: string }) {
         <h3 className="font-extrabold text-industrial-navy flex items-center gap-2"><i className="fa-solid fa-boxes-stacked text-industrial-red" />Repuestos e insumos (segmento 6)</h3>
         <SegmentoRepuestos ot={ot.id} otNumero={ot.numero} cerrada={cerrada} trabajos={trabajos} tecnicos={cat.tecnicos} preventivos={cat.preventivos} />
       </div>
+      {/* 128: el bodeguero revisa los repuestos y hace el cierre de bodega */}
+      <div className="tarjeta p-4"><CierresArea otId={ot.id} cerrada={cerrada} soloArea="bodega" /></div>
     </section>
   )
 }

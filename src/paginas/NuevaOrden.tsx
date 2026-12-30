@@ -34,7 +34,10 @@ export default function NuevaOrden() {
   const nav = useNavigate()
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [veh, setVeh] = useState<Vehiculo | null>(null)
-  const [f, setF] = useState({ motivo_ingreso: 'correctivo', conductor_id: '', fecha_hora: ahoraLocal(), lectura: '', combustible: '', prioridad: 'media', inmovilizado: false,
+  // 128: quien solo tiene «Abrir OT de cuadrilla» (ej. el controlista) abre solo OT de cuadrilla
+  const soloCuadrilla = !tiene('operar_ot') && tiene('ot_cuadrilla')
+  const [params0] = useSearchParams()
+  const [f, setF] = useState({ motivo_ingreso: soloCuadrilla || params0.get('cuadrilla') ? 'cuadrilla' : 'correctivo', conductor_id: '', fecha_hora: ahoraLocal(), lectura: '', combustible: '', prioridad: 'media', inmovilizado: false,
     fabricacion_descripcion: '', fabricacion_cantidad: '1', observaciones: '' })
   const [checklist, setChecklist] = useState<FilaChecklist[]>([])
   const [danos, setDanos] = useState<Dano[]>([])
@@ -72,7 +75,7 @@ export default function NuevaOrden() {
   }, [cat])
   useEffect(() => { if (veh?.conductor_asignado_id) setF(x => ({ ...x, conductor_id: x.conductor_id || veh.conductor_asignado_id! })) }, [veh])
 
-  if (!tiene('operar_ot')) return <Aviso tipo="alerta">Solo el supervisor (asesor de servicios) o el maestro abren órdenes de trabajo.</Aviso>
+  if (!tiene('operar_ot') && !soloCuadrilla) return <Aviso tipo="alerta">Solo el supervisor (asesor de servicios) o el maestro abren órdenes de trabajo.</Aviso>
   if (!cat) return error ? <Aviso tipo="mal">{error}</Aviso> : <Cargando />
   const tv = tipoDe(cat, veh)
   const fabricacion = otSinUnidad(f.motivo_ingreso)
@@ -103,7 +106,7 @@ export default function NuevaOrden() {
       invalidarCatalogos()
       if (turnos.length) void sincronizarSid({ soloAvisos: true })
       toast('OT abierta', `Se abrió la orden ${r.ot_numero}.`)
-      nav(f.motivo_ingreso === 'rescate' ? `/ot/${r.ot_id}?pestana=RC` : `/ot/${r.ot_id}`)
+      nav(soloCuadrilla ? '/ot-cuadrilla' : f.motivo_ingreso === 'rescate' ? `/ot/${r.ot_id}?pestana=RC` : `/ot/${r.ot_id}`)
     } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
   }
 
@@ -121,8 +124,9 @@ export default function NuevaOrden() {
       </Aviso>}
       <Bloque n={1} titulo="Vehículo y recepción">
         <Campo etiqueta="Tipo de OT">
-          <div className="flex flex-wrap gap-1.5">{TIPOS_OT.map(t => <button type="button" key={t.k} className={chip(f.motivo_ingreso === t.k)} onClick={() => setF({ ...f, motivo_ingreso: t.k })}>{t.n}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{TIPOS_OT.filter(t => !soloCuadrilla || t.k === 'cuadrilla').map(t => <button type="button" key={t.k} className={chip(f.motivo_ingreso === t.k)} onClick={() => setF({ ...f, motivo_ingreso: t.k })}>{t.n}</button>)}</div>
         </Campo>
+        {f.motivo_ingreso === 'cuadrilla' && <Aviso tipo="info"><span data-aviso-cuadrilla>OT de <b>cuadrilla</b>: lo que encontró la cuadrilla en la unidad. Funciona como una OT normal (el jefe de patio asigna trabajos y técnicos) y sale marcada <b>CUADRILLA</b> en color verde azulado.</span></Aviso>}
         {f.motivo_ingreso === 'rescate' && <Aviso tipo="info"><span data-aviso-rescate>OT de <b>rescate</b> (unidad varada en ruta): al abrirla, en la pestaña <b>Rescate</b> se anota dónde está, los técnicos que van, la bitácora, los repuestos y el cierre. La OT sale en color naranja.</span></Aviso>}
         {reparacion && <Aviso tipo="info"><span data-aviso-reparacion>OT de <b>reparación de repuestos para stock</b> (ej. baterías): no lleva unidad. Se registran los trabajos y los repuestos usados, y el bodeguero ingresa a bodega lo reparado desde la OT (pestaña de repuestos).</span></Aviso>}
         <Campo etiqueta={fabricacion ? `Vehículo (opcional en ${reparacion ? 'reparación' : 'fabricación'} para stock)` : 'Vehículo *'}><BuscadorVehiculo cat={cat} valor={veh} onChange={v => { setVeh(v); setDanos([]); setChecklist([]) }} /></Campo>

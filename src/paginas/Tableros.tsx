@@ -150,7 +150,9 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
   const per = usePeriodo('periodo', corte)
   const [filas, setFilas] = useState<R[] | null>(null)
   const [tec, setTec] = useState('')
-  const [vista, setVista] = useState<'prod' | 'hist'>('prod')
+  // 128: al dar clic en un técnico se abre su historial de OT (y se baja hasta él)
+  const [vista, setVista] = useState<'prod' | 'hist'>('hist')
+  const verTec = (id: string) => { setTec(id); setVista('hist'); setTimeout(() => document.getElementById('detalle-tecnico')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150) }
   const [comoTabla, setComoTabla] = useState(false)
   const [imagen, setImagen] = useState(false)
   const { fotos } = useFotosPerfil((filas || []).map(f => f.tecnico_id))
@@ -170,10 +172,10 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
           <button type="button" className="btn-rojo !py-1 text-xs" data-imagen-produccion disabled={!filas.length} onClick={() => setImagen(true)}><i className="fa-brands fa-whatsapp" />Imagen para WhatsApp</button>
           <button type="button" className="btn-gris !py-1 text-xs" onClick={() => setComoTabla(!comoTabla)}><i className={`fa-solid ${comoTabla ? 'fa-people-group' : 'fa-table'}`} />{comoTabla ? 'Ver personitas' : 'Ver como tabla'}</button>
         </div>
-        {comoTabla ? <Tabla s={sec()[0]} render={(f, i) => f.map((c, j) => j === 1 ? <button key={j} type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => setTec(filas[i].tecnico_id)}>{c as string}</button> : j === 6 ? (c === '' ? '—' : fN(c as number, 1) + '%') : typeof c === 'number' ? fN(c, j >= 7 ? 0 : 2) : String(c))} />
+        {comoTabla ? <Tabla s={sec()[0]} render={(f, i) => f.map((c, j) => j === 1 ? <button key={j} type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => verTec(filas[i].tecnico_id)}>{c as string}</button> : j === 6 ? (c === '' ? '—' : fN(c as number, 1) + '%') : typeof c === 'number' ? fN(c, j >= 7 ? 0 : 2) : String(c))} />
           : <RejillaPersonas vacio={filas.length ? undefined : 'Sin técnicos en el período.'}>{filas.map(f => (
             <Personita key={f.tecnico_id} nombre={f.nombres} codigo={f.codigo} foto={fotos[f.tecnico_id]} color={colorSemaforo(f.utilizacion, cat.config)} marcada={tec === f.tecnico_id}
-              insignia={f.utilizacion == null ? '—' : fN(f.utilizacion, 0) + ' %'} onClick={() => setTec(f.tecnico_id)}
+              insignia={f.utilizacion == null ? '—' : fN(f.utilizacion, 0) + ' %'} onClick={() => verTec(f.tecnico_id)}
               detalle={`${hm(Number(f.horas_estandar))} de ${hm(Number(f.horas_presentes))} h${Number(f.faltas) ? ` · ${f.faltas} falta${Number(f.faltas) > 1 ? 's' : ''}` : ''}`} />))}</RejillaPersonas>}
       </Panel>}
       <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +184,9 @@ function TabProduccion({ cat, corte }: { cat: Catalogos; corte: number }) {
         {tec && <div className="flex gap-1">{([['prod', 'Producción'], ['hist', 'Historial']] as const).map(([k, n]) => <button key={k} type="button" onClick={() => setVista(k)} className={'py-1 px-2.5 border rounded-lg text-[11px] font-bold ' + (vista === k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white')}>{n}</button>)}</div>}
       </div>
       {imagen && filas && <ReporteProduccion datos={{ filas, periodo: per.label, verde, amarillo }} desde={per.desde} hasta={per.hasta} onCerrar={() => setImagen(false)} />}
-      {tec && (vista === 'prod' ? <ProduccionTecnico key={tec} tecnicoId={tec} corte={corte} /> : <HistorialTecnico key={tec} tecnicoId={tec} corte={corte} />)}
+      {tec && <div id="detalle-tecnico" className="scroll-mt-4 space-y-2" data-detalle-tecnico>
+        <p className="font-extrabold text-industrial-navy text-sm"><i className="fa-solid fa-user-gear mr-1 text-industrial-red" />{vista === 'hist' ? 'Historial de OT de ' : 'Producción de '}{cat.tecnicos.find(t => t.id === tec)?.nombres || 'el técnico'}</p>
+        {vista === 'prod' ? <ProduccionTecnico key={tec} tecnicoId={tec} corte={corte} /> : <HistorialTecnico key={tec} tecnicoId={tec} corte={corte} />}</div>}
     </div>
   )
 }

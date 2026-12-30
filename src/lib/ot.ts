@@ -6,7 +6,7 @@ import type { Taller } from './tipos'
 export const TIPOS_OT = [
   { k: 'preventivo', n: 'Preventivo' }, { k: 'correctivo', n: 'Correctivo' }, { k: 'siniestro', n: 'Golpe / siniestro' },
   { k: 'llantas', n: 'Llantas' }, { k: 'fabricacion', n: 'Fabricación' }, { k: 'renovado', n: 'Renovado' }, { k: 'inspeccion', n: 'Inspección' },
-  { k: 'rescate', n: 'Rescate' }, { k: 'reparacion_stock', n: 'Reparación para stock' }
+  { k: 'rescate', n: 'Rescate' }, { k: 'reparacion_stock', n: 'Reparación para stock' }, { k: 'cuadrilla', n: 'Cuadrilla' }
 ]
 /** 100: OT sin unidad (fabricación o reparación de repuestos para stock). */
 export const otSinUnidad = (motivo?: string | null) => motivo === 'fabricacion' || motivo === 'reparacion_stock'

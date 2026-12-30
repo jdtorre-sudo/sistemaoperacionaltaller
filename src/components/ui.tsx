@@ -87,6 +87,12 @@ export const CLASE_PARADO = 'bg-red-50 border-red-500 hover:border-red-700 ring-
 export function PildoraParado() {
   return <span data-pildora-parado className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-red-600 text-white border-red-700"><i className="fa-solid fa-circle-stop mr-1" />UNIDAD PARADA</span>
 }
+/** 128: OT de cuadrilla (la abre el controlista de la cuadrilla). */
+export const CLASE_CUADRILLA = 'bg-teal-50 border-teal-400 hover:border-teal-600'
+export function PildoraCuadrilla() {
+  return <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap bg-teal-600 text-white border-teal-700" data-cuadrilla-ot>
+    <i className="fa-solid fa-people-carry-box mr-1" />CUADRILLA</span>
+}
 export function PildoraRescate() {
   return <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap bg-orange-600 text-white border-orange-700" data-rescate-ot>
     <i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>

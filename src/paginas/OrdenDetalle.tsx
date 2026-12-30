@@ -158,6 +158,7 @@ export default function OrdenDetalle() {
         {ot.propiedad === 'rentado' && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">RENTADO · {ot.cliente}</span>}
         {ot.unidad_parada && <span data-parado-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white border border-red-400"><i className="fa-solid fa-circle-stop mr-1" />UNIDAD PARADA</span>}
         {ot.motivo_ingreso === 'rescate' && <span data-rescate-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-600 text-white border border-orange-400"><i className="fa-solid fa-truck-medical mr-1" />RESCATE</span>}
+        {ot.motivo_ingreso === 'cuadrilla' && <span data-cuadrilla-ot className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-600 text-white border border-teal-400"><i className="fa-solid fa-people-carry-box mr-1" />CUADRILLA</span>}
         {sid.length > 0 && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40">SID turno {sid.map(t => t.sid_id).join(', ')}</span>}
         <span className="flex-1" />
         <span className={'px-2.5 py-1 rounded-lg font-bold text-[11px] ' + (ot.anulado ? 'bg-red-700' : cerrada ? 'bg-emerald-700' : 'bg-amber-500 text-slate-900')}>{ot.anulado ? 'ANULADA' : nombreEstado(ot.estado).toUpperCase()}</span>

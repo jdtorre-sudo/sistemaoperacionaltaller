@@ -70,6 +70,8 @@ select registrar_control_calidad(jsonb_build_object('orden_trabajo_id',:'ot','ta
 select estado as en_proceso from ot_trabajos where id=:'trabajo';
 update ot_trabajos set estado = 'terminado' where id = :'trabajo';
 select registrar_control_calidad(jsonb_build_object('orden_trabajo_id',:'ot','taller','mecanica','resultado','aprobado','items','[{"item":"Prueba de ruta","ok":true}]'::jsonb)) is not null as aprobado;
+-- 128: los cierres de mecánica, soldadura y bodega (los hace el maestro)
+select count(cerrar_area_ot(:'ot', x->>'area')) >= 0 as cierres_128 from jsonb_array_elements(cierres_ot(:'ot')) x where (x->>'aplica')::boolean and not (x->>'cerrado')::boolean;
 \echo '--- condiciones de cierre (falta el acta)'
 select x->>'n' as condicion, x->>'ok' as ok from jsonb_array_elements(condiciones_cierre_ot(:'ot')) x;
 \echo '--- desde 089 el acta es opcional: todas las condiciones ya están en OK'

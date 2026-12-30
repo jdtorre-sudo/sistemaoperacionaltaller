@@ -123,6 +123,10 @@ export function HistorialTecnico({ tecnicoId, corte }: { tecnicoId?: string; cor
         <BotonesExportar deshabilitado={!filas} excel={() => exportarExcel(`historial_${per.desde}`, 'HISTORIAL DE TRABAJOS', per.label, [['Trabajos', filas!.length], ['Horas estándar (terminados)', tot]], sec())}
           pdf={() => exportarPDF('Historial de trabajos', per.label, [['Trabajos', filas!.length], ['Horas estándar (terminados)', Math.round(tot * 100) / 100]], sec(), perfil?.nombre_completo)} />
       </div>
+      {filas && filas.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-ot-del-tecnico>
+        <b className="text-slate-600">Trabajó en {new Set(filas.map(f => f.orden_trabajo_id)).size} OT:</b>
+        {[...new Map(filas.map(f => [f.orden_trabajo_id, f])).values()].map(f => <Link key={f.orden_trabajo_id} to={`/ot/${f.orden_trabajo_id}`} className="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-industrial-blue font-bold hover:border-industrial-blue">{f.ot_numero}{f.vehiculo ? ` · ${f.vehiculo}` : ''}</Link>)}
+      </div>}
       {!filas ? <Cargando /> : (
         <div className="tarjeta overflow-x-auto"><table className="w-full text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Fecha</th><th className="p-2 text-left">Vehículo</th><th className="p-2 text-left">Orden</th><th className="p-2 text-left">Componente</th><th className="p-2 text-left">Intervención ejecutada</th><th className="p-2 text-left">Técnicos</th><th className="p-2 text-right">Prod. estándar</th></tr></thead>

@@ -65,6 +65,8 @@ const TableroDia = perezosa(() => import('./paginas/TableroDia'))
 const Cartera = perezosa(() => import('./paginas/Cartera'))
 const Manual = perezosa(() => import('./paginas/Manual'))
 const Bitacora = perezosa(() => import('./paginas/Bitacora'))
+const Ingresos = perezosa(() => import('./paginas/Ingresos'))
+const OtCuadrilla = perezosa(() => import('./paginas/OtCuadrilla'))
 const Rescates = perezosa(() => import('./paginas/Rescates'))
 const PortalProveedor = perezosa(() => import('./paginas/PortalProveedor'))
 const CostoKm = perezosa(() => import('./paginas/CostoKm'))
@@ -229,6 +231,8 @@ export default function App() {
             <Route path="/flota/:id" element={<Flota />} />
             <Route path="/tablero-dia" element={<TableroDia />} />
             <Route path="/manual" element={<Manual />} />
+            <Route path="/ingresos" element={perfil.rol === 'maestro' ? <Ingresos /> : <Navigate to={inicio} replace />} />
+            <Route path="/ot-cuadrilla" element={<OtCuadrilla />} />
             <Route path="/bitacora" element={perfil.rol === 'maestro' ? <Bitacora /> : <Navigate to={inicio} replace />} />
             <Route path="/cartera" element={<Cartera />} />
             <Route path="/cartera/:pestana" element={<Cartera />} />

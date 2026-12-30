@@ -154,22 +154,36 @@ interface Img { taller: Taller; n: string; url: string; blob: Blob; nombre: stri
 export default function ReporteProduccion({ datos, desde, hasta, onCerrar }: { datos: DatosReporteProduccion; desde: string; hasta: string; onCerrar: () => void }) {
   const toast = useToast()
   const [imgs, setImgs] = useState<Img[] | null>(null)
+  // 128: elegir qué técnicos salen en las imágenes (se recuerda en este equipo)
+  const CLAVE = 'produccion_whatsapp_ocultos'
+  const [ocultos, setOcultos] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(CLAVE) || '[]')) } catch { return new Set() } })
+  const [extra, setExtra] = useState<Extra | null | undefined>(undefined)
+  const [elegir, setElegir] = useState(false)
+  const cambiarOcultos = (s: Set<string>) => { setOcultos(s); try { localStorage.setItem(CLAVE, JSON.stringify([...s])) } catch { /* sin espacio */ } }
+  const todos = [...datos.filas].sort((a, b) => String(a.nombres).localeCompare(String(b.nombres)))
   const sufijo = datos.periodo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^Periodo\s*/i, '').replace(/[^0-9a-zA-Z]+/g, '_').replace(/^_|_$/g, '')
   useEffect(() => {
-    let vivo = true
     // 110: trabajos, carros y novedades por taller (si falta el SQL, las imágenes salen sin esos datos)
-    leer<Extra>('produccion_imagen', { p_desde: desde, p_hasta: hasta }).catch(() => null).then(async extra => {
+    void leer<Extra>('produccion_imagen', { p_desde: desde, p_hasta: hasta }).catch(() => null).then(setExtra)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (extra === undefined) return
+    let vivo = true
+    setImgs(null)
+    void (async () => {
       const out: Img[] = []
+      const elegidos = { ...datos, filas: datos.filas.filter(f => !ocultos.has(f.tecnico_id)) }
       for (const t of TALLERES) {
-        const cv = await dibujarReporteProduccion(datos, t.k, extra)
+        const cv = await dibujarReporteProduccion(elegidos, t.k, extra)
         const blob = await new Promise<Blob | null>(r => cv.toBlob(r, 'image/png'))
         if (blob) out.push({ taller: t.k, n: t.n, blob, url: URL.createObjectURL(blob), nombre: `produccion_${t.k}_${sufijo}.png` })
       }
       if (vivo) setImgs(out)
-    })
+    })()
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [extra, ocultos])
   useEffect(() => () => { imgs?.forEach(i => URL.revokeObjectURL(i.url)) }, [imgs])
   const descargar = (i: Img) => { const a = document.createElement('a'); a.href = i.url; a.download = i.nombre; a.click() }
   const copiar = async (i: Img) => {
@@ -184,6 +198,23 @@ export default function ReporteProduccion({ datos, desde, hasta, onCerrar }: { d
       pie={<><button type="button" className="btn-gris" onClick={onCerrar}>Cerrar</button>
         {puede(archivos) && <button type="button" className="btn-rojo" onClick={() => void compartir(archivos)}><i className="fa-brands fa-whatsapp" />Compartir las dos</button>}
         <button type="button" className="btn-rojo" data-descargar-produccion disabled={!imgs} onClick={() => imgs?.forEach(descargar)}><i className="fa-solid fa-download" />Descargar las dos</button></>}>
+      <div className="mb-4 rounded-xl border border-slate-200 p-3 text-xs space-y-2" data-elegir-tecnicos>
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="text-industrial-navy"><i className="fa-solid fa-users mr-1" />Técnicos en el reporte: {todos.length - todos.filter(f => ocultos.has(f.tecnico_id)).length} de {todos.length}</b>
+          <span className="flex-1" />
+          <button type="button" className="btn-gris !py-1 text-xs" data-boton-elegir onClick={() => setElegir(!elegir)}>{elegir ? 'Listo' : 'Elegir técnicos'}</button>
+        </div>
+        {elegir && <>
+          <div className="flex gap-2"><button type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => cambiarOcultos(new Set())}>Marcar todos</button>
+            <button type="button" className="text-industrial-blue font-bold hover:underline" onClick={() => cambiarOcultos(new Set(todos.map(f => f.tecnico_id)))}>Quitar todos</button></div>
+          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1">
+            {todos.map(f => <label key={f.tecnico_id} className="flex items-center gap-2 cursor-pointer" data-tecnico-reporte={f.nombres}>
+              <input type="checkbox" checked={!ocultos.has(f.tecnico_id)} onChange={e => { const s = new Set(ocultos); if (e.target.checked) s.delete(f.tecnico_id); else s.add(f.tecnico_id); cambiarOcultos(s) }} />
+              <span className={ocultos.has(f.tecnico_id) ? 'text-slate-400 line-through' : ''}>{f.nombres}</span></label>)}
+          </div>
+          <p className="text-[11px] text-slate-500">Lo que quite aquí no sale en las imágenes. Se recuerda en este equipo para la próxima vez.</p>
+        </>}
+      </div>
       {!imgs ? <Cargando /> : <div className="space-y-5">
         <p className="text-xs text-slate-500">Son dos imágenes: <b>Mecánica</b> y <b>Soldadura</b>. En el celular toque <b>Compartir</b> y elija WhatsApp; en la PC use <b>Copiar</b> y péguela en WhatsApp Web, o <b>Descargar</b>.</p>
         {imgs.map((i, n) => (

@@ -151,7 +151,10 @@ export const PERMISOS_EXTRA: { k: string; n: string; d: string }[] = [
   { k: 'cartera', n: 'Cartera por pagar', d: 'Ver la cartera de proveedores y programar pagos (el maestro y el gerente siempre pueden).' },
   { k: 'rrhh', n: 'Recursos humanos', d: 'Usar el módulo de choferes nuevos (como el rol de RRHH).' },
   { k: 'revisiones_360', n: 'Ver revisiones 360 de montacargas', d: 'Solo consultar las revisiones 360 que hacen los operadores (ej. técnicos de montacargas). No las marca como revisadas.' },
-  { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' }
+  { k: 'compras', n: 'Compras', d: 'Hacer el trabajo de compras (cotizar, aprobar hasta el límite, OC, factura) sin tener ese rol.' },
+  { k: 'ot_cuadrilla', n: 'Abrir OT de cuadrilla', d: 'Abrir órdenes de trabajo de tipo CUADRILLA y ver su avance (ej. el controlista de la cuadrilla). No abre otros tipos de OT.' },
+  { k: 'cierre_mecanica', n: 'Cerrar mecánica en la OT', d: 'Hacer el cierre de mecánica de la OT como el jefe de patio (bloquea los trabajos de mecánica).' },
+  { k: 'cierre_soldadura', n: 'Cerrar soldadura en la OT', d: 'Hacer el cierre de soldadura de la OT (bloquea los trabajos e insumos de soldadura). El líder de soldadura ya puede.' }
 ]
 export const nombrePermiso = (k: string) => PERMISOS_EXTRA.find(e => e.k === k)?.n || k
 export const TALLERES: { k: 'mecanica' | 'soldadura'; n: string }[] = [{ k: 'mecanica', n: 'Mecánica' }, { k: 'soldadura', n: 'Soldadura' }]

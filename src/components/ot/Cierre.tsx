@@ -500,6 +500,54 @@ function CotizacionRentado({ ot, cerrada, onCambio }: { ot: R; cerrada: boolean;
 }
 
 // ======================================================================= Cierre, costos y PDF de la OT
+// ======================================================================= 128 · Tres cierres por área
+const AREAS: Record<string, { n: string; quien: string; icono: string; bloquea: string }> = {
+  mecanica: { n: 'Mecánica', quien: 'Jefe de patio', icono: 'fa-screwdriver-wrench', bloquea: 'trabajos y técnicos de mecánica' },
+  soldadura: { n: 'Soldadura', quien: 'Líder de soldadura', icono: 'fa-fire-flame-curved', bloquea: 'trabajos, técnicos e insumos de soldadura' },
+  bodega: { n: 'Bodega', quien: 'Bodeguero (revisa los repuestos)', icono: 'fa-boxes-stacked', bloquea: 'repuestos, devoluciones y cambios de repuestos' }
+}
+/** Los 3 cierres de la OT: mecánica (jefe de patio), soldadura y bodega. Cada uno bloquea lo suyo. */
+export function CierresArea({ otId, cerrada, onCambio, refresco, soloArea }: { otId: string; cerrada: boolean; onCambio?: () => void; refresco?: unknown; soloArea?: string }) {
+  const toast = useToast()
+  const [c, setC] = useState<R[] | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = () => rpc('cierres_ot', { p_ot: otId }).then(d => setC((d || []) as R[])).catch(() => setC([]))
+  useEffect(() => { void cargar() // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otId, refresco])
+  async function hacer(fn: string, args: R, titulo: string) {
+    setOcupado(true)
+    try { setC(await rpc(fn, { p_ot: otId, ...args }) as R[]); toast(titulo, ''); onCambio?.() }
+    catch (e) { toast('No se pudo', (e as Error).message, 'alerta') } finally { setOcupado(false) }
+  }
+  if (!c) return null
+  if (!c.length) return <Aviso tipo="alerta">Falta ejecutar el script 128 para ver los cierres de mecánica, soldadura y bodega.</Aviso>
+  const lista = c.filter(x => !soloArea || x.area === soloArea)
+  return (
+    <div className="space-y-2" data-cierres-area>
+      <p className="etiqueta">Cierres por área {soloArea ? '' : '(los tres antes de cerrar la OT)'}</p>
+      <div className={'grid gap-3 ' + (soloArea ? '' : 'md:grid-cols-3')}>
+        {lista.map(x => { const a = AREAS[x.area]; const listo = (x.condiciones || []).every((k: R) => k.ok)
+          return (
+            <div key={x.area} data-cierre-area={x.area} data-estado={!x.aplica ? 'no_aplica' : x.cerrado ? 'cerrado' : 'pendiente'}
+              className={'rounded-xl border p-3 text-xs space-y-2 ' + (!x.aplica ? 'bg-slate-50 border-slate-200 opacity-70' : x.cerrado ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300')}>
+              <div className="flex items-center gap-2"><i className={`fa-solid ${a.icono} text-industrial-navy`} /><b className="text-industrial-navy">Cierre de {a.n.toLowerCase()}</b><span className="flex-1" />
+                {!x.aplica ? <Pildora tipo="neutro">No aplica</Pildora> : x.cerrado ? <Pildora tipo="ok"><i className="fa-solid fa-lock mr-1" />Cerrado</Pildora> : <Pildora tipo="alerta">Pendiente</Pildora>}</div>
+              <p className="text-[11px] text-slate-500">Lo hace: {a.quien}. Bloquea {a.bloquea}.</p>
+              {!x.aplica ? <p className="text-[11px] text-slate-500">{x.area === 'soldadura' ? 'La OT no tiene trabajos de soldadura.' : 'La OT no tiene repuestos.'}</p>
+                : x.cerrado ? <p className="text-[11px]">Por <b>{x.por}</b> · {fechaHora(x.en)}{x.observacion ? ` · ${x.observacion}` : ''}</p>
+                  : (x.condiciones || []).map((k: R) => <p key={k.n} className="flex items-center gap-1.5"><i className={`fa-solid ${k.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-industrial-red'}`} />{k.n}</p>)}
+              {!cerrada && x.aplica && x.puede && (x.cerrado
+                ? <button type="button" className="btn-gris !py-1 text-xs" disabled={ocupado} data-reabrir-area={x.area} onClick={() => { const m = prompt(`¿Por qué se reabre el cierre de ${a.n.toLowerCase()}?`); if (m) void hacer('reabrir_area_ot', { p_area: x.area, p_motivo: m }, `Cierre de ${a.n.toLowerCase()} reabierto`) }}><i className="fa-solid fa-lock-open" />Reabrir</button>
+                : <button type="button" className="btn-rojo !py-1 text-xs" disabled={ocupado || !listo} data-cerrar-area={x.area} title={listo ? '' : 'Falta lo marcado en rojo'}
+                    onClick={() => { if (window.confirm(`¿Hacer el cierre de ${a.n.toLowerCase()}? Después ya no se podrán agregar ni cambiar ${a.bloquea} (salvo reabrir con motivo).`)) void hacer('cerrar_area_ot', { p_area: x.area, p_observacion: null }, `Cierre de ${a.n.toLowerCase()} hecho`) }}>
+                    <i className="fa-solid fa-lock" />Cerrar {a.n.toLowerCase()}</button>)}
+            </div>)
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }: { ot: R; cerrada: boolean; trabajos: Trabajo[]; onCambio: () => void; refresco?: unknown; urlWa?: string | null }) {
   const { tiene } = useSesion()
   const toast = useToast()
@@ -523,6 +571,7 @@ export function PanelCierre({ ot, cerrada, trabajos, onCambio, refresco, urlWa }
   }
   return (
     <div className="space-y-4">
+      <CierresArea otId={ot.id} cerrada={cerrada} refresco={refresco} onCambio={() => { void cargar(); onCambio() }} />
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="space-y-2">
           <p className="etiqueta">Condiciones para cerrar</p>

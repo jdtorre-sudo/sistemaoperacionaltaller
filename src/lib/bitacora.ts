@@ -13,6 +13,18 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-30', titulo: 'Tres cierres de la OT, OT de cuadrilla, documento por artículo e ingresos', sql: '128',
+    anadido: [
+      'Compras → recepción: cada artículo puede llegar con su propio documento (nota de entrega, guía de remisión, factura, liquidación u otro) con su número. Si se deja vacío va el documento general. Se ve en Recepciones y se puede corregir (botón «documento»); el kardex muestra el documento de cada artículo.',
+      'OT con tres cierres (pestaña Cierre y costos): mecánica (jefe de patio), soldadura (líder de soldadura, solo si hay trabajos de soldadura) y bodega (bodeguero, solo si hay repuestos; también desde Bodega · OT abiertas). Cada cierre bloquea lo suyo y se reabre con motivo. Vale para camiones y montacargas.',
+      'Bodega · OT abiertas: filtros por día (hoy, ayer, 7 días, mes, rango), turno día/noche, camiones/montacargas y «Cierre de bodega pendiente».',
+      'Tipo de OT «Cuadrilla» (color verde azulado). Permiso nuevo «Abrir OT de cuadrilla» para el controlista: abre solo ese tipo y ve su avance en el menú «OT de cuadrilla». Filtro «Cuadrilla» en Órdenes de trabajo.',
+      'Menú «Ingresos y actividad» (solo maestro): cuántas veces entró cada usuario, desde qué equipo y qué hizo cada día.',
+      'Tableros → Producción por técnico: al tocar un técnico se abre su historial de OT (con la lista de OT en que trabajó).',
+      'Imagen de producción para WhatsApp: casillas para elegir qué técnicos salen (se recuerda en el equipo).',
+      'Permisos nuevos: «Cerrar mecánica en la OT» y «Cerrar soldadura en la OT».'],
+    quitado: [],
+    arreglo: ['Si el maestro reabre una OT ya cerrada, sus cierres por área quedan anulados con el motivo de la reapertura.'] },
   { fecha: '2026-12-30', titulo: 'REVISAR RASTREO', sql: '127',
     anadido: ['Botón de ubicación (📍) en cada fila de Flota y parados → Unidades: abre el carro en vivo en Hunter sin entrar a la ficha. No sale en carros que no están en Hunter.', 'Etiqueta roja «REVISAR RASTREO» en Flota y parados → Unidades (y en la ficha del carro) para los carros activos, sin chofer o parados que no aparecen en la cuenta de Hunter, o que aparecen pero Hunter no recibe reporte de ellos hace más de 24 horas (el GPS puede estar dañado o desconectado).', 'Tarjeta «Revisar rastreo» para ver solo esos carros, y el total en el recuadro de Hunter del Registro de componentes.'],
     quitado: [],

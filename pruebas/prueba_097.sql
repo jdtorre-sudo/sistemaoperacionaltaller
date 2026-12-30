@@ -17,6 +17,8 @@ set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select registrar_revision_mecanico(jsonb_build_object('orden_trabajo_id', :'ot', 'items',
   (select jsonb_agg(jsonb_build_object('item', valor, 'grupo', descripcion, 'estado', 'bien')) from listas_valores where lista='checklist_calidad' and taller='mecanica' and activo))) is not null as revision;
 select cambiar_estado_ot(:'ot', 'listo_entrega');
+-- 128: los cierres de área
+select count(cerrar_area_ot(:'ot', x->>'area')) >= 0 as cierres_128 from jsonb_array_elements(cierres_ot(:'ot')) x where (x->>'aplica')::boolean and not (x->>'cerrado')::boolean;
 select cambiar_estado_ot(:'ot', 'entregado');
 
 \set ON_ERROR_STOP 0
@@ -27,6 +29,12 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select reabrir_ot(:'ot', '  ');
 \set ON_ERROR_STOP 1
 select reabrir_ot(:'ot', 'Faltó ajustar un faro') = 'listo_entrega' as vuelve_a_listo;
+-- 128: al reabrir, los cierres de área quedan anulados con el motivo
+reset role;
+select count(*) filter (where not anulado) = 0 and count(*) filter (where anulado_motivo = 'OT reabierta: Faltó ajustar un faro') > 0 as cierres_anulados from ot_cierres_area where orden_trabajo_id = :'ot' \gset
+\if :cierres_anulados \else \echo 'FALLA: los cierres no se anularon al reabrir' \\ select 1/0; \endif
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 reset role;
 select (estado = 'listo_entrega' and fecha_cierre is null and reaperturas = 1 and reabierta_motivo = 'Faltó ajustar un faro'
         and reabierta_por = '00000000-0000-0000-0000-0000000000a1') as bien from ordenes_trabajo where id = :'ot' \gset
@@ -39,6 +47,8 @@ select (estado = 'listo_entrega' and fecha_cierre is null and reaperturas = 1 an
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select ot_abierta(:'ot') as abierta;
+-- 128: los cierres de área
+select count(cerrar_area_ot(:'ot', x->>'area')) >= 0 as cierres_128 from jsonb_array_elements(cierres_ot(:'ot')) x where (x->>'aplica')::boolean and not (x->>'cerrado')::boolean;
 select cambiar_estado_ot(:'ot', 'entregado');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 \set ON_ERROR_STOP 0

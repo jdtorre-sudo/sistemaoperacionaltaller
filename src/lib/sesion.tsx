@@ -36,6 +36,15 @@ export const useSesion = () => useContext(Ctx)
 export const DOMINIO_INTERNO = 'taller.local'
 export const correoDeUsuario = (u: string) => (u.includes('@') ? u.trim().toLowerCase() : `${u.trim().toLowerCase()}@${DOMINIO_INTERNO}`)
 
+/** 128: deja constancia del ingreso (con clave, o al volver a abrir el sistema). Si falla, no molesta. */
+function dispositivo(): string {
+  const ua = navigator.userAgent
+  const so = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone/iPad' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'Otro'
+  const nav = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : ''
+  return `${/Mobi/i.test(ua) ? 'Celular' : 'Computadora'} · ${so}${nav ? ' · ' + nav : ''}`
+}
+export const registrarIngreso = (tipo: 'clave' | 'reanudo') => { if (navigator.onLine) void supabase.rpc('registrar_ingreso', { p_tipo: tipo, p_dispositivo: dispositivo() }).then(() => undefined, () => undefined) }
+
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [cargando, setCargando] = useState(true)
   const [sesion, setSesion] = useState<Session | null>(null)
@@ -59,12 +68,15 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       setSesion(data.session); await cargarPerfil(data.session); setCargando(false)
+      if (data.session) registrarIngreso('reanudo')
     })
+    // cada 30 minutos con el sistema abierto se actualiza «visto por última vez»
+    const reloj = setInterval(() => { void supabase.auth.getSession().then(({ data }) => { if (data.session && document.visibilityState === 'visible') registrarIngreso('reanudo') }) }, 30 * 60 * 1000)
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
       setSesion(s)
       if (_e === 'SIGNED_IN' || _e === 'SIGNED_OUT') cargarPerfil(s)
     })
-    return () => data.subscription.unsubscribe()
+    return () => { data.subscription.unsubscribe(); clearInterval(reloj) }
   }, [])
 
   const valor: Sesion = {
@@ -72,6 +84,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     async ingresar(usuario, clave) {
       const r = await supabase.auth.signInWithPassword({ email: correoDeUsuario(usuario), password: clave })
       if (r.error) throw new Error(mensajeError(r.error))
+      registrarIngreso('clave')
     },
     async salir() {
       await supabase.auth.signOut().catch(() => undefined)
