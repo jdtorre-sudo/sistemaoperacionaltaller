@@ -329,6 +329,39 @@ function Plan({ F, D }: { F: Foto; D: R }) {
   )
 }
 
+// ---------------------------------------------------------------- 125: conexión automática con Hunter
+function EstadoHunter() {
+  const toast = useToast()
+  const [h, setH] = useState<any>(null)
+  const [pidiendo, setPidiendo] = useState(false)
+  const cargar = () => supabase.from('hunter_nube').select('*').eq('id', 1).maybeSingle().then(({ data }) => setH(data ?? false))
+  useEffect(() => { cargar() }, [])
+  if (h === null) return null
+  const fh = (t: string | null) => t ? new Date(t).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+  const no: string[] = Array.isArray(h?.no_reconocidas) ? h.no_reconocidas : []
+  const conError = h?.ultimo_error && (!h.ultimo_ok || h.ultimo_error_en > h.ultimo_ok)
+  async function pedir() {
+    setPidiendo(true)
+    const { error } = await supabase.rpc('hunter_pedir')
+    setPidiendo(false)
+    if (error) { toast('No se pudo pedir', mensajeError(error), 'alerta'); return }
+    toast('Pedido a Hunter', 'La próxima vuelta de la tarea automática (máximo 5 minutos) trae el km. Vuelva a abrir esta pestaña luego.')
+  }
+  return (
+    <div className="rounded border border-slate-200 bg-slate-50 p-2 text-xs space-y-1" data-hunter-estado>
+      <div className="flex flex-wrap items-center gap-2">
+        <b><i className="fa-solid fa-satellite-dish mr-1" />Km de Hunter automático:</b>
+        {!h || !h.ultimo_intento ? <Pildora tipo="neutro">todavía sin lecturas (falta el usuario de Hunter en Cloudflare)</Pildora>
+          : conError ? <Pildora tipo="alerta">error</Pildora> : <Pildora tipo="ok">funcionando</Pildora>}
+        {h?.ultimo_ok && <span>Última lectura: <b>{fh(h.ultimo_ok)}</b> · {fN(h.reconocidas ?? 0, 0)} de {fN(h.total ?? 0, 0)} carros reconocidos</span>}
+        <button type="button" className="btn-gris !py-0.5 !text-xs ml-auto" disabled={pidiendo} onClick={pedir} data-hunter-pedir><i className="fa-solid fa-rotate" />Actualizar ahora</button>
+      </div>
+      {conError && <div className="text-red-700">Último error ({fh(h.ultimo_error_en)}): {h.ultimo_error}</div>}
+      {no.length > 0 && <div className="text-amber-800" data-hunter-no>Carros de Hunter que no se reconocieron ({no.length}): {no.slice(0, 40).join(', ')}{no.length > 40 ? '…' : ''}. Para que cuenten, ponga ese nombre en <b>Maestros → Vehículos → Nombre en Hunter</b> del carro (si existe).</div>}
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- Flota y km de Hunter
 function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'archivo' | 'pegar') => void; onFicha: (k: string) => void }) {
   const [est, setEst] = useState(''); const [q, setQ] = useState('')
@@ -353,7 +386,8 @@ function Flota({ F, D, onHunter, onFicha }: { F: Foto; D: R; onHunter: (m: 'arch
         <Tarjeta k="Días con km cargados" v={fN(R0.nDays, 0)} s={R0.first ? fD(R0.first) + ' – ' + fD(R0.last) : ''} />
         <Tarjeta k="Último día con datos" v={R0.last ? fD(R0.last) : '—'} s={R0.last ? diffDays(R0.last, today()) + ' días atrás' : ''} tono={R0.last && diffDays(R0.last, today()) > 7 ? 'alerta' : undefined} />
       </div>
-      <p className="text-xs text-slate-500"><b>Los km se actualizan solos:</b> el sistema de flota (SID) manda el km de cada unidad cada 5 minutos, de 6:00 a 23:00, y también cuenta el km de actas y OT. Con eso sale el recorrido diario, el km actual y el km de cada cambio que llega del kardex sin km (dice «(flota)»). Si un día no se actualizó, revise en Flota → Sistema de flota que diga la última sincronización. El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
+      <EstadoHunter />
+      <p className="text-xs text-slate-500"><b>Los km se actualizan solos:</b> Hunter (125) manda el odómetro de cada carro cada hora, de 6:00 a 23:00, y con eso sale el recorrido de cada día; el sistema de flota (SID) manda el km de cada unidad cada 5 minutos, de 6:00 a 23:00, y también cuenta el km de actas y OT. Con eso sale el recorrido diario, el km actual y el km de cada cambio que llega del kardex sin km (dice «(flota)»). Si un día no se actualizó, revise en Flota → Sistema de flota que diga la última sincronización. El reporte de Hunter (Odómetro flota) sigue sirviendo para cargar días pasados o corregir: si un día tiene dato de Hunter, manda Hunter. Adjunte el archivo tal como lo descarga (.xlsx o .csv): se ordena solo por código/placa, ignora CHASIS, S/P y Consumo, y si un día ya existe lo actualiza. La flota es la de <b>Maestros → Vehículos</b>: ahí se cambia el tipo, el estado (Activo / Parado / Venta / Trámite) y el nombre en Hunter. Clic en un móvil para ver sus componentes.</p>
       <TablaKardex cols={cols} filas={filas} onClic={r => onFicha(r.key)} claseFila={r => paradaDe(parados, r) ? CLASE_FILA_PARADA : ''} />
     </div>
   )

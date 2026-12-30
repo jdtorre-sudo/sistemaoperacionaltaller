@@ -10,6 +10,9 @@
 //   SID_URL        dirección de SID (solo el dominio, ej. https://servidor-de-flota)
 //   SID_API_KEY    clave de la API de integración (si SID la pide; recomendado)
 //   SID_CRON_CLAVE clave que usa la tarea de GitHub (cualquier texto largo; la misma va en el secreto de GitHub)
+//   HUNTER_USUARIO, HUNTER_CLAVE (125) usuario y contraseña de XService de Hunter: el km de Hunter se lee solo cada hora
+
+import { consultarHunter } from '../../lib_servidor/hunter.js'
 
 const json = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8' } })
 const clavePublica = env => env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY
@@ -118,6 +121,22 @@ async function traerFlota(env, forzar) {
   return { unidades: r.d.unidades.length, nuevas: res?.nuevas, km: res?.km_actualizados }
 }
 
+// 4) (125) Odómetro de Hunter: una vez por hora de 06:00 a 23:00 (lo decide la base) o si alguien tocó «Actualizar ahora»
+async function traerHunter(env) {
+  if (!env.HUNTER_USUARIO || !env.HUNTER_CLAVE) return { omitido: 'sin HUNTER_USUARIO / HUNTER_CLAVE' }
+  let toca = false
+  try { toca = await rpc(env, 'hunter_debe', { p_forzar: false }) } catch (e) { return { omitido: 'falta el script 125' } }
+  if (!toca) return { omitido: 'no toca' }
+  try {
+    const activos = await consultarHunter(env)
+    return await rpc(env, 'hunter_recibir', { p: { activos } })
+  } catch (e) {
+    const msg = String(e.message || e)
+    await rpc(env, 'hunter_error', { p_error: msg }).catch(() => {})
+    return { error: msg }
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ mensaje: 'Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Cloudflare.' }, 500)
   if (!env.SID_URL) return json({ mensaje: 'Falta configurar SID_URL (dirección de SID) en Cloudflare.' }, 500)
@@ -129,12 +148,14 @@ export async function onRequestPost({ request, env }) {
     const turnos = p.solo_avisos ? { omitido: 'solo avisos' } : await traerTurnos(env, p.forzar)
     let flota = { omitido: 'solo avisos' }
     if (!p.solo_avisos) { try { flota = await traerFlota(env, p.forzar_flota) } catch (e) { flota = { error: String(e.message || e) } } }
+    let hunter = { omitido: 'solo avisos' }
+    if (!p.solo_avisos) { try { hunter = await traerHunter(env) } catch (e) { hunter = { error: String(e.message || e) } } }
     // 079: regla de la cuadrilla (revisada y sin chofer pasados los días → parados)
     let cuadrilla = null
     try { cuadrilla = await rpc(env, 'cuadrilla_aplicar_regla_dias') } catch (e) { cuadrilla = { error: String(e.message || e) } }
     // Lo recibido puede dejar avisos nuevos (vincular): se mandan de una vez
     const avisos2 = turnos.nuevos ? await mandarAvisos(env, 8000) : { enviados: 0, errores: 0 }
-    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos, flota, cuadrilla_a_parados: cuadrilla })
+    return json({ mensaje: 'ok', avisos: { enviados: avisos.enviados + avisos2.enviados, errores: avisos.errores + avisos2.errores }, turnos, flota, hunter, cuadrilla_a_parados: cuadrilla })
   } catch (e) {
     try { await rpc(env, 'sid_registrar_error', { p_error: String(e.message || e) }) } catch { /* sin base */ }
     return json({ mensaje: String(e.message || e) }, 500)

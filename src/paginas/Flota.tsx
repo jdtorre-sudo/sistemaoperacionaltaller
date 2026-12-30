@@ -79,6 +79,41 @@ function Unidades() {
 }
 
 // ======================================================================= Ficha del vehículo
+// 126: link en vivo de Hunter (CrearLinkSeguimiento, dura 4 horas; si hay uno vigente se reusa)
+const ROLES_UBICACION = ['maestro', 'gerente', 'supervisor', 'lider_taller', 'coordinador_flota']
+function BotonHunterVivo({ vehiculoId }: { vehiculoId: string }) {
+  const { perfil } = useSesion()
+  const toast = useToast()
+  const [cargando, setCargando] = useState(false)
+  const [l, setL] = useState<{ link: string; vigente_hasta: string } | null>(null)
+  if (!perfil || !ROLES_UBICACION.includes(perfil.rol)) return null
+  async function pedir() {
+    const w = window.open('', '_blank') // se abre ya (si se abre después, el navegador la bloquea)
+    if (w) w.document.write('<p style="font-family:sans-serif;padding:2em">Pidiendo a Hunter la ubicación en vivo…</p>')
+    setCargando(true)
+    try {
+      const { data } = await supabase.auth.getSession()
+      const r = await fetch('/api/hunter_link', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ vehiculo_id: vehiculoId }) })
+      const d = await r.json().catch(() => ({ mensaje: 'La función /api/hunter_link no respondió. ¿Se subió el zip?' }))
+      if (!r.ok || !d.link) throw new Error(d.mensaje || 'Hunter no dio el link.')
+      setL(d)
+      if (w) w.location.href = d.link; else window.open(d.link, '_blank')
+    } catch (e) {
+      w?.close()
+      toast('No se pudo ver en vivo', (e as Error).message, 'alerta')
+    } finally { setCargando(false) }
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" className="btn-rojo" onClick={pedir} disabled={cargando} data-hunter-vivo><i className={`fa-solid ${cargando ? 'fa-spinner fa-spin' : 'fa-location-dot'}`} />Ver en vivo (Hunter)</button>
+      {l && <span className="text-xs text-slate-500" data-hunter-link>
+        <a href={l.link} target="_blank" rel="noreferrer" className="underline text-industrial-blue">Abrir link</a> · sirve hasta {fechaHora(l.vigente_hasta)} ·{' '}
+        <button type="button" className="underline" onClick={() => navigator.clipboard?.writeText(l.link).then(() => toast('Link copiado', 'Puede pegarlo en WhatsApp. Cualquiera con el link ve el carro hasta esa hora.'))}>Copiar</button>
+      </span>}
+    </span>
+  )
+}
+
 function FichaVehiculo({ id }: { id: string }) {
   const [d, setD] = useState<R | null>(null)
   const volver = useVolver('/flota')
@@ -93,6 +128,7 @@ function FichaVehiculo({ id }: { id: string }) {
       <TituloSeccion icono="fa-truck" titulo={`${v.codigo}${v.placa ? ' · ' + v.placa : ''}`} subtitulo={[v.marca, v.modelo, v.anio, v.tipo].filter(Boolean).join(' · ')}>
         <button type="button" onClick={volver} className="btn-gris"><i className="fa-solid fa-arrow-left" />Flota</button>
         <Link to="/maestros/vehiculos" className="btn-gris"><i className="fa-solid fa-pen" />Editar en Maestros</Link>
+        <BotonHunterVivo vehiculoId={v.id} />
       </TituloSeccion>
       <div className="tarjeta p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {dato('Estado', nombreEstadoVeh(v.estado))}{dato('Desde', fecha(v.estado_desde))}{dato('Marca', v.marca)}{dato('Modelo', v.modelo)}{dato('Año', v.anio)}{dato('Edad', edad(v.fecha_ingreso_flota))}
