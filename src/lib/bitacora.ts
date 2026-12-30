@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-30', titulo: 'API de consulta de Taller para SID + envío de trabajos y mecánicos', sql: '127',
+    anadido: ['Nuevo servicio de solo lectura (/api/sid_consulta) para que SID consulte en vivo el estado de las unidades en el taller: turnos (nuevos, programados, rechazados), fase actual, porcentaje de avance, trabajos de mecánica y soldadura, mecánicos asignados, tiempos estimados/restantes, unidades paradas y resumen de cierre al entregar.', 'Los avisos automáticos a SID ahora incluyen los trabajos reales de la OT, los técnicos asignados, la fecha estimada de entrega (compromiso o pronóstico de parado) y un resumen completo al entregar.'],
+    quitado: [],
+    arreglo: [] },
   { fecha: '2026-12-30', titulo: 'Ver un carro en vivo en Hunter', sql: '126',
     arreglo: ['Primera prueba real: Hunter respondía «Fechas no válidas» y «Vehículo no existe». Ahora las fechas van en el formato que acepta Hunter y el carro se busca por el chasis (si el del SOT no sirve, se usa el que tiene Hunter para ese carro).'],
     anadido: ['Botón «Ver en vivo (Hunter)» en la ficha de cada carro (Flota y parados → Unidades → el carro): abre la página de Hunter con el carro en tiempo real. El link dura 4 horas, se puede copiar para WhatsApp y si ya hay uno vigente se reusa.', 'Solo para maestro, gerente, supervisor, líder de taller y coordinador de flota; cada link queda guardado con quién lo pidió.'],
