@@ -62,18 +62,20 @@ export async function consultarHunter(env, fetchFn = fetch) {
 }
 
 // ---------------------------------------------------------------- 126: link de seguimiento en vivo
-// Fecha «ANSI» (AAAA-MM-DD HH:MM:SS). La guía no dice si CrearLinkSeguimiento usa hora de Ecuador o GMT 0:
-// «desde» va en hora de Ecuador menos 1 h y «hasta» en GMT 0, así sirve ya y dura al menos lo pedido en los dos casos.
-const ansi = d => d.toISOString().replace('T', ' ').slice(0, 19)
-const ansiEcuador = d => ansi(new Date(d.getTime() - 5 * 3600e3))
+// Probado con Hunter (30-dic-2026): las fechas van como AAAA-MM-DDTHH:MM:SS (con «T»; con espacio responde
+// «Fechas de Seguimiento no Validas») y en hora de Ecuador. El carro se reconoce por el CHASIS (con la placa
+// responde «Vehiculo no Existe o no Pertenece a su Usuario»).
+const fechaHunter = d => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(0, 19)
 
 export function sobreCrearLink(usuario, clave, vehiculo, desde, hasta) {
   return '<?xml version="1.0" encoding="UTF-8"?>' +
     '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:x="http://x.me.org/"><soapenv:Body>' +
     `<x:CrearLinkSeguimiento><Usuario>${xmlTexto(usuario)}</Usuario><Contrasena>${xmlTexto(clave)}</Contrasena>` +
-    `<VigenteDesde>${ansiEcuador(desde)}</VigenteDesde><VigenteHasta>${ansi(hasta)}</VigenteHasta><Vehiculo>${xmlTexto(vehiculo)}</Vehiculo></x:CrearLinkSeguimiento>` +
+    `<VigenteDesde>${fechaHunter(desde)}</VigenteDesde><VigenteHasta>${fechaHunter(hasta)}</VigenteHasta><Vehiculo>${xmlTexto(vehiculo)}</Vehiculo></x:CrearLinkSeguimiento>` +
     '</soapenv:Body></soapenv:Envelope>'
 }
+
+const sinEtiquetas = s => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/\s*;\s*$/, '').trim()
 
 /** Saca el link de la respuesta de CrearLinkSeguimiento (viene dentro de <return>, como texto o XML). */
 export function leerLinkHunter(xml) {
@@ -82,17 +84,24 @@ export function leerLinkHunter(xml) {
   const m = xml.match(/<return>([\s\S]*?)<\/return>/)
   const texto = desescapar(m ? m[1] : xml)
   const link = (texto.match(/<LinkSeguimiento>\s*([\s\S]*?)\s*<\/LinkSeguimiento>/)?.[1] || (m ? texto.trim().match(/^https?:\/\/\S+$/)?.[0] : '') || '').replace(/\s+/g, '')
-  if (!/^https?:\/\/\S+$/.test(link)) throw new Error('Hunter no devolvió el link: ' + texto.replace(/\s+/g, ' ').slice(0, 200))
+  if (!/^https?:\/\/\S+$/.test(link)) throw new Error(sinEtiquetas(texto).slice(0, 200) || 'Hunter no devolvió el link')
   return link
 }
 
-/** Pide a Hunter un link en vivo; prueba con placa (con y sin guion), chasis y motor hasta que uno sirva. */
+const solo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+/** Busca en la lista de Hunter el chasis del carro (por su código al inicio del nombre o por su placa). */
+export function chasisEnHunter(activos, datos) {
+  const cod = solo(datos.codigo), placa = solo(datos.placa), nombre = solo(datos.nombre_hunter)
+  const a = activos.find(x => nombre && solo(x.Alias) === nombre)
+    || activos.find(x => cod && solo(String(x.Alias || '').split('-')[0]) === cod)
+    || activos.find(x => placa && placa.length >= 6 && solo(x.Alias + ' ' + (x.Etiqueta || '')).includes(placa))
+  return a?.Chasis ? String(a.Chasis).trim() : null
+}
+
+/** Pide a Hunter un link en vivo. Prueba con el chasis (del SOT y, si no sirve, el que tiene Hunter), luego motor y placa. */
 export async function crearLinkHunter(env, datos, horas = 4, fetchFn = fetch) {
   const ahora = new Date(), hasta = new Date(ahora.getTime() + horas * 3600e3)
-  const placa = datos.placa ? String(datos.placa).trim().toUpperCase() : ''
-  const intentos = [...new Set([placa, placa.replace(/[^A-Z0-9]/g, ''), datos.chasis, datos.motor].filter(Boolean))]
-  let ultimo = 'el carro no tiene placa, chasis ni motor'
-  for (const vehiculo of intentos) {
+  const pedir = async vehiculo => {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000)
     try {
       const r = await fetchFn(env.HUNTER_URL || URL_HUNTER, {
@@ -100,12 +109,19 @@ export async function crearLinkHunter(env, datos, horas = 4, fetchFn = fetch) {
         headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: '""', 'User-Agent': 'TallerDistrilogico' },
         body: sobreCrearLink(env.HUNTER_USUARIO, env.HUNTER_CLAVE, vehiculo, new Date(ahora.getTime() - 3600e3), hasta)
       })
-      const xml = await r.text()
-      return { link: leerLinkHunter(xml), hasta }
-    } catch (e) {
-      ultimo = e.name === 'AbortError' ? 'Hunter no respondió en 20 s' : String(e.message || e)
-      if (/contrase|usuario|autentic|credencial/i.test(ultimo)) break
-    } finally { clearTimeout(t) }
+      return leerLinkHunter(await r.text())
+    } catch (e) { throw e.name === 'AbortError' ? new Error('Hunter no respondió en 20 s') : e } finally { clearTimeout(t) }
   }
-  throw new Error(ultimo)
+  const probados = new Set()
+  let ultimo = 'el carro no tiene chasis, motor ni placa'
+  const probar = async v => {
+    v = String(v || '').trim(); if (!v || probados.has(solo(v))) return null
+    probados.add(solo(v))
+    try { return await pedir(v) } catch (e) { ultimo = String(e.message || e); if (/no respondi|contrase|autentic|credencial|incorrect/i.test(ultimo)) throw new Error(ultimo); return null }
+  }
+  let link = await probar(datos.chasis)
+  if (!link) { try { link = await probar(chasisEnHunter(await consultarHunter(env, fetchFn), datos)) } catch (e) { if (/no respondi|contrase|autentic|credencial|incorrect/i.test(String(e.message))) throw e } }
+  for (const v of [datos.motor, datos.placa]) if (!link) link = await probar(v)
+  if (!link) throw new Error(ultimo)
+  return { link, hasta }
 }

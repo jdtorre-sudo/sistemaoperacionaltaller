@@ -14,9 +14,10 @@ export interface CambioBitacora {
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
   { fecha: '2026-12-30', titulo: 'Ver un carro en vivo en Hunter', sql: '126',
+    arreglo: ['Primera prueba real: Hunter respondía «Fechas no válidas» y «Vehículo no existe». Ahora las fechas van en el formato que acepta Hunter y el carro se busca por el chasis (si el del SOT no sirve, se usa el que tiene Hunter para ese carro).'],
     anadido: ['Botón «Ver en vivo (Hunter)» en la ficha de cada carro (Flota y parados → Unidades → el carro): abre la página de Hunter con el carro en tiempo real. El link dura 4 horas, se puede copiar para WhatsApp y si ya hay uno vigente se reusa.', 'Solo para maestro, gerente, supervisor, líder de taller y coordinador de flota; cada link queda guardado con quién lo pidió.'],
     quitado: [],
-    arreglo: [] },
+    },
   { fecha: '2026-12-30', titulo: 'Km de Hunter automático', sql: '125',
     anadido: ['El SOT le pide a Hunter (XService, «ConsultarActivo») el odómetro de todos los carros cada hora, de 6:00 a 23:00, con la misma tarea automática de SID. Solo lee: no cambia nada en Hunter.', 'Con la última lectura de cada día sale cuántos km recorrió cada carro y pasa solo al Registro de componentes: ya no hace falta pegar el reporte de Hunter todos los días.', 'Recuadro «Km de Hunter automático» en Inventarios → Registro de componentes → Flota y km: última lectura, carros reconocidos, errores, carros de Hunter que no se reconocieron y botón «Actualizar ahora».'],
     quitado: [],

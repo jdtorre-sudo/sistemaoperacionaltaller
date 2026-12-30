@@ -15,16 +15,21 @@ const LINK = 'http://www.huntermonitoreo.com/Geo/Paginas/SeguimientoLink.aspx?o=
 ok(leerLinkHunter(`<S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body><ns2:CrearLinkSeguimientoResponse><return>&lt;LinkSeguimiento&gt;http://www.huntermonitoreo.com/Geo/Paginas/SeguimientoLink.aspx?o=0CC974F06D5549D98\n0C6969A9FCAF860&lt;/LinkSeguimiento&gt;</return></ns2:CrearLinkSeguimientoResponse></S:Body></S:Envelope>`) === LINK, 'lee el link de la respuesta de Hunter')
 let err = ''; try { leerLinkHunter('<S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body><return>Vehiculo no encontrado</return></S:Body></S:Envelope>') } catch (e) { err = e.message }
 ok(/Vehiculo no encontrado/.test(err), 'si Hunter no da link, se muestra lo que dijo (y no toma otra dirección del mensaje)')
-const s = sobreCrearLink('u', 'c', 'GSA-4512', new Date('2026-12-30T17:00:00Z'), new Date('2026-12-30T22:00:00Z'))
-ok(s.includes('<VigenteDesde>2026-12-30 12:00:00</VigenteDesde>') && s.includes('<VigenteHasta>2026-12-30 22:00:00</VigenteHasta>') && s.includes('<Vehiculo>GSA-4512</Vehiculo>'), 'arma el pedido CrearLinkSeguimiento con fechas y placa')
+err = ''; try { leerLinkHunter('<return>&lt;LinkSeguimiento&gt;Vehiculo no Existe o no Pertenece a su Usuario; &lt;/LinkSeguimiento&gt;</return>') } catch (e) { err = e.message }
+ok(err === 'Vehiculo no Existe o no Pertenece a su Usuario', 'el error de Hunter se muestra limpio, sin etiquetas: ' + err)
+const s = sobreCrearLink('u', 'c', 'JHHUCS4H5KK01233', new Date('2026-12-30T17:00:00Z'), new Date('2026-12-30T22:00:00Z'))
+ok(s.includes('<VigenteDesde>2026-12-30T12:00:00</VigenteDesde>') && s.includes('<VigenteHasta>2026-12-30T17:00:00</VigenteHasta>') && s.includes('<Vehiculo>JHHUCS4H5KK01233</Vehiculo>'), 'arma el pedido con fechas «AAAA-MM-DDTHH:MM:SS» en hora de Ecuador y el chasis')
 
 // 2. de punta a punta
 let pedidos = []
 const hunter = http.createServer((req, res) => {
   let b = ''; req.on('data', c => (b += c)); req.on('end', () => {
-    const veh = b.match(/<Vehiculo>(.*?)<\/Vehiculo>/)?.[1]; pedidos.push(veh)
     res.writeHead(200, { 'Content-Type': 'text/xml' })
-    const ret = veh === 'GSA4512' ? `&lt;LinkSeguimiento&gt;${LINK}&lt;/LinkSeguimiento&gt;` : 'Vehiculo no encontrado'
+    if (b.includes('ConsultarActivo')) { pedidos.push('lista'); return res.end(`<S:Envelope><S:Body><return>${JSON.stringify({ Activos: [{ Alias: 'DC003--GSA4410', Chasis: 'CHASISHUNTER3', Odometro: 1 }] }).replace(/"/g, '&quot;')}</return></S:Body></S:Envelope>`) }
+    const veh = b.match(/<Vehiculo>(.*?)<\/Vehiculo>/)?.[1]; pedidos.push(veh)
+    const fechasOk = /<VigenteDesde>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d<\/VigenteDesde>/.test(b)
+    const ret = !fechasOk ? '&lt;LinkSeguimiento&gt;Fechas de Seguimiento no Validas; &lt;/LinkSeguimiento&gt;'
+      : veh === 'JHHUCS4H5KK01233' || veh === 'CHASISHUNTER3' ? `&lt;LinkSeguimiento&gt;${LINK}&lt;/LinkSeguimiento&gt;` : '&lt;LinkSeguimiento&gt;Vehiculo no Existe o no Pertenece a su Usuario; &lt;/LinkSeguimiento&gt;'
     res.end(`<?xml version='1.0'?><S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body><ns2:CrearLinkSeguimientoResponse xmlns:ns2="http://x.me.org/"><return>${ret}</return></ns2:CrearLinkSeguimientoResponse></S:Body></S:Envelope>`)
   })
 }).listen(54398)
@@ -40,14 +45,19 @@ let r = await llamar(BODEGA, DC001)
 ok(r.s === 403 && pedidos.length === 0, 'bodega no puede pedir la ubicación (y no se le pide nada a Hunter): ' + r.d.mensaje)
 r = await llamar(ADMIN, DC001)
 ok(r.s === 200 && r.d.link === LINK && r.d.nuevo === true, 'el maestro recibe el link en vivo: ' + JSON.stringify(r.d))
-ok(pedidos.join(',') === 'GSA-4512,GSA4512', 'probó con la placa con guion y luego sin guion')
+ok(pedidos.join(',') === 'JHHUCS4H5KK01233', 'pidió el link con el chasis, a la primera')
 ok(psql(`select count(*) || '|' || (pedido_por = '${ADMIN}') || '|' || (vigente_hasta between now() + interval '3 hours 50 minutes' and now() + interval '4 hours 10 minutes') from hunter_links group by pedido_por, vigente_hasta`) === '1|true|true', 'queda guardado quién lo pidió y que dura 4 horas')
 r = await llamar(ADMIN, DC001)
-ok(r.d.link === LINK && r.d.nuevo === false && pedidos.length === 2, 'la segunda vez reusa el mismo link (no crea otro en Hunter)')
+ok(r.d.link === LINK && r.d.nuevo === false && pedidos.length === 1, 'la segunda vez reusa el mismo link (no crea otro en Hunter)')
+// DC003 con un chasis que Hunter no conoce: toma el chasis de la lista de Hunter (por el código al inicio del nombre)
 const DC003 = psql("select id from vehiculos where codigo = 'DC003'")
-r = await llamar(ADMIN, DC003)
-ok(r.s === 502 && /Vehiculo no encontrado/.test(r.d.mensaje) && /DC003/.test(r.d.mensaje), 'si Hunter no conoce el carro, el aviso es claro: ' + r.d.mensaje)
-ok(psql("select count(*) from hunter_links") === '1', 'un error no guarda links')
+pedidos = []; r = await llamar(ADMIN, DC003)
+ok(r.s === 200 && r.d.link === LINK && pedidos.join(',') === 'YV2RT40A5LB123456,lista,CHASISHUNTER3', 'si el chasis del SOT no sirve, usa el que tiene Hunter: ' + pedidos.join(','))
+// DP1034 no está en Hunter: aviso claro y no se guarda nada
+const DP = psql("select id from vehiculos where codigo = 'DP1034'")
+r = await llamar(ADMIN, DP)
+ok(r.s === 502 && /no Existe/.test(r.d.mensaje) && /DP1034/.test(r.d.mensaje) && !/</.test(r.d.mensaje), 'si Hunter no conoce el carro, el aviso es claro: ' + r.d.mensaje)
+ok(psql("select count(*) from hunter_links") === '2', 'un error no guarda links')
 hunter.close()
 console.log(fallas ? `PRUEBA 126: ${fallas} FALLAS` : 'PRUEBA 126: TODO OK')
 process.exit(fallas ? 1 : 0)
