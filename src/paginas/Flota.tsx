@@ -50,7 +50,26 @@ export default function Flota() {
 }
 
 // ======================================================================= Unidades
+// 127: «REVISAR RASTREO»: activo, disponible o parado que no está en Hunter o que no reporta hace más de 24 h
+type Rastreo = { rastreo: 'ok' | 'no_en_hunter' | 'sin_reporte' | null; ultimo_reporte: string | null; alias_hunter: string | null }
+function useRastreo() {
+  const [m, setM] = useState<Map<string, Rastreo>>(new Map())
+  useEffect(() => {
+    supabase.from('v_rastreo').select('vehiculo_id, rastreo, ultimo_reporte, alias_hunter').not('rastreo', 'is', null)
+      .then(({ data }) => setM(new Map((data || []).map((r: R) => [r.vehiculo_id, r]))))
+  }, [])
+  return m
+}
+const revisar = (r?: Rastreo) => !!r && (r.rastreo === 'no_en_hunter' || r.rastreo === 'sin_reporte')
+const motivoRastreo = (r: Rastreo) => r.rastreo === 'no_en_hunter' ? 'No aparece en la cuenta de Hunter.'
+  : `Hunter no recibe reporte de este carro ${r.ultimo_reporte ? 'desde el ' + fechaHora(r.ultimo_reporte) : 'hace más de 24 horas'}.`
+function EtiquetaRastreo({ r }: { r?: Rastreo }) {
+  if (!revisar(r)) return null
+  return <span className="inline-block text-[10px] font-extrabold text-white bg-industrial-red rounded px-1 mt-0.5" title={motivoRastreo(r!) + ' Puede estar dañado o desconectado el GPS.'} data-revisar-rastreo>REVISAR RASTREO</span>
+}
+
 function Unidades() {
+  const rastreo = useRastreo()
   const [cat, setCat] = useState<Catalogos | null>(null)
   const [ver, setVer] = useFiltroUrl('ver', '')
   const [q, setQ] = useFiltroUrl('buscar', '')
@@ -58,22 +77,24 @@ function Unidades() {
   if (!cat) return <Cargando />
   const t = norm(q)
   const chofer = (v: R) => cat.conductores.find(c => c.id === v.conductor_asignado_id) as R | undefined
-  const vis = cat.vehiculos.filter(v => (!ver || v.estado === ver) && (!t || norm(`${v.codigo} ${v.placa} ${v.marca} ${v.modelo} ${(v as R).estado_flota_label || ''} ${nombreConductor(chofer(v)) || ''}`).includes(t)))
+  const nRastreo = cat.vehiculos.filter(v => revisar(rastreo.get(v.id))).length
+  const vis = cat.vehiculos.filter(v => (!ver || (ver === 'rastreo' ? revisar(rastreo.get(v.id)) : v.estado === ver)) && (!t || norm(`${v.codigo} ${v.placa} ${v.marca} ${v.modelo} ${(v as R).estado_flota_label || ''} ${nombreConductor(chofer(v)) || ''}`).includes(t)))
   const n = (e: string) => cat.vehiculos.filter(v => v.estado === e).length
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
         {ESTADOS_VEHICULO.map(e => <button key={e.k} type="button" onClick={() => setVer(ver === e.k ? '' : e.k)} className="text-left"><Tarjeta k={e.n} v={n(e.k)} tono={TONO_EST[e.k] === 'ok' ? 'ok' : TONO_EST[e.k] === 'mal' ? 'mal' : TONO_EST[e.k] === 'info' ? 'azul' : undefined} s={ver === e.k ? 'filtrando · toque para quitar' : 'toque para filtrar'} /></button>)}
+        {nRastreo > 0 && <button type="button" onClick={() => setVer(ver === 'rastreo' ? '' : 'rastreo')} className="text-left" data-filtro-rastreo><Tarjeta k="Revisar rastreo" v={nRastreo} tono="mal" s={ver === 'rastreo' ? 'filtrando · toque para quitar' : 'sin Hunter o sin reporte de 24 h'} /></button>}
       </div>
       <SincronizacionFlota onListo={() => { void cargarCatalogos(true).then(setCat) }} />
       <input className="campo-texto max-w-sm" placeholder="Buscar código, placa, chofer, estado de flota…" value={q} onChange={e => setQ(e.target.value)} />
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-unidades>
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Unidad</th><th className="p-2 text-left">Marca / modelo</th><th className="p-2 text-left">Año</th><th className="p-2 text-right">Tonelaje</th><th className="p-2 text-right">Bines</th><th className="p-2 text-left">Chofer</th><th className="p-2 text-left">Estado</th><th className="p-2 text-right">Km</th></tr></thead>
         <tbody className="divide-y divide-slate-100">{vis.map(v => <tr key={v.id} className="hover:bg-slate-50">
-          <td className="p-2"><Link className="font-bold text-industrial-blue hover:underline" to={`/flota/${v.id}`}>{v.codigo}</Link> <span className="text-slate-400">{v.placa}</span></td>
+          <td className="p-2"><Link className="font-bold text-industrial-blue hover:underline" to={`/flota/${v.id}`}>{v.codigo}</Link> <span className="text-slate-400">{v.placa}</span>{rastreo.get(v.id)?.rastreo !== 'no_en_hunter' && !['vendido', 'baja'].includes(v.estado) && <BotonHunterVivo vehiculoId={v.id} compacto />}</td>
           <td className="p-2">{[v.marca, v.modelo].filter(Boolean).join(' ')}</td><td className="p-2">{v.anio || ''}</td><td className="p-2 text-right">{(v as R).tonelaje ?? ''}</td><td className="p-2 text-right">{(v as R).capacidad_bines ?? ''}</td>
           <td className="p-2">{chofer(v) ? <span className="inline-flex items-center gap-1.5">{nombreConductor(chofer(v))} <BotonWhatsApp telefono={chofer(v)?.telefono} wa={chofer(v)?.telefono_wa} /></span> : <span className="text-slate-400">sin chofer</span>}</td>
-          <td className="p-2"><Pildora tipo={TONO_EST[v.estado] || 'neutro'}>{nombreEstadoVeh(v.estado)}</Pildora>{(v as R).estado_flota_label && <div className="text-[10px] text-slate-500 mt-0.5" title={(v as R).observaciones_flota || ''}>Flota: {(v as R).estado_flota_label}</div>}</td><td className="p-2 text-right">{fN(v.lectura_actual, 0)}</td></tr>)}</tbody></table></div>
+          <td className="p-2"><Pildora tipo={TONO_EST[v.estado] || 'neutro'}>{nombreEstadoVeh(v.estado)}</Pildora> <EtiquetaRastreo r={rastreo.get(v.id)} />{(v as R).estado_flota_label && <div className="text-[10px] text-slate-500 mt-0.5" title={(v as R).observaciones_flota || ''}>Flota: {(v as R).estado_flota_label}</div>}</td><td className="p-2 text-right">{fN(v.lectura_actual, 0)}</td></tr>)}</tbody></table></div>
     </div>
   )
 }
@@ -81,7 +102,7 @@ function Unidades() {
 // ======================================================================= Ficha del vehículo
 // 126: link en vivo de Hunter (CrearLinkSeguimiento, dura 4 horas; si hay uno vigente se reusa)
 const ROLES_UBICACION = ['maestro', 'gerente', 'supervisor', 'lider_taller', 'coordinador_flota']
-function BotonHunterVivo({ vehiculoId }: { vehiculoId: string }) {
+function BotonHunterVivo({ vehiculoId, compacto }: { vehiculoId: string; compacto?: boolean }) {
   const { perfil } = useSesion()
   const toast = useToast()
   const [cargando, setCargando] = useState(false)
@@ -103,6 +124,12 @@ function BotonHunterVivo({ vehiculoId }: { vehiculoId: string }) {
       toast('No se pudo ver en vivo', (e as Error).message, 'alerta')
     } finally { setCargando(false) }
   }
+  if (compacto) return (
+    <button type="button" onClick={pedir} disabled={cargando} title="Ver en vivo (Hunter)" data-hunter-vivo-fila
+      className="ml-1 inline-flex items-center justify-center w-6 h-6 rounded-full text-industrial-red hover:bg-red-50 align-middle">
+      <i className={`fa-solid ${cargando ? 'fa-spinner fa-spin' : 'fa-location-dot'}`} />
+    </button>
+  )
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <button type="button" className="btn-rojo" onClick={pedir} disabled={cargando} data-hunter-vivo><i className={`fa-solid ${cargando ? 'fa-spinner fa-spin' : 'fa-location-dot'}`} />Ver en vivo (Hunter)</button>
@@ -112,6 +139,12 @@ function BotonHunterVivo({ vehiculoId }: { vehiculoId: string }) {
       </span>}
     </span>
   )
+}
+
+function AvisoRastreo({ id }: { id: string }) {
+  const r = useRastreo().get(id)
+  if (!revisar(r)) return null
+  return <Aviso tipo="mal"><b>REVISAR RASTREO:</b> {motivoRastreo(r!)} Puede estar dañado o desconectado el GPS: revíselo o avise a Hunter.</Aviso>
 }
 
 function FichaVehiculo({ id }: { id: string }) {
@@ -137,6 +170,7 @@ function FichaVehiculo({ id }: { id: string }) {
         {dato('Chofer', v.conductor)}<div><p className="text-[10px] uppercase text-slate-400 font-bold">Teléfono del chofer</p><p className="font-bold text-sm flex items-center gap-2">{v.conductor_telefono || '—'} <BotonWhatsApp telefono={v.conductor_telefono} texto="WhatsApp" /></p></div>{dato('Propiedad', v.propiedad === 'rentado' ? `Rentado a ${v.cliente}` : 'Propio')}{dato('Centro de costo', v.centro_costo)}
         {dato('Chasis', v.numero_chasis)}{dato('Motor', v.numero_motor)}{dato('Color', v.color)}{dato('Nombre en Hunter', v.nombre_hunter)}
       </div>
+      <AvisoRastreo id={v.id} />
       {v.estado_flota_label && <div className="tarjeta p-4 text-xs space-y-1 border-l-4 border-l-industrial-blue" data-estado-flota>
         <p><b className="text-industrial-navy">Sistema de flota:</b> <Pildora tipo="info">{v.estado_flota_label}</Pildora>{v.es_fga && <> <Pildora tipo="neutro">FGA</Pildora></>}{v.asignado_logistica && <> <Pildora tipo="neutro">Logística</Pildora></>}{v.tiene_rastreo === false && <> <Pildora tipo="alerta">Sin rastreo</Pildora></>}
           {v.sincronizado_en && <span className="text-slate-400"> · último cambio desde flota {fechaHora(v.sincronizado_en)}</span>}</p>

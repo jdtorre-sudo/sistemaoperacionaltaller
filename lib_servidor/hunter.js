@@ -95,7 +95,10 @@ export function chasisEnHunter(activos, datos) {
   const a = activos.find(x => nombre && solo(x.Alias) === nombre)
     || activos.find(x => cod && solo(String(x.Alias || '').split('-')[0]) === cod)
     || activos.find(x => placa && placa.length >= 6 && solo(x.Alias + ' ' + (x.Etiqueta || '')).includes(placa))
-  return a?.Chasis ? String(a.Chasis).trim() : null
+  if (!a?.Chasis) return null
+  // Si en Hunter varios carros tienen el mismo chasis (pasa: 8 carros con el mismo), no se usa: abriría otro carro.
+  if (activos.filter(x => solo(x.Chasis) === solo(a.Chasis)).length > 1) return { repetido: a.Alias }
+  return String(a.Chasis).trim()
 }
 
 /** Pide a Hunter un link en vivo. Prueba con el chasis (del SOT y, si no sirve, el que tiene Hunter), luego motor y placa. */
@@ -119,9 +122,19 @@ export async function crearLinkHunter(env, datos, horas = 4, fetchFn = fetch) {
     probados.add(solo(v))
     try { return await pedir(v) } catch (e) { ultimo = String(e.message || e); if (/no respondi|contrase|autentic|credencial|incorrect/i.test(ultimo)) throw new Error(ultimo); return null }
   }
-  let link = await probar(datos.chasis)
-  if (!link) { try { link = await probar(chasisEnHunter(await consultarHunter(env, fetchFn), datos)) } catch (e) { if (/no respondi|contrase|autentic|credencial|incorrect/i.test(String(e.message))) throw e } }
+  let link = await probar(datos.chasis), enLista = null
+  if (!link) {
+    try {
+      const ch = chasisEnHunter(await consultarHunter(env, fetchFn), datos)
+      if (ch && typeof ch === 'object') throw new Error(`en Hunter el ${ch.repetido} tiene el mismo chasis que otros carros, así que el link podría mostrar otro carro. Pídale a Hunter que corrija el chasis de ese carro.`)
+      enLista = !!ch; link = await probar(ch)
+    }
+    catch (e) { if (/no respondi|contrase|autentic|credencial|incorrect|mismo chasis/i.test(String(e.message))) throw e }
+  }
   for (const v of [datos.motor, datos.placa]) if (!link) link = await probar(v)
+  if (!link && enLista === false && /no Existe|no Pertenece/i.test(ultimo)) {
+    throw new Error('este carro no está en la cuenta de Hunter de la empresa (no aparece por su chasis, su código ni su placa). Si sí tiene Hunter, pídale a Hunter que lo agregue a la cuenta o revise el chasis en Maestros → Vehículos.')
+  }
   if (!link) throw new Error(ultimo)
   return { link, hasta }
 }

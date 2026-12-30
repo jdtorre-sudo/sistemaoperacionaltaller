@@ -334,7 +334,11 @@ function EstadoHunter() {
   const toast = useToast()
   const [h, setH] = useState<any>(null)
   const [pidiendo, setPidiendo] = useState(false)
-  const cargar = () => supabase.from('hunter_nube').select('*').eq('id', 1).maybeSingle().then(({ data }) => setH(data ?? false))
+  const [nRastreo, setNRastreo] = useState(0)
+  const cargar = () => {
+    supabase.from('hunter_nube').select('*').eq('id', 1).maybeSingle().then(({ data }) => setH(data ?? false))
+    supabase.from('v_rastreo').select('vehiculo_id', { count: 'exact', head: true }).in('rastreo', ['no_en_hunter', 'sin_reporte']).then(({ count }) => setNRastreo(count || 0))
+  }
   useEffect(() => { cargar() }, [])
   if (h === null) return null
   const fh = (t: string | null) => t ? new Date(t).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -356,6 +360,7 @@ function EstadoHunter() {
         {h?.ultimo_ok && <span>Última lectura: <b>{fh(h.ultimo_ok)}</b> · {fN(h.reconocidas ?? 0, 0)} de {fN(h.total ?? 0, 0)} carros reconocidos</span>}
         <button type="button" className="btn-gris !py-0.5 !text-xs ml-auto" disabled={pidiendo} onClick={pedir} data-hunter-pedir><i className="fa-solid fa-rotate" />Actualizar ahora</button>
       </div>
+      {nRastreo > 0 && <div className="text-red-700" data-hunter-rastreo><b>{nRastreo} carros para REVISAR RASTREO</b> (activos, sin chofer o parados que no están en Hunter o no reportan hace más de 24 h). Véalos en <b>Flota y parados → Unidades → Revisar rastreo</b>.</div>}
       {conError && <div className="text-red-700">Último error ({fh(h.ultimo_error_en)}): {h.ultimo_error}</div>}
       {no.length > 0 && <div className="text-amber-800" data-hunter-no>Carros de Hunter que no se reconocieron ({no.length}): {no.slice(0, 40).join(', ')}{no.length > 40 ? '…' : ''}. Para que cuenten, ponga ese nombre en <b>Maestros → Vehículos → Nombre en Hunter</b> del carro (si existe).</div>}
     </div>

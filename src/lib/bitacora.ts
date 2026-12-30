@@ -13,12 +13,12 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
-  { fecha: '2026-12-30', titulo: 'API de consulta de Taller para SID + envío de trabajos y mecánicos', sql: '127',
-    anadido: ['Nuevo servicio de solo lectura (/api/sid_consulta) para que SID consulte en vivo el estado de las unidades en el taller: turnos (nuevos, programados, rechazados), fase actual, porcentaje de avance, trabajos de mecánica y soldadura, mecánicos asignados, tiempos estimados/restantes, unidades paradas y resumen de cierre al entregar.', 'Los avisos automáticos a SID ahora incluyen los trabajos reales de la OT, los técnicos asignados, la fecha estimada de entrega (compromiso o pronóstico de parado) y un resumen completo al entregar.'],
+  { fecha: '2026-12-30', titulo: 'REVISAR RASTREO', sql: '127',
+    anadido: ['Botón de ubicación (📍) en cada fila de Flota y parados → Unidades: abre el carro en vivo en Hunter sin entrar a la ficha. No sale en carros que no están en Hunter.', 'Etiqueta roja «REVISAR RASTREO» en Flota y parados → Unidades (y en la ficha del carro) para los carros activos, sin chofer o parados que no aparecen en la cuenta de Hunter, o que aparecen pero Hunter no recibe reporte de ellos hace más de 24 horas (el GPS puede estar dañado o desconectado).', 'Tarjeta «Revisar rastreo» para ver solo esos carros, y el total en el recuadro de Hunter del Registro de componentes.'],
     quitado: [],
     arreglo: [] },
   { fecha: '2026-12-30', titulo: 'Ver un carro en vivo en Hunter', sql: '126',
-    arreglo: ['Primera prueba real: Hunter respondía «Fechas no válidas» y «Vehículo no existe». Ahora las fechas van en el formato que acepta Hunter y el carro se busca por el chasis (si el del SOT no sirve, se usa el que tiene Hunter para ese carro).'],
+    arreglo: ['Primera prueba real: Hunter respondía «Fechas no válidas» y «Vehículo no existe». Ahora las fechas van en el formato que acepta Hunter y el carro se busca por el chasis (si el del SOT no sirve, se usa el que tiene Hunter para ese carro).', 'Si el carro no está en la cuenta de Hunter de la empresa (ej. DP002, DP009), el aviso lo dice claro en vez del mensaje técnico de Hunter.', 'Si en Hunter el chasis de un carro está repetido en otros (pasa con 8 carros), no se usa para el link en vivo, porque mostraría otro carro: el aviso pide corregirlo con Hunter.'],
     anadido: ['Botón «Ver en vivo (Hunter)» en la ficha de cada carro (Flota y parados → Unidades → el carro): abre la página de Hunter con el carro en tiempo real. El link dura 4 horas, se puede copiar para WhatsApp y si ya hay uno vigente se reusa.', 'Solo para maestro, gerente, supervisor, líder de taller y coordinador de flota; cada link queda guardado con quién lo pidió.'],
     quitado: [],
     },

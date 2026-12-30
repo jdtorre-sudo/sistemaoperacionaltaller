@@ -56,7 +56,12 @@ ok(r.s === 200 && r.d.link === LINK && pedidos.join(',') === 'YV2RT40A5LB123456,
 // DP1034 no está en Hunter: aviso claro y no se guarda nada
 const DP = psql("select id from vehiculos where codigo = 'DP1034'")
 r = await llamar(ADMIN, DP)
-ok(r.s === 502 && /no Existe/.test(r.d.mensaje) && /DP1034/.test(r.d.mensaje) && !/</.test(r.d.mensaje), 'si Hunter no conoce el carro, el aviso es claro: ' + r.d.mensaje)
+ok(r.s === 502 && /no está en la cuenta de Hunter/.test(r.d.mensaje) && /DP1034/.test(r.d.mensaje), 'si el carro no está en Hunter, el aviso lo dice claro: ' + r.d.mensaje)
+// chasis repetido en Hunter: no se usa (abriría otro carro)
+const { chasisEnHunter } = await import('../lib_servidor/hunter.js')
+const lista = [{ Alias: 'DP087-GTA1965', Chasis: 'LM6X' }, { Alias: 'DP088-GTA1966', Chasis: 'LM6X' }, { Alias: 'DP2002-GTT8004', Chasis: 'JAL1' }]
+ok(chasisEnHunter(lista, { codigo: 'DP2002' }) === 'JAL1', 'encuentra el chasis de Hunter por el código (DP2002)')
+ok(chasisEnHunter(lista, { codigo: 'DP088' })?.repetido === 'DP088-GTA1966', 'si el chasis está repetido en Hunter, no lo usa')
 ok(psql("select count(*) from hunter_links") === '2', 'un error no guarda links')
 hunter.close()
 console.log(fallas ? `PRUEBA 126: ${fallas} FALLAS` : 'PRUEBA 126: TODO OK')
