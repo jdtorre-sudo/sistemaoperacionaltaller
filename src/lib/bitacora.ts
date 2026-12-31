@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Costo por km: el recorrido de Hunter entra solo', sql: '129',
+    anadido: ['El tablero Costo de mantenimiento vs km se completa solo con el recorrido diario de cada carro que el sistema lee de Hunter: ya no hace falta bajar ni arrastrar el reporte de odómetro. Entran los días terminados (hasta ayer) que falten; arriba dice cuántos días agregó.'],
+    quitado: ['Bajar a diario el reporte de odómetro de Hunter para el tablero (ya no es necesario; si lo arrastra, igual funciona).'],
+    arreglo: [] },
   { fecha: '2026-12-31', titulo: 'Imagen de producción: cada técnico en una sola imagen',
     arreglo: ['En la imagen de Mecánica salían soldadores que habían ayudado en algún trabajo de mecánica. Ahora cada técnico sale en una sola imagen según su especialidad (Maestros → Técnicos); si es «ambas» o no tiene, donde hizo más trabajos.'],
     anadido: ['En «Elegir técnicos» se ve en qué imagen sale cada uno (Mecánica o Soldadura).'] },

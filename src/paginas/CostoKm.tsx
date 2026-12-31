@@ -32,6 +32,36 @@ export async function guardarCostoKm(datos: unknown) {
   void pasarKmAlKardex(datos)
 }
 
+/** Misma regla que clave_movil() de la base: «DC001» y «DC1» son el mismo carro. */
+const claveMovil = (p: string): string => {
+  const partes = String(p || '').toUpperCase().trim().replace(/[^A-Z0-9-]/g, '').split(/-+/).filter(Boolean)
+  if (!partes.length) return ''
+  const m = partes[0].match(/^([A-Z]+)0*(\d+)$/)
+  if (m && !/^[A-Z]{3}\d{3,4}$/.test(partes[0])) return m[1] + m[2]
+  return partes.join('')
+}
+
+/** 129: completa el tablero con el recorrido diario que Hunter da solo (días terminados que el tablero no tiene).
+ *  Los días que ya tienen km (del Excel de odómetro) no se tocan. Devuelve cuántos días agregó y el último. */
+export async function sumarRecorridoHunter(datos: any): Promise<{ dias: number; ultimo: string | null }> {
+  if (!datos || typeof datos !== 'object') return { dias: 0, ultimo: null }
+  const { data, error } = await supabase.rpc('recorrido_para_tablero', { p_desde: null })
+  if (error || !data) return { dias: 0, ultimo: null }
+  const km: Record<string, Record<string, number>> = datos.km || (datos.km = {})
+  // nombres que el tablero ya usa para cada carro (así no aparece el mismo carro con dos códigos)
+  const nombre = new Map<string, string>()
+  for (const dia of Object.values(km)) for (const k of Object.keys(dia || {})) { const c = claveMovil(k); if (c && !nombre.has(c)) nombre.set(c, k) }
+  let dias = 0, ultimo: string | null = null
+  for (const [fecha, porCarro] of Object.entries(data as Record<string, Record<string, number>>).sort()) {
+    const ya = km[fecha]; if (ya && Object.values(ya).some(v => Number(v) > 0)) continue
+    const dia: Record<string, number> = {}
+    for (const [cod, v] of Object.entries(porCarro)) { const k = nombre.get(claveMovil(cod)) || cod; dia[k] = (dia[k] || 0) + Number(v) }
+    if (!Object.keys(dia).length) continue
+    km[fecha] = dia; dias++; ultimo = fecha
+  }
+  return { dias, ultimo }
+}
+
 /** 115: los km de Hunter del tablero ({"AAAA-MM-DD": {"DC001": km}}) pasan al Registro de componentes (recorrido_hunter).
  *  Se mandan los días que el registro todavía no tiene y los últimos 60 días del tablero (por si se volvieron a cargar).
  *  Si la base aún no tiene el 115, o falla, no molesta: el tablero se guarda igual. */
@@ -133,6 +163,7 @@ export default function CostoKm() {
   const ultimos = useRef<any>(null)
   const datosReporte = async () => { const r = await leerCostoKm(); ultimos.current = r?.datos || null; return ultimos.current }
   const [info, setInfo] = useState<{ en: string | null; por: string | null } | null | 'vacio'>(null)
+  const [hunter, setHunter] = useState<{ dias: number; ultimo: string | null } | null>(null)
   const [error, setError] = useState('')
   const [clave, setClave] = useState(0)
   const [ocupado, setOcupado] = useState(false)
@@ -153,6 +184,9 @@ export default function CostoKm() {
     // El tablero (en el iframe) llama a estas dos funciones de la página que lo contiene
     ;(window as any).costoKm = {
       leer: async () => { try { const r = await leerCostoKm(); setInfo(r ? { en: r.en, por: r.por } : 'vacio'); ultimos.current = r?.datos || null
+          // 129: el recorrido diario de Hunter entra solo (y el maestro lo deja guardado)
+          if (r?.datos) { const h = await sumarRecorridoHunter(r.datos).catch(() => ({ dias: 0, ultimo: null })); setHunter(h)
+            if (h.dias > 0 && !soloLectura) { try { await guardarCostoKm(r.datos); setInfo({ en: new Date().toISOString(), por: 'recorrido de Hunter' }) } catch { /* se guarda en el próximo cambio */ } } }
           if (r?.datos && !soloLectura) { try { if (!sessionStorage.getItem('sot_km_tablero')) { sessionStorage.setItem('sot_km_tablero', '1'); void pasarKmAlKardex(r.datos) } } catch { /* */ } }
           return r?.datos || null } catch (e) { setError((e as Error).message); throw e } },
       guardar: async (d: unknown) => { if (soloLectura) throw new Error('Solo lectura'); await guardarCostoKm(d); setInfo({ en: new Date().toISOString(), por: 'usted' }) },
@@ -177,6 +211,8 @@ export default function CostoKm() {
   const botones = (
     <span className="flex flex-wrap items-center gap-2">
       {info && info !== 'vacio' && <span className={'text-[11px] ' + (grande ? 'text-slate-300' : 'text-slate-500')} data-costo-km-guardado>Guardado: {fechaHora(info.en)}{info.por ? ` · ${info.por}` : ''}</span>}
+      {hunter && <span className={'text-[11px] ' + (grande ? 'text-emerald-300' : 'text-emerald-700')} data-recorrido-hunter title="Cada día terminado, el recorrido de cada carro llega solo desde Hunter. No hace falta subir el Excel de odómetro.">
+        <i className="fa-solid fa-satellite-dish mr-1" />{hunter.dias ? `Hunter: ${hunter.dias} día${hunter.dias > 1 ? 's' : ''} de recorrido agregado${hunter.dias > 1 ? 's' : ''} solo${hunter.dias > 1 ? 's' : ''}` : 'Recorrido de Hunter al día'}</span>}
       <button type="button" className="btn-gris !py-1.5" data-reporte-oc-s3 onClick={() => setReporte(true)} title="Excel con las OC y S3 del período que elija"><i className="fa-solid fa-file-excel" />Reporte OC y S3</button>
       {!soloLectura && <button type="button" className="btn-gris !py-1.5" disabled={ocupado} onClick={() => archivo.current?.click()} title="Use el HTML que guardaba con “Guardar HTML con datos” o un respaldo .json">
         <i className="fa-solid fa-file-import" />Cargar datos desde un HTML</button>}
