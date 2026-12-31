@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Fotos: reintento y aviso claro cuando Google Drive falla',
+    anadido: ['Si Google Drive no responde bien al guardar o ver una foto, el sistema lo intenta 3 veces solo y, si sigue fallando, muestra lo que respondió Google (para saber si es permiso, autorización, límite del día o espacio lleno).'],
+    quitado: [],
+    arreglo: ['El aviso «Google Drive no respondió bien» ya no esconde la causa real.'] },
   { fecha: '2026-12-31', titulo: 'Supervisor de reemplazo, horas en h:mm, unidades de medida y cambiar el trabajo en la OT', sql: '133',
     anadido: ['Asistencia: marca «Supervisor de reemplazo» (botón SR). El técnico que cubre al supervisor ese día cuenta al 100 % en su productividad (sus horas presentes), siempre que un supervisor titular esté libre ese día. Sale en violeta en la asistencia y en el gráfico de producción.',
       'Maestros → Técnicos: casilla «Supervisor de taller titular» (se marcaron solos los dos supervisores si están con su nombre). Se cargaron los días de diciembre pedidos para el técnico que reemplaza (4, 5, 9, 11, 12, 19, 20, 21, 24, 25 y 26).',

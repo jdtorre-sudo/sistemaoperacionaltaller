@@ -46,7 +46,7 @@ Fotos Taller Distrilogico / ot / 2026 / 11 / OT-2026-00001 / retirado / foto.jpg
 |---|---|
 | “Falta conectar el almacenamiento de fotos” | Faltan `FOTOS_DRIVE_URL` o `FOTOS_DRIVE_CLAVE` en Cloudflare, o no se volvió a publicar. |
 | “Clave no válida” | La clave del programa (paso 1.4) y la de Cloudflare no son iguales. |
-| “Google Drive no respondió bien” | En el paso 2.3 “Quién tiene acceso” no quedó en **Cualquier usuario**. Haga **Implementar → Administrar implementaciones → editar** y corríjalo. |
+| “Google Drive no respondió bien (Google respondió …)” | Desde el 134 el sistema reintenta 3 veces y después muestra **lo que dijo Google** entre paréntesis. Según ese texto: **«Iniciar sesión», «acceso» o «permiso»** → en el paso 2.3 “Quién tiene acceso” no quedó en **Cualquier usuario** (Implementar → Administrar implementaciones → ✏️ → corregir → Implementar). **«autorización» o «Authorization is required»** → abra el programa en script.google.com, ejecute la función `doGet` una vez y acepte los permisos con el Gmail del taller (pasa si se cambió la contraseña de ese Gmail o se quitó el acceso). **«demasiadas veces», «too many times» o «cuota»** → Google llegó a su límite del día; se libera solo al día siguiente. **«almacenamiento» o «storage»** → el Drive del Gmail del taller está lleno (Google Drive → Almacenamiento). Para ver los errores con detalle: script.google.com → el programa → **Ejecuciones**. |
 | Cambié el código del programa y no toma el cambio | **Implementar → Administrar implementaciones → ✏️ → Versión: Nueva versión → Implementar** (la URL no cambia). |
 
 ## Cuidados

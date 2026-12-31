@@ -40,7 +40,7 @@ export const MANUAL: Grupo[] = [
       para: 'Las fotos quedan guardadas con la OT, la compra, el acta o la unidad, para tener evidencia.',
       flujo: ['Agregar foto', 'Cámara del celular', 'Se sube sola', 'Miniatura en pantalla'],
       pasos: ['Toque el recuadro “Agregar foto” (ícono de cámara).', 'Tome la foto o elíjala de la galería (puede elegir varias).', 'Espere la miniatura: ya quedó guardada.', 'Toque una miniatura para verla en grande.'],
-      ojo: ['Dónde hay fotos: recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, revisión de cuadrilla y comprobantes de caja chica.', 'Bodega: tome la foto de la pieza vieja antes de entregar la nueva.', 'Las fotos necesitan internet para subir.'] },
+      ojo: ['Si sale «No se guardó la foto · Google Drive no respondió bien» (134): el sistema ya lo intentó 3 veces. Entre paréntesis dice lo que respondió Google; mande esa captura al maestro. Vuelva a intentar en unos minutos.', 'Dónde hay fotos: recepción de la OT, antes y después de los trabajos, repuesto retirado, llantas, compras y reparaciones, actas, parados, rescates, ficha de la unidad, revisión de cuadrilla y comprobantes de caja chica.', 'Bodega: tome la foto de la pieza vieja antes de entregar la nueva.', 'Las fotos necesitan internet para subir.'] },
     { id: 'mensajes', titulo: 'Mensajes (chat interno)', icono: 'fa-comments', roles: ['maestro', 'gerente', 'supervisor', 'lider_taller', 'tecnico', 'bodega', 'compras', 'controlista', 'ventas', 'proveedor'], ruta: '/mensajes',
       para: 'Escribirse entre compañeros sin salir del sistema.',
       flujo: ['Mensajes', 'General o una persona', 'Escribir', 'Enviar'],

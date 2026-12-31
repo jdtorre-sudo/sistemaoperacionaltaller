@@ -20,10 +20,24 @@ async function rolDe(env, request) {
 const aBase64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s) }
 const deBase64 = t => { const s = atob(t); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b }
 
+// 134: si Google responde con una página de error (no con el resultado del programa), se reintenta 2 veces
+// y, si sigue, se muestra lo que dijo Google (código y título de la página) para saber la causa.
+const textoDeError = t => {
+  const titulo = (t.match(/<title>([^<]*)<\/title>/i) || [])[1]
+  const cuerpo = t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return (titulo && titulo.trim() ? titulo.trim() + ' · ' : '') + cuerpo.slice(0, 160)
+}
 async function drive(env, cuerpo) {
-  const r = await fetch(env.FOTOS_DRIVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...cuerpo, clave: env.FOTOS_DRIVE_CLAVE }), redirect: 'follow' })
-  const t = await r.text()
-  try { return JSON.parse(t) } catch { return { ok: false, mensaje: 'Google Drive no respondió bien. Revise que el programa esté implementado para "Cualquier usuario".' } }
+  let ultimo = ''
+  for (let intento = 0; intento < 3; intento++) {
+    if (intento) await new Promise(r => setTimeout(r, 1500 * intento))
+    try {
+      const r = await fetch(env.FOTOS_DRIVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...cuerpo, clave: env.FOTOS_DRIVE_CLAVE }), redirect: 'follow' })
+      const t = await r.text()
+      try { return JSON.parse(t) } catch { ultimo = `Google respondió ${r.status}: ${textoDeError(t) || 'página vacía'}` }
+    } catch (e) { ultimo = 'No se pudo conectar con Google: ' + String(e && e.message || e) }
+  }
+  return { ok: false, mensaje: `Google Drive no respondió bien (${ultimo}). Si dice «acceso», «Iniciar sesión» o «autorización», revise que el programa siga implementado para "Cualquier usuario" y autorizado.` }
 }
 
 export async function onRequest({ request, env, params }) {
