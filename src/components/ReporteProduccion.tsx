@@ -35,6 +35,13 @@ const colorDe = (u: number | null, d: DatosReporteProduccion) =>
       : u >= d.amarillo ? { fuerte: C.ambar, suave: C.ambarSuave }
         : { fuerte: C.rojo, suave: C.rojoSuave }
 
+/** En qué imagen sale el técnico (una sola). */
+export function tallerDelTecnico(f: R, extra: Extra | null): Taller {
+  if (f.especialidad === 'mecanica' || f.especialidad === 'soldadura') return f.especialidad
+  const n = (t: Taller) => extra?.talleres?.[t]?.por_tecnico?.[f.tecnico_id]?.trabajos || 0
+  return n('soldadura') > n('mecanica') ? 'soldadura' : 'mecanica'
+}
+
 /** Dibuja la imagen de un taller y devuelve el canvas. */
 export async function dibujarReporteProduccion(d: DatosReporteProduccion, taller: Taller, extra: Extra | null): Promise<HTMLCanvasElement> {
   try { await document.fonts.ready } catch { /* usa las fuentes del sistema */ }
@@ -43,8 +50,9 @@ export async function dibujarReporteProduccion(d: DatosReporteProduccion, taller
   const dt = extra?.talleres?.[taller]
   const cnt = (id: string) => dt?.por_tecnico?.[id] || { trabajos: 0, carros: 0 }
   const util = (f: R) => f.utilizacion == null ? null : Number(f.utilizacion)
-  // técnicos del taller: su especialidad, "ambas", o los que hicieron trabajos de este taller
-  const delTaller = d.filas.filter(f => f.especialidad === taller || f.especialidad === 'ambas' || cnt(f.tecnico_id).trabajos > 0)
+  // 128c: cada técnico sale en UNA sola imagen. Mecánico → Mecánica; soldador → Soldadura (aunque haya ayudado
+  // en un trabajo del otro taller). «Ambas» o sin especialidad → el taller donde hizo más trabajos (empate: Mecánica).
+  const delTaller = d.filas.filter(f => tallerDelTecnico(f, extra) === taller)
   const lista = delTaller.filter(f => util(f) != null).sort((a, b) => (util(b) ?? -1) - (util(a) ?? -1))
   const sinAsist = delTaller.filter(f => util(f) == null)
   const est = lista.reduce((a, f) => a + Number(f.horas_estandar || 0), 0)
@@ -210,9 +218,10 @@ export default function ReporteProduccion({ datos, desde, hasta, onCerrar }: { d
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1">
             {todos.map(f => <label key={f.tecnico_id} className="flex items-center gap-2 cursor-pointer" data-tecnico-reporte={f.nombres}>
               <input type="checkbox" checked={!ocultos.has(f.tecnico_id)} onChange={e => { const s = new Set(ocultos); if (e.target.checked) s.delete(f.tecnico_id); else s.add(f.tecnico_id); cambiarOcultos(s) }} />
-              <span className={ocultos.has(f.tecnico_id) ? 'text-slate-400 line-through' : ''}>{f.nombres}</span></label>)}
+              <span className={ocultos.has(f.tecnico_id) ? 'text-slate-400 line-through' : ''}>{f.nombres}</span>
+              {extra !== undefined && <span className={'text-[10px] font-bold ' + (tallerDelTecnico(f, extra) === 'soldadura' ? 'text-orange-600' : 'text-sky-700')}>{tallerDelTecnico(f, extra) === 'soldadura' ? 'Soldadura' : 'Mecánica'}</span>}</label>)}
           </div>
-          <p className="text-[11px] text-slate-500">Lo que quite aquí no sale en las imágenes. Se recuerda en este equipo para la próxima vez.</p>
+          <p className="text-[11px] text-slate-500">Lo que quite aquí no sale en las imágenes. Se recuerda en este equipo para la próxima vez. Cada técnico sale en una sola imagen, según su especialidad (Maestros → Técnicos); si es «ambas», donde hizo más trabajos.</p>
         </>}
       </div>
       {!imgs ? <Cargando /> : <div className="space-y-5">

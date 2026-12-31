@@ -13,6 +13,9 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Imagen de producción: cada técnico en una sola imagen',
+    arreglo: ['En la imagen de Mecánica salían soldadores que habían ayudado en algún trabajo de mecánica. Ahora cada técnico sale en una sola imagen según su especialidad (Maestros → Técnicos); si es «ambas» o no tiene, donde hizo más trabajos.'],
+    anadido: ['En «Elegir técnicos» se ve en qué imagen sale cada uno (Mecánica o Soldadura).'] },
   { fecha: '2026-12-30', titulo: 'Tres cierres de la OT, OT de cuadrilla, documento por artículo e ingresos', sql: '128',
     anadido: [
       'Compras → recepción: cada artículo puede llegar con su propio documento (nota de entrega, guía de remisión, factura, liquidación u otro) con su número. Si se deja vacío va el documento general. Se ve en Recepciones y se puede corregir (botón «documento»); el kardex muestra el documento de cada artículo.',
