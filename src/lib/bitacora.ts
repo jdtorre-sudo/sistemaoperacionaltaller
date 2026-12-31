@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Cierres en OT de montacargas y líder de soldadura', sql: '131',
+    anadido: ['Permiso «Cerrar mecánica en OT de montacargas»: cierra la mecánica solo en OT de montacargas (el jefe y el supervisor de montacargas ya pueden).', 'Permiso «Ver OT de montacargas»: el supervisor o líder de taller ve las OT de montacargas y trabaja su parte; el líder de soldadura registra y cierra solo soldadura.'],
+    quitado: [],
+    arreglo: [] },
   { fecha: '2026-12-31', titulo: 'Atención del día con camioncitos',
     anadido: ['En Atención del día cada unidad se ve como un camioncito con su color de estado y, al lado, la OT, los trabajos, el técnico, el estado en taller, el avance, la locación, la salida o compromiso, la prioridad y la observación. Botón para cambiar entre Camioncitos y Tabla.'],
     quitado: [],

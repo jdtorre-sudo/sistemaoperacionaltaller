@@ -90,9 +90,9 @@ export async function rentados(): Promise<Map<string, string>> {
 
 /** 067: qué OT maneja el usuario. El jefe de montacargas, solo las de montacargas; el supervisor y el líder de taller, solo
  *  las de camiones (salvo que tengan el permiso Montacargas); los demás, todas. La base de datos aplica la misma regla. */
-export function ambienteOT(rol: string | undefined, tiene: (p: 'montacargas') => boolean): 'montacargas' | 'camiones' | 'todos' {
+export function ambienteOT(rol: string | undefined, tiene: (p: 'montacargas' | 'ver_ot_montacargas') => boolean): 'montacargas' | 'camiones' | 'todos' {
   if (rol === 'jefe_montacargas') return 'montacargas'
-  if ((rol === 'supervisor' || rol === 'lider_taller') && !tiene('montacargas')) return 'camiones'
+  if ((rol === 'supervisor' || rol === 'lider_taller') && !tiene('montacargas') && !tiene('ver_ot_montacargas')) return 'camiones'  // 131
   return 'todos'
 }
 
