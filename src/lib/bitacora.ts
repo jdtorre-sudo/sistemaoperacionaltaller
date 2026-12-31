@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Cierre de bodega de soldadura en la OT', sql: '132',
+    anadido: ['Cuarto cierre de la OT: «Bodega de soldadura». Si la OT tiene insumos de la bodega de soldadura, el líder de soldadura los revisa y los cierra; después no se despachan, devuelven ni anulan insumos de soldadura. Para cerrar la OT hace falta este cierre cuando aplica.'],
+    quitado: [],
+    arreglo: [] },
   { fecha: '2026-12-31', titulo: 'Cierres en OT de montacargas y líder de soldadura', sql: '131',
     anadido: ['Permiso «Cerrar mecánica en OT de montacargas»: cierra la mecánica solo en OT de montacargas (el jefe y el supervisor de montacargas ya pueden).', 'Permiso «Ver OT de montacargas»: el supervisor o líder de taller ve las OT de montacargas y trabaja su parte; el líder de soldadura registra y cierra solo soldadura.'],
     quitado: [],

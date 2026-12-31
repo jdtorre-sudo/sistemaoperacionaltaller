@@ -504,9 +504,12 @@ function CotizacionRentado({ ot, cerrada, onCambio }: { ot: R; cerrada: boolean;
 const AREAS: Record<string, { n: string; quien: string; icono: string; bloquea: string }> = {
   mecanica: { n: 'Mecánica', quien: 'Jefe de patio', icono: 'fa-screwdriver-wrench', bloquea: 'trabajos y técnicos de mecánica' },
   soldadura: { n: 'Soldadura', quien: 'Líder de soldadura', icono: 'fa-fire-flame-curved', bloquea: 'trabajos, técnicos e insumos de soldadura' },
-  bodega: { n: 'Bodega', quien: 'Bodeguero (revisa los repuestos)', icono: 'fa-boxes-stacked', bloquea: 'repuestos, devoluciones y cambios de repuestos' }
+  bodega: { n: 'Bodega', quien: 'Bodeguero (revisa los repuestos)', icono: 'fa-boxes-stacked', bloquea: 'repuestos, devoluciones y cambios de repuestos' },
+  // 132: la bodega de soldadura se maneja aparte
+  bodega_soldadura: { n: 'Bodega de soldadura', quien: 'Líder de soldadura (revisa los insumos)', icono: 'fa-fire-burner', bloquea: 'despachos, devoluciones y anulaciones de insumos de soldadura' }
 }
-/** Los 3 cierres de la OT: mecánica (jefe de patio), soldadura y bodega. Cada uno bloquea lo suyo. */
+const NO_APLICA: Record<string, string> = { soldadura: 'La OT no tiene trabajos de soldadura.', bodega: 'La OT no tiene repuestos.', bodega_soldadura: 'La OT no tiene insumos de la bodega de soldadura.' }
+/** Los cierres de la OT: mecánica (jefe de patio), soldadura, bodega y bodega de soldadura (132). Cada uno bloquea lo suyo. */
 export function CierresArea({ otId, cerrada, onCambio, refresco, soloArea }: { otId: string; cerrada: boolean; onCambio?: () => void; refresco?: unknown; soloArea?: string }) {
   const toast = useToast()
   const [c, setC] = useState<R[] | null>(null)
@@ -521,11 +524,11 @@ export function CierresArea({ otId, cerrada, onCambio, refresco, soloArea }: { o
   }
   if (!c) return null
   if (!c.length) return <Aviso tipo="alerta">Falta ejecutar el script 128 para ver los cierres de mecánica, soldadura y bodega.</Aviso>
-  const lista = c.filter(x => !soloArea || x.area === soloArea)
+  const lista = c.filter(x => (!soloArea || x.area === soloArea) && AREAS[x.area])
   return (
     <div className="space-y-2" data-cierres-area>
-      <p className="etiqueta">Cierres por área {soloArea ? '' : '(los tres antes de cerrar la OT)'}</p>
-      <div className={'grid gap-3 ' + (soloArea ? '' : 'md:grid-cols-3')}>
+      <p className="etiqueta">Cierres por área {soloArea ? '' : '(los que apliquen, antes de cerrar la OT)'}</p>
+      <div className={'grid gap-3 ' + (soloArea ? '' : 'md:grid-cols-2 xl:grid-cols-4')}>
         {lista.map(x => { const a = AREAS[x.area]; const listo = (x.condiciones || []).every((k: R) => k.ok)
           return (
             <div key={x.area} data-cierre-area={x.area} data-estado={!x.aplica ? 'no_aplica' : x.cerrado ? 'cerrado' : 'pendiente'}
@@ -533,7 +536,7 @@ export function CierresArea({ otId, cerrada, onCambio, refresco, soloArea }: { o
               <div className="flex items-center gap-2"><i className={`fa-solid ${a.icono} text-industrial-navy`} /><b className="text-industrial-navy">Cierre de {a.n.toLowerCase()}</b><span className="flex-1" />
                 {!x.aplica ? <Pildora tipo="neutro">No aplica</Pildora> : x.cerrado ? <Pildora tipo="ok"><i className="fa-solid fa-lock mr-1" />Cerrado</Pildora> : <Pildora tipo="alerta">Pendiente</Pildora>}</div>
               <p className="text-[11px] text-slate-500">Lo hace: {a.quien}. Bloquea {a.bloquea}.</p>
-              {!x.aplica ? <p className="text-[11px] text-slate-500">{x.area === 'soldadura' ? 'La OT no tiene trabajos de soldadura.' : 'La OT no tiene repuestos.'}</p>
+              {!x.aplica ? <p className="text-[11px] text-slate-500">{NO_APLICA[x.area] || ''}</p>
                 : x.cerrado ? <p className="text-[11px]">Por <b>{x.por}</b> · {fechaHora(x.en)}{x.observacion ? ` · ${x.observacion}` : ''}</p>
                   : (x.condiciones || []).map((k: R) => <p key={k.n} className="flex items-center gap-1.5"><i className={`fa-solid ${k.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-industrial-red'}`} />{k.n}</p>)}
               {!cerrada && x.aplica && x.puede && (x.cerrado

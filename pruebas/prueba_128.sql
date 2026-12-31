@@ -61,7 +61,7 @@ insert into ot_repuestos (orden_trabajo_id, numero_linea, articulo_id, cantidad,
 set request.jwt.claim.sub = :'u_jefe';
 select string_agg((x->>'area') || '=' || (x->>'aplica') || '/' || (x->>'puede'), ' ') as r from jsonb_array_elements(cierres_ot(:'ot')) x \gset
 \echo :r
-select :'r' = 'mecanica=true/true soldadura=true/false bodega=true/false' as ok \gset
+select :'r' = 'mecanica=true/true soldadura=true/false bodega=true/false bodega_soldadura=false/false' as ok \gset
 \if :ok \else \echo 'FALLA: aplica / quién puede' \\ select 1/0; \endif
 do $$ declare ok boolean := false; begin
   begin perform cerrar_area_ot((select id from ordenes_trabajo where motivo_ingreso = 'cuadrilla'), 'mecanica'); exception when others then ok := sqlerrm like '%Trabajos de mecánica terminados%'; end;

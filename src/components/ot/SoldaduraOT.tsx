@@ -9,6 +9,7 @@ import { fM, fN, norm, pNum } from '../../lib/inventario'
 import { rpc } from '../../lib/personal'
 import { Campo, Modal, Pildora, useMensaje, useToast } from '../ui'
 import Autocompletar, { opcionesPersonas } from '../Autocompletar'
+import { CierresArea } from './Cierre'
 
 type R = any
 
@@ -137,6 +138,7 @@ export function SoldaduraOT({ ot, abierta }: { ot: { id: string; numero: string 
             {p.verCostos && <td className="p-2 text-right">{fM((Number(m.salida) - Number(m.devuelto || 0)) * Number(m.costo_unitario || 0))}</td>}
             <td className="p-2">{abierta && p.despacha && !m.anulado && Number(m.salida) > Number(m.devuelto || 0) && <button type="button" className="btn-gris !py-0.5 !px-2" data-devolver-sold onClick={() => setDevolver(m)}>Devolver</button>}</td></tr>)}</tbody></table></div>)}
       {!p.despacha && abierta && <p className="text-[11px] text-slate-400">Lo despacha el bodeguero de soldadura o el líder de soldadura.</p>}
+      {desp.some(m => !m.anulado) && <CierresArea otId={ot.id} cerrada={!abierta} soloArea="bodega_soldadura" refresco={movs} />}
       {nuevo && <ModalDespachoSoldadura otFija={ot} onCerrar={() => setNuevo(false)} onListo={listo} />}
       {devolver && <ModalDevolverSoldadura desp={devolver} onCerrar={() => setDevolver(null)} onListo={listo} />}
     </div>
