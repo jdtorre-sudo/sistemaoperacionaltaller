@@ -342,6 +342,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/109_produccion_trabajos_carros.sql` → **Run** (solo lee: trabajos y carros atendidos por técnico para la imagen de WhatsApp de Producción. Debe decir *Listo 109*).
    Y otra con `base_de_datos/110_produccion_imagen.sql` → **Run** (solo lee: datos de las 2 imágenes de producción, Mecánica y Soldadura, con el motivo de las ausencias. Debe decir *Listo 110*).
    **121:** ejecute `base_de_datos/121_vendedor_por_cotizacion.sql` y suba el zip; solo quien tiene rol o permiso Ventas (no maestro ni gerente) cobra comisión de vendedor (121b: se corrigió para el permiso extra; volver a ejecutar el 121) y el vendedor se cambia en cada cotización. Prueba: `pruebas/prueba_121.sql` y `pruebas/prueba_121.cjs` (antes `preparar_121.sql`).
+   **137 (solo el personal del taller en la nómina):** ejecute `base_de_datos/137_personal_en_nomina.sql` (dice *Listo 137*) y luego el script privado de la lista del taller que se le envió aparte (no está en el repositorio); suba el zip, Ctrl+Shift+R y Nómina → *Recalcular*. Prueba: `psql … -f pruebas/prueba_137.sql`.
+
    **136 (nómina operativa y administrativa + reporte para RRHH):** ejecute `base_de_datos/136_nomina_operativa_administrativa.sql` (dice *Listo 136*), suba el zip y presione Ctrl+Shift+R. Luego: Nómina → *Esquema de pago* → ponga el sueldo de cada administrativo; Maestros → Parámetros → `correo_rrhh` (correo de RRHH); Nómina → *Recalcular* el período. Prueba: `psql … -f pruebas/prueba_136.sql` y `node pruebas/prueba_136.cjs`.
 
    **135 (nómina solo de técnicos):** no tiene SQL; solo suba el zip.

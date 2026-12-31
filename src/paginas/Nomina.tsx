@@ -246,34 +246,49 @@ function Esquema() {
   const [esq, setEsq] = useState<Record<string, R>>({})
   const [ed, setEd] = useState<R | null>(null)
   const cargar = async () => {
-    const [t, e] = await Promise.all([supabase.from('tecnicos').select('id, codigo, nombres, cargo, especialidad, fecha_ingreso, activo, tipo_personal').eq('activo', true).order('codigo'), supabase.from('tecnicos_nomina').select('*')])
+    const [t, e] = await Promise.all([supabase.from('tecnicos').select('id, codigo, nombres, cargo, especialidad, fecha_ingreso, activo, tipo_personal, en_nomina').eq('activo', true).order('codigo'), supabase.from('tecnicos_nomina').select('*')])
     setTecs((t.data || []) as R[]); setEsq(Object.fromEntries(((e.data || []) as R[]).map(x => [x.tecnico_id, x])))
   }
   useEffect(() => { void cargar() }, [])
+  const [verFuera, setVerFuera] = useState(false)
+  const marcar = async (t: R, si: boolean) => {
+    try { await rpc('marcar_en_nomina', { p_tecnico: t.id, p_si: si }); toast(si ? 'Agregado a la nómina' : 'Quitado de la nómina', `${t.codigo} · ${t.nombres} · pulse Recalcular en la nómina del período`); await cargar() }
+    catch (x) { toast('No se pudo', (x as Error).message, 'alerta') }
+  }
   if (!tecs) return <Cargando />
+  const fuera = tecs.filter(t => !t.en_nomina)
+  const quitar = (t: R) => <button type="button" className="btn-gris !py-0.5 !px-2" title="Quitar de la nómina" aria-label={`Quitar ${t.codigo} de la nómina`} onClick={() => { if (confirm(`¿Quitar a ${t.nombres} de la nómina?`)) void marcar(t, false) }}><i className="fa-solid fa-user-minus" /></button>
   return (
     <div className="space-y-3">
+      <Aviso tipo="info">Solo entra en la nómina el personal del taller marcado aquí (operativo y administrativo). Nadie más. Para sacar a alguien use <i className="fa-solid fa-user-minus" />; para agregarlo, abajo en <b>Fuera de la nómina</b>.</Aviso>
       <p className="text-xs text-slate-500">La base y los bonos de cada técnico (como las columnas BASE, PISO 0, PISO 1 y PISO 2 de la hoja Variables) y el sueldo del personal administrativo. Solo el maestro ve estos valores.</p>
       <h3 className="font-extrabold text-industrial-navy text-sm"><i className="fa-solid fa-screwdriver-wrench mr-1" />Operativa · técnicos</h3>
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-esquema>
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Técnico</th><th className="p-2 text-left">Ingreso</th><th className="p-2 text-left">Acta herramientas</th><th className="p-2 text-right">Base</th><th className="p-2 text-right">Piso 0</th><th className="p-2 text-right">Piso 1</th><th className="p-2 text-right">Piso 2</th><th className="p-2 text-right">Incentivo noche</th><th className="p-2">Bono</th><th /></tr></thead>
-        <tbody className="divide-y divide-slate-100">{tecs.filter(t => t.tipo_personal !== 'administrativo').map(t => { const e = esq[t.id]; return <tr key={t.id} data-tecnico={t.codigo}>
+        <tbody className="divide-y divide-slate-100">{tecs.filter(t => t.en_nomina && t.tipo_personal !== 'administrativo').map(t => { const e = esq[t.id]; return <tr key={t.id} data-tecnico={t.codigo}>
           <td className="p-2"><b>{t.codigo}</b> · {t.nombres}<div className="text-slate-400">{t.cargo || ''} {nombreTaller(t.especialidad || '')}</div></td>
           <td className="p-2">{t.fecha_ingreso ? `${fecha(t.fecha_ingreso)} (${anios(t.fecha_ingreso)} años)` : '—'}</td><td className="p-2">{e?.acta_herramientas ? fecha(e.acta_herramientas) : <span className="text-amber-600">Pendiente</span>}</td>
           {e ? <><td className="p-2 text-right font-bold">{fM(e.sueldo_base)}</td><td className="p-2 text-right">{fM(e.bono_piso0)}</td><td className="p-2 text-right">{fM(e.bono_piso1)}</td><td className="p-2 text-right">{fM(e.bono_piso2)}</td><td className="p-2 text-right">{fM(e.incentivo_noche)}</td>
             <td className="p-2 text-center">{e.aplica_bono ? <Pildora tipo="ok">Aplica</Pildora> : <Pildora tipo="neutro">No aplica</Pildora>}</td></>
             : <td colSpan={6} className="p-2 text-center text-industrial-red font-bold">Sin esquema de pago</td>}
-          <td className="p-2"><button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar esquema ${t.codigo}`} onClick={() => setEd({ t, e })}><i className="fa-solid fa-pen" /></button></td></tr> })}</tbody></table></div>
+          <td className="p-2 whitespace-nowrap"><button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar esquema ${t.codigo}`} onClick={() => setEd({ t, e })}><i className="fa-solid fa-pen" /></button> {quitar(t)}</td></tr> })}</tbody></table></div>
       <h3 className="font-extrabold text-industrial-navy text-sm pt-2"><i className="fa-solid fa-user-tie mr-1" />Administrativa · controlistas, bodega y oficina</h3>
       <div className="tarjeta overflow-x-auto"><table className="w-full text-xs" data-esquema-administrativa>
         <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2 text-left">Persona</th><th className="p-2 text-left">Ingreso</th><th className="p-2 text-right">Sueldo base</th><th className="p-2 text-right">Incentivo fijo</th><th className="p-2 text-left">Observación</th><th /></tr></thead>
-        <tbody className="divide-y divide-slate-100">{tecs.filter(t => t.tipo_personal === 'administrativo').map(t => { const e = esq[t.id]; return <tr key={t.id} data-tecnico={t.codigo}>
+        <tbody className="divide-y divide-slate-100">{tecs.filter(t => t.en_nomina && t.tipo_personal === 'administrativo').map(t => { const e = esq[t.id]; return <tr key={t.id} data-tecnico={t.codigo}>
           <td className="p-2"><b>{t.codigo}</b> · {t.nombres}<div className="text-slate-400">{t.cargo || ''}</div></td>
           <td className="p-2">{t.fecha_ingreso ? `${fecha(t.fecha_ingreso)} (${anios(t.fecha_ingreso)} años)` : '—'}</td>
           {e ? <><td className="p-2 text-right font-bold">{fM(e.sueldo_base)}</td><td className="p-2 text-right">{fM(e.incentivo_noche)}</td><td className="p-2 text-slate-500">{e.observacion || ''}</td></>
             : <td colSpan={3} className="p-2 text-center text-industrial-red font-bold">Sin sueldo registrado</td>}
-          <td className="p-2"><button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar esquema ${t.codigo}`} onClick={() => setEd({ t, e })}><i className="fa-solid fa-pen" /></button></td></tr> })}
-          {!tecs.some(t => t.tipo_personal === 'administrativo') && <tr><td colSpan={6} className="p-4 text-center text-slate-400">No hay personal administrativo activo (Maestros → Técnicos, tipo de personal «administrativo»).</td></tr>}</tbody></table></div>
+          <td className="p-2 whitespace-nowrap"><button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Editar esquema ${t.codigo}`} onClick={() => setEd({ t, e })}><i className="fa-solid fa-pen" /></button> {quitar(t)}</td></tr> })}
+          {!tecs.some(t => t.en_nomina && t.tipo_personal === 'administrativo') && <tr><td colSpan={6} className="p-4 text-center text-slate-400">No hay personal administrativo en la nómina. Agréguelo abajo en «Fuera de la nómina».</td></tr>}</tbody></table></div>
+      <div className="tarjeta p-3" data-fuera-nomina>
+        <button type="button" className="text-xs font-bold text-industrial-navy flex items-center gap-1.5" onClick={() => setVerFuera(!verFuera)}><i className={`fa-solid ${verFuera ? 'fa-chevron-down' : 'fa-chevron-right'}`} />Fuera de la nómina ({fuera.length}): fichas activas que no cobran en esta nómina</button>
+        {verFuera && <div className="divide-y divide-slate-100 mt-2">{fuera.map(t => <div key={t.id} className="flex items-center gap-2 py-1.5 text-xs" data-fuera={t.codigo}>
+          <span className="flex-1"><b>{t.codigo}</b> · {t.nombres} <span className="text-slate-400">{t.cargo || ''} · {t.tipo_personal === 'administrativo' ? 'administrativo' : 'técnico'}</span></span>
+          <button type="button" className="btn-gris !py-0.5 !px-2" aria-label={`Agregar ${t.codigo} a la nómina`} onClick={() => void marcar(t, true)}><i className="fa-solid fa-user-plus" />Agregar</button></div>)}
+          {!fuera.length && <p className="text-slate-400 text-xs py-2">Todas las fichas activas están en la nómina.</p>}</div>}
+      </div>
       {ed && <ModalEsquema t={ed.t} e={ed.e} onCerrar={() => setEd(null)} onGuardar={async p => { try { await rpc('guardar_esquema_nomina', { p: { ...p, tecnico_id: ed.t.id } }); toast('Esquema guardado', `${ed.t.codigo} · ${ed.t.nombres}`); setEd(null); await cargar() } catch (x) { toast('No se pudo', (x as Error).message, 'alerta') } }} />}
     </div>
   )

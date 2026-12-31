@@ -37,6 +37,7 @@ export interface Tecnico {
   turno_id?: string | null; saldo_vacaciones_inicial?: number | null; saldo_vacaciones_fecha?: string | null; saldo_libres_inicial?: number | null; fecha_ingreso?: string | null
   /** 133: supervisor de taller titular (cuando está libre, otro lo reemplaza) */
   supervisor_titular?: boolean
+  en_nomina?: boolean
 }
 export interface Turno { id: string; nombre: string; hora_inicio: string; hora_fin: string; descanso_min: number; dias: number[]; orden: number; activo: boolean }
 export interface Repuesto { id: string; codigo: string; descripcion: string; unidad: string; activo: boolean }

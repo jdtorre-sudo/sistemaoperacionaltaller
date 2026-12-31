@@ -8,6 +8,7 @@ select current_date - d, t.id, case when t.codigo = 'A01' and d = 1 then 'falta'
 on conflict (fecha, tecnico_id) do nothing;
 insert into horas_extras (fecha, tecnico_id, horas, recargo, motivo, estado)
 select current_date - 2, id, 3, 50, 'Cierre de mes', 'validada' from tecnicos where codigo = 'A01';
+update tecnicos set en_nomina = true where codigo = 'A01';   -- 137: el administrativo tiene que estar marcado «En la nómina»
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select guardar_esquema_nomina(jsonb_build_object('tecnico_id',(select id from tecnicos where codigo='M01'),'sueldo_base',600,'bono_piso0',105,'bono_piso1',100,'bono_piso2',170));

@@ -14,11 +14,12 @@ const sql = q => execSync('psql -h /tmp/pgtest -p 55432 -U postgres -d taller -A
        select current_date - d, t.id, 'presente', 8 from tecnicos t, generate_series(1, 3) d where t.codigo in ('M01', 'A01') on conflict (fecha, tecnico_id) do nothing;
        insert into horas_extras (fecha, tecnico_id, horas, recargo, motivo, estado)
        select current_date - 2, id, 2, 50, 'Inventario de fin de mes', 'validada' from tecnicos where codigo = 'A01' and not exists (select 1 from horas_extras h where h.tecnico_id = tecnicos.id and h.motivo = 'Inventario de fin de mes');
-       update configuracion set valor = 'rrhh@ejemplo.local' where clave = 'correo_rrhh';`)
+       update configuracion set valor = 'rrhh@ejemplo.local' where clave = 'correo_rrhh';
+       update tecnicos set en_nomina = true where codigo = 'A01';`)
   const nav = await chromium.launch(); const errores = []
   const ctx = await nav.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true })
   const p = await ctx.newPage()
-  p.on('pageerror', e => errores.push(String(e)))
+  p.on('pageerror', e => errores.push(String(e))); p.on('dialog', d => d.accept())
   await p.goto(BASE); await p.waitForSelector('#usuario'); await p.fill('#usuario', 'admin'); await p.fill('#clave', 'prueba123'); await p.click('button:has-text("Ingresar")')
   await p.waitForSelector('text=Cápsulas de navegación', { state: 'attached' })
 
@@ -26,6 +27,12 @@ const sql = q => execSync('psql -h /tmp/pgtest -p 55432 -U postgres -d taller -A
   await p.goto(BASE + '#/nomina/esquema'); await p.waitForSelector('[data-esquema-administrativa]')
   ok(await p.locator('[data-esquema-administrativa] tr[data-tecnico="A01"]').count() === 1, 'A01 sale en la tabla administrativa del esquema')
   ok(await p.locator('[data-esquema] tr[data-tecnico="A01"]').count() === 0, 'A01 no sale entre los técnicos')
+  // 137: A02 está fuera de la nómina; se agrega desde «Fuera de la nómina» y pasa a la tabla administrativa
+  ok(await p.locator('[data-esquema-administrativa] tr[data-tecnico="A02"]').count() === 0, 'A02 (sin marca) no está en la nómina')
+  await p.click('[data-fuera-nomina] button >> nth=0'); await p.click('[aria-label="Agregar A02 a la nómina"]'); await p.waitForSelector('text=Agregado a la nómina')
+  await p.waitForSelector('[data-esquema-administrativa] tr[data-tecnico="A02"]')
+  ok(true, 'A02 agregado a la nómina desde «Fuera de la nómina»')
+  await p.click('[aria-label="Quitar A02 de la nómina"]', { noWaitAfter: true }).catch(() => {})
   await p.click('[aria-label="Editar esquema A01"]')
   ok(await p.locator('text=Bono PISO 0').count() === 0, 'el administrativo no tiene bonos por piso')
   await p.fill('[aria-label="sueldo_base"]', '480'); await p.click('.fixed button:has-text("Guardar")'); await p.waitForSelector('text=Esquema guardado')

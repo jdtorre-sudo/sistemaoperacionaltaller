@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'En la nómina solo el personal del taller', sql: '137_personal_en_nomina.sql',
+    anadido: ['Marca «En la nómina» en cada ficha de personal: solo entran los marcados (operativos y administrativos del taller).', 'Esquema de pago → «Fuera de la nómina»: lista de fichas activas que no cobran aquí, con botón Agregar; y botón para quitar de la nómina.'],
+    quitado: ['Ya no entra a la nómina cualquier ficha con asistencia: usuarios de otras áreas (ventas externas, flota, RRHH, etc.) quedan fuera si no están marcados.'],
+    arreglo: [] },
   { fecha: '2026-12-31', titulo: 'Nómina en dos partes (operativa y administrativa) y reporte para RRHH', sql: '136_nomina_operativa_administrativa.sql',
     anadido: ['La nómina del período se ve en dos partes: Operativa (técnicos, con pisos) y Administrativa (controlistas, bodega, oficina: sueldo + horas extras + incentivo + ajuste).',
       'Esquema de pago con una tabla para el sueldo del personal administrativo.',
