@@ -424,7 +424,7 @@ export const MANUAL: Grupo[] = [
       para: 'Calcular base, piso, horas extras e incentivos y enviar a RRHH.',
       flujo: ['Esquema de pago', 'Validar horas extras', 'Calcular nómina', 'Revisar', 'Excel RRHH', 'Cerrar'],
       pasos: ['Esquema de pago: base y bonos de cada técnico (una vez).', 'Nómina del período: fechas 24 a 23 → Calcular.', 'Revise y ajuste con motivo si hace falta.', 'Excel para RRHH → Cerrar nómina.'],
-      ojo: ['Piso 0 = 100 %, piso 1 = 120 %, piso 2 = 150 % del indicador.'] }
+      ojo: ['Solo entran los técnicos (ficha con tipo de personal «técnico»). Controlistas, bodega y oficina (administrativos) no tienen nómina en el sistema; si alguien sale aquí y no es técnico, revise su ficha en Maestros → Técnicos.', 'Piso 0 = 100 %, piso 1 = 120 %, piso 2 = 150 % del indicador.'] }
   ] },
 
   { titulo: 'Ventas y cartera', icono: 'fa-hand-holding-dollar', fichas: [

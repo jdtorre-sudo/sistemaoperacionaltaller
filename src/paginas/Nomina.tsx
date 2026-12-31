@@ -176,7 +176,7 @@ function Esquema() {
   const [esq, setEsq] = useState<Record<string, R>>({})
   const [ed, setEd] = useState<R | null>(null)
   const cargar = async () => {
-    const [t, e] = await Promise.all([supabase.from('tecnicos').select('id, codigo, nombres, cargo, especialidad, fecha_ingreso, activo').eq('activo', true).order('codigo'), supabase.from('tecnicos_nomina').select('*')])
+    const [t, e] = await Promise.all([supabase.from('tecnicos').select('id, codigo, nombres, cargo, especialidad, fecha_ingreso, activo').eq('activo', true).eq('tipo_personal', 'tecnico').order('codigo'), supabase.from('tecnicos_nomina').select('*')])
     setTecs((t.data || []) as R[]); setEsq(Object.fromEntries(((e.data || []) as R[]).map(x => [x.tecnico_id, x])))
   }
   useEffect(() => { void cargar() }, [])

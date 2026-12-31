@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Nómina: esquemas de pago solo de técnicos',
+    anadido: [],
+    quitado: ['La pestaña de esquemas de pago de la Nómina del taller ya no muestra al personal administrativo (controlistas, bodega, oficina).'],
+    arreglo: ['Un controlista registrado como administrativo aparecía en la lista de la nómina de técnicos.'] },
   { fecha: '2026-12-31', titulo: 'Fotos: reintento y aviso claro cuando Google Drive falla',
     anadido: ['Si Google Drive no responde bien al guardar o ver una foto, el sistema lo intenta 3 veces solo y, si sigue fallando, muestra lo que respondió Google (para saber si es permiso, autorización, límite del día o espacio lleno).'],
     quitado: [],
