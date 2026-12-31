@@ -342,6 +342,8 @@ Si ya tenía instalada la versión anterior (actas y OT), **no ejecute `INSTALAR
    Y otra con `base_de_datos/109_produccion_trabajos_carros.sql` → **Run** (solo lee: trabajos y carros atendidos por técnico para la imagen de WhatsApp de Producción. Debe decir *Listo 109*).
    Y otra con `base_de_datos/110_produccion_imagen.sql` → **Run** (solo lee: datos de las 2 imágenes de producción, Mecánica y Soldadura, con el motivo de las ausencias. Debe decir *Listo 110*).
    **121:** ejecute `base_de_datos/121_vendedor_por_cotizacion.sql` y suba el zip; solo quien tiene rol o permiso Ventas (no maestro ni gerente) cobra comisión de vendedor (121b: se corrigió para el permiso extra; volver a ejecutar el 121) y el vendedor se cambia en cada cotización. Prueba: `pruebas/prueba_121.sql` y `pruebas/prueba_121.cjs` (antes `preparar_121.sql`).
+   **136 (nómina operativa y administrativa + reporte para RRHH):** ejecute `base_de_datos/136_nomina_operativa_administrativa.sql` (dice *Listo 136*), suba el zip y presione Ctrl+Shift+R. Luego: Nómina → *Esquema de pago* → ponga el sueldo de cada administrativo; Maestros → Parámetros → `correo_rrhh` (correo de RRHH); Nómina → *Recalcular* el período. Prueba: `psql … -f pruebas/prueba_136.sql` y `node pruebas/prueba_136.cjs`.
+
    **135 (nómina solo de técnicos):** no tiene SQL; solo suba el zip.
 
    **134 (fotos: aviso claro de Google Drive):** no tiene SQL; solo suba el zip. Si una foto no se guarda, el aviso ahora dice entre paréntesis qué respondió Google; vea qué hacer en `docs/fotos_google_drive/GUIA.md` → *Si algo falla*.

@@ -421,10 +421,10 @@ export const MANUAL: Grupo[] = [
       pasos: ['Inicio → Sistema → Bitácora de cambios.', 'Arriba ve cuántas entregas, cosas añadidas, quitadas y arreglos hay.', 'Escriba en el buscador una palabra (ej. «actas») o el número de SQL (ej. «089»).', 'Use los botones Se añadió / Se quitó / Arreglos para ver solo eso.', 'Excel descarga la lista completa.'],
       ojo: ['Solo la ve el maestro.', 'Cada entrega nueva trae su línea en la bitácora: no hay que llenarla a mano.'] },
     { id: 'nomina', titulo: 'Nómina del taller', icono: 'fa-money-check-dollar', roles: ['maestro'], ruta: '/nomina',
-      para: 'Calcular base, piso, horas extras e incentivos y enviar a RRHH.',
-      flujo: ['Esquema de pago', 'Validar horas extras', 'Calcular nómina', 'Revisar', 'Excel RRHH', 'Cerrar'],
-      pasos: ['Esquema de pago: base y bonos de cada técnico (una vez).', 'Nómina del período: fechas 24 a 23 → Calcular.', 'Revise y ajuste con motivo si hace falta.', 'Excel para RRHH → Cerrar nómina.'],
-      ojo: ['Solo entran los técnicos (ficha con tipo de personal «técnico»). Controlistas, bodega y oficina (administrativos) no tienen nómina en el sistema; si alguien sale aquí y no es técnico, revise su ficha en Maestros → Técnicos.', 'Piso 0 = 100 %, piso 1 = 120 %, piso 2 = 150 % del indicador.'] }
+      para: 'Calcular la nómina del período en dos partes (operativa y administrativa) y enviarla a RRHH.',
+      flujo: ['Esquema de pago', 'Validar horas extras', 'Calcular nómina', 'Revisar las 2 partes', 'Reporte para RRHH', 'Cerrar'],
+      pasos: ['Esquema de pago: base y bonos de cada técnico, y el sueldo de cada administrativo (una vez).', 'Nómina del período: fechas 24 a 23 → Calcular.', 'Revise la parte Operativa (técnicos) y la Administrativa; ajuste con motivo si hace falta.', 'Reporte para RRHH: Descargar Excel → Copiar imagen → Escribir el correo (pegue la imagen y adjunte el Excel).', 'Cerrar nómina.'],
+      ojo: ['Operativa = fichas con tipo de personal «técnico» (con pisos por el indicador). Administrativa = «administrativo» (controlistas, bodega, oficina): sueldo + horas extras + incentivo + ajuste, sin pisos. Si alguien sale en la parte equivocada, cambie su tipo en Maestros → Técnicos y pulse Recalcular.', 'El correo de RRHH se pone una vez en Maestros → Parámetros → correo_rrhh.', 'El Excel para RRHH trae el detalle: cada hora extra, cada trabajo terminado por OT, los imprevistos y la asistencia día por día.', 'Si una ficha se desactiva, al recalcular queda fuera de la nómina (no suma) sin borrarse.', 'Piso 0 = 100 %, piso 1 = 120 %, piso 2 = 150 % del indicador.'] }
   ] },
 
   { titulo: 'Ventas y cartera', icono: 'fa-hand-holding-dollar', fichas: [

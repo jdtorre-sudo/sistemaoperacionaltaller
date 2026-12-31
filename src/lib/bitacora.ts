@@ -13,6 +13,14 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Nómina en dos partes (operativa y administrativa) y reporte para RRHH', sql: '136_nomina_operativa_administrativa.sql',
+    anadido: ['La nómina del período se ve en dos partes: Operativa (técnicos, con pisos) y Administrativa (controlistas, bodega, oficina: sueldo + horas extras + incentivo + ajuste).',
+      'Esquema de pago con una tabla para el sueldo del personal administrativo.',
+      'Botón «Reporte para RRHH»: imagen para pegar en el correo, Excel con el detalle (horas extras una por una, producción por OT, imprevistos y asistencia día por día) y correo listo con asunto y resumen.',
+      'Cada línea muestra los días del período: presente, atrasos, faltas, libres, vacaciones y licencias.',
+      'Parámetro correo_rrhh (a quién va el correo).'],
+    quitado: [],
+    arreglo: ['Si una ficha se desactiva, al recalcular el borrador su línea queda fuera de la nómina (no suma) sin borrarse.'] },
   { fecha: '2026-12-31', titulo: 'Nómina: esquemas de pago solo de técnicos',
     anadido: [],
     quitado: ['La pestaña de esquemas de pago de la Nómina del taller ya no muestra al personal administrativo (controlistas, bodega, oficina).'],
