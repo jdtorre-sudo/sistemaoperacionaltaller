@@ -10,10 +10,10 @@
 //                       Filtros opcionales: &estado=programado &dias=15
 //   ?recurso=ping                    Verifica conectividad y autenticación.
 //
-// Autenticación:
-//   Header `Authorization: Bearer <CLAVE>` o `X-Api-Key: <CLAVE>`
-//   Compara contra `SID_CONSULTA_API_KEY` (si existe en Cloudflare) o, si no se definió aparte, contra `SID_API_KEY`
-//   (o `SID_CRON_CLAVE`). Si ninguna está configurada, rechaza con 500 por seguridad.
+// Autenticación (opcional en pruebas):
+//   Solo exige clave si se define explícitamente `SID_CONSULTA_API_KEY` en Cloudflare.
+//   Si `SID_CONSULTA_API_KEY` no está configurada, permite consulta abierta de solo lectura.
+//   Cuando se configure, valida el header `Authorization: Bearer <CLAVE>` o `X-Api-Key: <CLAVE>`.
 
 const json = (cuerpo, estado = 200) =>
   new Response(JSON.stringify(cuerpo), {
@@ -25,7 +25,7 @@ const json = (cuerpo, estado = 200) =>
   })
 
 function claveEsperada(env) {
-  return String(env.SID_CONSULTA_API_KEY || env.SID_API_KEY || env.SID_CRON_CLAVE || '').trim()
+  return String(env.SID_CONSULTA_API_KEY || '').trim()
 }
 
 function tiempoConstanteIgual(a, b) {
@@ -67,13 +67,11 @@ export async function onRequestGet({ request, env }) {
   }
 
   const esperada = claveEsperada(env)
-  if (!esperada) {
-    return json({ status: 'error', error: 'Falta configurar SID_CONSULTA_API_KEY (o SID_API_KEY) en Cloudflare.' }, 500)
-  }
-
-  const recibida = extraerToken(request)
-  if (!recibida || !tiempoConstanteIgual(recibida, esperada)) {
-    return json({ status: 'error', error: 'No autorizado. Envía Authorization: Bearer <API_KEY> o X-Api-Key.' }, 401)
+  if (esperada) {
+    const recibida = extraerToken(request)
+    if (!recibida || !tiempoConstanteIgual(recibida, esperada)) {
+      return json({ status: 'error', error: 'No autorizado. Envía Authorization: Bearer <API_KEY> o X-Api-Key.' }, 401)
+    }
   }
 
   const url = new URL(request.url)
