@@ -58,6 +58,7 @@ function Periodo() {
   const abrir = async (n: R | null) => {
     setNom(n); setLineas(null); setRes(null)
     if (!n) { setLineas([]); return }
+    setPer([n.desde, n.hasta])   // 138: al abrir una nómina anterior, Recalcular trabaja sobre ESA nómina
     const [l, r, e, he] = await Promise.all([supabase.from('nomina_lineas').select('*').eq('nomina_id', n.id).order('especialidad').order('codigo'), rpc('resumen_nomina', { p_id: n.id }),
       supabase.from('tecnicos_nomina').select('*'), supabase.from('horas_extras').select('id', { count: 'exact', head: true }).eq('estado', 'registrada').eq('anulado', false).gte('fecha', n.desde).lte('fecha', n.hasta)])
     setLineas((l.data || []) as R[]); setRes(r); setEsq(Object.fromEntries(((e.data || []) as R[]).map(x => [x.tecnico_id, x]))); setHeSinValidar(he.count || 0)

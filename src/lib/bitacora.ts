@@ -13,6 +13,10 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Nómina: Recalcular sobre la nómina abierta',
+    anadido: [],
+    quitado: [],
+    arreglo: ['Al abrir una nómina desde «Nóminas anteriores», las fechas de arriba ahora cambian a las de esa nómina: «Recalcular» la recalcula a ella y no a otro período.'] },
   { fecha: '2026-12-31', titulo: 'En la nómina solo el personal del taller', sql: '137_personal_en_nomina.sql',
     anadido: ['Marca «En la nómina» en cada ficha de personal: solo entran los marcados (operativos y administrativos del taller).', 'Esquema de pago → «Fuera de la nómina»: lista de fichas activas que no cobran aquí, con botón Agregar; y botón para quitar de la nómina.'],
     quitado: ['Ya no entra a la nómina cualquier ficha con asistencia: usuarios de otras áreas (ventas externas, flota, RRHH, etc.) quedan fuera si no están marcados.'],
