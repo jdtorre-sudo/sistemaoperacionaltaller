@@ -6,13 +6,14 @@ import { supabase } from '../lib/supabase'
 import { subirFoto, urlFoto } from '../lib/fotos'
 import { useToast } from './ui'
 
-export type ColorPersona = 'verde' | 'amarillo' | 'rojo' | 'azul' | 'gris' | 'naranja'
+export type ColorPersona = 'verde' | 'amarillo' | 'rojo' | 'azul' | 'gris' | 'naranja' | 'violeta'
 export const COLOR_PERSONA: Record<ColorPersona, { anillo: string; fondo: string; texto: string; chip: string }> = {
   verde: { anillo: '#16a34a', fondo: '#dcfce7', texto: '#166534', chip: 'bg-green-600 text-white border-green-700' },
   amarillo: { anillo: '#eab308', fondo: '#fef9c3', texto: '#854d0e', chip: 'bg-yellow-400 text-slate-900 border-yellow-500' },
   rojo: { anillo: '#dc2626', fondo: '#fee2e2', texto: '#991b1b', chip: 'bg-red-600 text-white border-red-700' },
   azul: { anillo: '#2563eb', fondo: '#dbeafe', texto: '#1e3a8a', chip: 'bg-blue-600 text-white border-blue-700' },
   naranja: { anillo: '#f97316', fondo: '#ffedd5', texto: '#9a3412', chip: 'bg-orange-500 text-white border-orange-600' },
+  violeta: { anillo: '#7c3aed', fondo: '#ede9fe', texto: '#5b21b6', chip: 'bg-violet-600 text-white border-violet-700' },
   gris: { anillo: '#94a3b8', fondo: '#f1f5f9', texto: '#475569', chip: 'bg-slate-400 text-white border-slate-500' },
 }
 

@@ -13,6 +13,14 @@ export interface CambioBitacora {
 
 export const BITACORA: CambioBitacora[] = [
   // ───────────── Diciembre 2026 ─────────────
+  { fecha: '2026-12-31', titulo: 'Supervisor de reemplazo, horas en h:mm, unidades de medida y cambiar el trabajo en la OT', sql: '133',
+    anadido: ['Asistencia: marca «Supervisor de reemplazo» (botón SR). El técnico que cubre al supervisor ese día cuenta al 100 % en su productividad (sus horas presentes), siempre que un supervisor titular esté libre ese día. Sale en violeta en la asistencia y en el gráfico de producción.',
+      'Maestros → Técnicos: casilla «Supervisor de taller titular» (se marcaron solos los dos supervisores si están con su nombre). Se cargaron los días de diciembre pedidos para el técnico que reemplaza (4, 5, 9, 11, 12, 19, 20, 21, 24, 25 y 26).',
+      'Catálogos de trabajos (mecánica, soldadura y montacargas): el tiempo se escribe en horas y minutos (1:30), y muestra cómo lo entendió.',
+      'Maestros → Unidades de medida: UND, LT, GL, KG, M, M2 y las que se creen. Se usan en las solicitudes de compra y en los insumos de la bodega de soldadura.',
+      'OT → Editar trabajo → «Cambiar el trabajo»: se elige otro trabajo del tempario del mismo taller sin anular la línea; los técnicos se quedan y las horas se recalculan.'],
+    quitado: ['Escribir el tiempo del tempario en decimales (1,5). Igual se acepta, pero ahora se pide h:mm.', 'Anular y volver a poner una línea solo para corregir el trabajo elegido.'],
+    arreglo: [] },
   { fecha: '2026-12-31', titulo: 'Cierre de bodega de soldadura en la OT', sql: '132',
     anadido: ['Cuarto cierre de la OT: «Bodega de soldadura». Si la OT tiene insumos de la bodega de soldadura, el líder de soldadura los revisa y los cierra; después no se despachan, devuelven ni anulan insumos de soldadura. Para cerrar la OT hace falta este cierre cuando aplica.'],
     quitado: [],

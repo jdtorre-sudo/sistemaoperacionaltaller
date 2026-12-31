@@ -4,24 +4,10 @@
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
 import type { Elemento, Intervencion, Sistema, Taller } from '../../lib/tipos'
+import { leerCatalogo, type Catalogo } from '../../lib/tempario'
 import { Aviso, Cargando, Modal, useToast } from '../ui'
 import ListaIntervenciones from '../ListaIntervenciones'
 import { FormTrabajo, datosIniciales, paraGuardar, useBloqueTrabajo, type ContextoOT, type DatosTrabajo } from './Trabajos'
-
-interface Catalogo { sistemas: Sistema[]; elementos: Elemento[]; intervenciones: Intervencion[] }
-let memoria: Catalogo | null = null
-
-async function leerCatalogo(): Promise<Catalogo> {
-  if (memoria) return memoria
-  const sistemas = ok(await supabase.from('sistemas').select('*').eq('activo', true).order('orden').order('nombre')) as Sistema[]
-  const ids = sistemas.map(s => s.id)
-  const [el, iv] = await Promise.all([
-    supabase.from('elementos').select('*').in('sistema_id', ids).eq('activo', true).order('orden').order('nombre'),
-    supabase.from('intervenciones').select('*').in('sistema_id', ids).eq('activo', true).order('orden').order('nombre')
-  ])
-  memoria = { sistemas, elementos: ok(el) as Elemento[], intervenciones: ok(iv) as Intervencion[] }
-  return memoria
-}
 
 /** Para qué línea del chofer o hallazgo se abre (botón "Atender" / "Registrar trabajo"). */
 export interface Origen { taller: Taller; solicitud_id?: string; hallazgo_id?: string; texto?: string }

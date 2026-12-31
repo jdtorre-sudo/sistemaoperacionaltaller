@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { fecha, hoyISO } from '../lib/formato'
 import { fM, fN, leerSaldos, norm, pNum, type SaldoArticulo } from '../lib/inventario'
 import { rpc } from '../lib/personal'
+import { useUnidadesMedida } from '../lib/compras'
 import { exportarExcel } from '../lib/tableros'
 import { Aviso, BotonAnular, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { ChipsFiltro, Tarjeta } from '../components/TablaKardex'
@@ -154,6 +155,7 @@ function KardexArticulo({ art, movs, p }: { art: R; movs: R[]; p: ReturnType<typ
 
 function ModalArticulo({ art, onCerrar, onListo }: { art?: R; onCerrar: () => void; onListo: (m: string) => Promise<void> }) {
   const msg = useMensaje()
+  const medidas = useUnidadesMedida()
   const [v, setV] = useState({ codigo: art?.codigo || '', nombre: art?.nombre || '', tipo: art?.tipo || 'INSUMO', unidad: art?.unidad || 'UND', minimo: art?.minimo ? String(art.minimo) : '' })
   const [ocupado, setOcupado] = useState(false)
   async function guardar() {
@@ -172,7 +174,9 @@ function ModalArticulo({ art, onCerrar, onListo }: { art?: R; onCerrar: () => vo
       </div>
       <Campo etiqueta="Nombre"><input aria-label="Nombre" className="campo-texto" value={v.nombre} onChange={e => setV({ ...v, nombre: e.target.value })} /></Campo>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Unidad"><input aria-label="Unidad" className="campo-texto" value={v.unidad} onChange={e => setV({ ...v, unidad: e.target.value })} /></Campo>
+        <Campo etiqueta="Unidad"><select aria-label="Unidad" className="campo-texto" value={v.unidad} onChange={e => setV({ ...v, unidad: e.target.value })}>
+          {medidas.map(m => <option key={m.k} value={m.k}>{m.n} ({m.k})</option>)}
+          {!medidas.some(m => m.k === String(v.unidad).toUpperCase()) && <option value={v.unidad}>{v.unidad}</option>}</select></Campo>
         <Campo etiqueta="Mínimo (aviso para reponer)"><input aria-label="Mínimo" className="campo-texto" inputMode="decimal" value={v.minimo} onChange={e => setV({ ...v, minimo: e.target.value })} /></Campo>
       </div>
       {art && <div className="border-t border-slate-100 pt-3"><BotonAnular texto={art.inhabilitado ? 'Volver a habilitar' : 'Inhabilitar artículo'} ayuda={art.inhabilitado ? 'Motivo para habilitar' : 'Motivo para inhabilitar (obligatorio)'}

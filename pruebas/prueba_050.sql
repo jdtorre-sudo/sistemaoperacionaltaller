@@ -12,7 +12,7 @@ do $$ declare m text[]; ok boolean := false; begin
   assert m = array['GL','LT','UND'], 'se guarda como GL, LT y UND: ' || m::text;
   begin
     update compras_lineas set unidad = 'CAJA' where descripcion = 'Filtro' and solicitud_id = (select id from compras_solicitudes where justificacion = 'Prueba 050');
-  exception when others then ok := sqlerrm like 'La medida debe ser%'; end;
+  exception when others then ok := sqlerrm like 'La medida «CAJA» no está en la lista%'; end;  -- 133: la lista sale de Maestros → Unidades de medida
   assert ok, 'otra medida inventada se rechaza';
   raise notice 'PRUEBA 050 OK';
 end $$;

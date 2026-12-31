@@ -90,11 +90,11 @@ function Asistencia({ cat }: { cat: Catalogos }) {
       const o: Record<string, R> = {}
       for (const t of tecnicos) {
         const a = as.find(x => x.tecnico_id === t.id)
-        if (a) { o[t.id] = { estado: a.estado, turno_id: a.turno_id || '', hora_entrada: a.hora_entrada?.slice(0, 5) || '', hora_salida: a.hora_salida?.slice(0, 5) || '', horas_descuento: a.horas_descuento ? String(a.horas_descuento) : '', comentario: a.comentario || '' }; continue }
+        if (a) { o[t.id] = { estado: a.estado, turno_id: a.turno_id || '', hora_entrada: a.hora_entrada?.slice(0, 5) || '', hora_salida: a.hora_salida?.slice(0, 5) || '', horas_descuento: a.horas_descuento ? String(a.horas_descuento) : '', comentario: a.comentario || '', supervisor_reemplazo: !!a.supervisor_reemplazo }; continue }
         const au1 = au.find(x => x.tecnico_id === t.id)
         // Lunes a viernes: su turno base. Sábado y domingo: no le toca hasta que se marque.
         const base = turnos.find(x => x.id === t.turno_id && x.dias.includes(dsem)) || (dsem <= 5 ? turnos.find(x => x.dias.includes(dsem)) : null)
-        o[t.id] = { estado: au1 ? au1.tipo : base ? 'presente' : 'no_programado', turno_id: base?.id || '', hora_entrada: '', hora_salida: '', horas_descuento: '', comentario: au1 ? 'Ausencia aprobada' : '' }
+        o[t.id] = { estado: au1 ? au1.tipo : base ? 'presente' : 'no_programado', turno_id: base?.id || '', hora_entrada: '', hora_salida: '', horas_descuento: '', comentario: au1 ? 'Ausencia aprobada' : '', supervisor_reemplazo: false }
       }
       setFilas(o)
     })().catch(e => toast('No se pudo cargar', mensajeError(e), 'alerta'))
@@ -110,6 +110,10 @@ function Asistencia({ cat }: { cat: Catalogos }) {
     let h = r.hora_entrada && r.hora_salida ? horasTurno({ hora_inicio: r.hora_entrada, hora_fin: r.hora_salida, descanso_min: t?.descanso_min || 0 }) : t ? horasTurno(t) : 8
     h -= pNum(r.horas_descuento) || 0; return Math.max(h, 0)
   }
+  // 133: supervisor de reemplazo. Cuenta al 100 % solo si ese día un supervisor titular está libre.
+  const titularLibre = !!filas && tecnicos.some(t => t.supervisor_titular && ['dia_libre', 'vacaciones', 'licencia_medica', 'falta', 'no_programado'].includes(filas[t.id]?.estado))
+  const esReemplazo = (r: R) => !!r?.supervisor_reemplazo && ['presente', 'atraso', 'permiso'].includes(r.estado)
+  const colorDe = (r: R): ColorPersona => esReemplazo(r) && titularLibre ? 'violeta' : COLOR_ASIST[r.estado] || 'gris'
   const marcarTurno = (turnoId: string) => setFilas(f => { const n = { ...f! }; for (const t of vis) n[t.id] = { ...n[t.id], estado: 'presente', turno_id: turnoId }; return n })
   async function guardar() {
     if (!filas) return
@@ -140,8 +144,8 @@ function Asistencia({ cat }: { cat: Catalogos }) {
       {!filas ? <Cargando /> : !comoTabla ? (
         <div className="tarjeta p-3">
           <RejillaPersonas vacio={vis.length ? undefined : 'Nadie en este grupo.'}>{vis.map(t => { const r = filas[t.id]; const e = ESTADOS_ASIST.find(x => x.k === r.estado)
-            return <Personita key={t.id} nombre={t.nombres} codigo={t.codigo} foto={fotos[t.id]} color={COLOR_ASIST[r.estado] || 'gris'} onClick={() => setEditar(t.id)}
-              insignia={e?.corto} detalle={r.estado === 'presente' && horas(r) ? `${hm(horas(r))} h` : e?.n || r.estado} /> })}</RejillaPersonas>
+            return <Personita key={t.id} nombre={t.nombres} codigo={t.codigo} foto={fotos[t.id]} color={colorDe(r)} onClick={() => setEditar(t.id)}
+              insignia={esReemplazo(r) ? 'SR' : e?.corto} detalle={esReemplazo(r) ? 'Supervisor de reemplazo' : r.estado === 'presente' && horas(r) ? `${hm(horas(r))} h` : e?.n || r.estado} /> })}</RejillaPersonas>
         </div>
       ) : (
         <div className="tarjeta overflow-x-auto">
@@ -153,7 +157,9 @@ function Asistencia({ cat }: { cat: Catalogos }) {
                   <td className="p-2 whitespace-nowrap"><Pildora tipo="marino">{t.codigo}</Pildora> {t.nombres} <span className="text-slate-400">· {grupoPersona(cat, t)}</span></td>
                   <td className="p-2"><div className="flex flex-nowrap gap-1">{ESTADOS_ASIST.map(e => (
                     <button key={e.k} type="button" title={e.n} onClick={() => poner(t.id, 'estado', e.k)}
-                      className={'px-2 py-1 rounded-md text-[10px] font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.corto}</button>))}</div></td>
+                      className={'px-2 py-1 rounded-md text-[10px] font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.corto}</button>))}
+                    <button type="button" title="Supervisor de reemplazo" data-reemplazo={t.codigo} onClick={() => setFilas(f => ({ ...f!, [t.id]: { ...f![t.id], supervisor_reemplazo: !f![t.id].supervisor_reemplazo } }))}
+                      className={'px-2 py-1 rounded-md text-[10px] font-bold border ' + (r.supervisor_reemplazo ? 'bg-violet-600 text-white border-violet-700' : 'bg-white border-slate-200 text-slate-600')}>SR</button></div></td>
                   <td className="p-2"><select className="border border-slate-200 rounded-md px-1 py-1" value={r.turno_id} onChange={e => poner(t.id, 'turno_id', e.target.value)}><option value="">—</option>{turnos.map(x => <option key={x.id} value={x.id}>{nombreTurno(x)}</option>)}</select>{r.turno_id && <span className="ml-1"><MarcaJornada j={jornadaTurno(turnos.find(x => x.id === r.turno_id))} texto={false} /></span>}</td>
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_entrada} onChange={e => poner(t.id, 'hora_entrada', e.target.value)} /></td>
                   <td className="p-2"><input type="time" className="border border-slate-200 rounded-md px-1 py-1" value={r.hora_salida} onChange={e => poner(t.id, 'hora_salida', e.target.value)} /></td>
@@ -169,10 +175,15 @@ function Asistencia({ cat }: { cat: Catalogos }) {
         <Modal titulo={`${t.codigo} · ${t.nombres}`} icono="fa-user-clock" ancho="max-w-lg" onCerrar={() => setEditar(null)}
           pie={<button type="button" className="btn-rojo" onClick={() => setEditar(null)}>Listo</button>}>
           <div className="space-y-3" data-editar-asistencia={t.codigo}>
-            <div className="flex items-center gap-3"><Cara foto={fotos[t.id]} color={COLOR_ASIST[r.estado] || 'gris'} tam={56} /><div className="text-xs text-slate-500">{grupoPersona(cat, t)}<br />Toque el estado; se guarda con «Guardar asistencia».</div></div>
+            <div className="flex items-center gap-3"><Cara foto={fotos[t.id]} color={colorDe(r)} tam={56} /><div className="text-xs text-slate-500">{grupoPersona(cat, t)}<br />Toque el estado; se guarda con «Guardar asistencia».</div></div>
             <div className="grid grid-cols-2 gap-1.5">{ESTADOS_ASIST.map(e => (
               <button key={e.k} type="button" title={e.n} onClick={() => poner(t.id, 'estado', e.k)}
                 className={'px-2 py-2 rounded-lg text-xs font-bold border ' + (r.estado === e.k ? 'bg-industrial-navy text-white border-industrial-navy' : 'bg-white border-slate-200 text-slate-600')}>{e.n}</button>))}</div>
+            <label className={'flex items-start gap-2 rounded-lg border p-2 text-xs cursor-pointer ' + (r.supervisor_reemplazo ? 'border-violet-400 bg-violet-50' : 'border-slate-200')}>
+              <input type="checkbox" className="mt-0.5" data-check-reemplazo checked={!!r.supervisor_reemplazo} onChange={e => setFilas(f => ({ ...f!, [t.id]: { ...f![t.id], supervisor_reemplazo: e.target.checked } }))} />
+              <span><b className="text-violet-800">Supervisor de reemplazo</b> — hoy cubrió al supervisor de taller. Ese día cuenta al <b>100 %</b> en su productividad (no hace trabajos de mecánica),
+                siempre que un supervisor titular esté libre.{r.supervisor_reemplazo && !titularLibre && <span className="block text-amber-700 font-bold mt-1">Ojo: hoy ningún supervisor titular está libre en la asistencia, así que no contará al 100 %. Marque al supervisor como libre, o márquelos en Maestros → Técnicos (Supervisor de taller titular).</span>}</span>
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <Campo etiqueta="Turno"><select className="campo-texto" value={r.turno_id} onChange={e => poner(t.id, 'turno_id', e.target.value)}><option value="">—</option>{turnos.map(x => <option key={x.id} value={x.id}>{nombreTurno(x)}</option>)}</select></Campo>
               <Campo etiqueta="Descuento (h)"><input className="campo-texto" inputMode="decimal" value={r.horas_descuento} onChange={e => poner(t.id, 'horas_descuento', e.target.value)} /></Campo>
@@ -183,7 +194,7 @@ function Asistencia({ cat }: { cat: Catalogos }) {
             <p className="text-xs font-bold text-industrial-navy">Horas del día: {hm(horas(r))}</p>
           </div>
         </Modal>) })()}
-      <p className="text-[11px] text-slate-500">Estados: {ESTADOS_ASIST.map(e => `${e.corto} = ${e.n}`).join(' · ')}. Las horas salen del turno, o de la entrada y salida si se escriben, menos el descuento (atraso o permiso por horas).</p>
+      <p className="text-[11px] text-slate-500">Estados: {ESTADOS_ASIST.map(e => `${e.corto} = ${e.n}`).join(' · ')} · SR = Supervisor de reemplazo (violeta si un supervisor titular está libre: ese día cuenta al 100 %). Las horas salen del turno, o de la entrada y salida si se escriben, menos el descuento (atraso o permiso por horas).</p>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import type { Permiso } from '../lib/tipos'
 import { Aviso, TituloSeccion } from '../components/ui'
-import { ComponentesFicha, TiposParado, Clientes, Complejidades, Conductores, ConfiguracionesEjes, CentrosCosto, Feriados, ItemsChecklist, Proveedores, SistemasPreventivos, Tarifas, Tecnicos, TiposVehiculo, Vehiculos } from './Catalogos'
+import { ComponentesFicha, TiposParado, UnidadesMedida, Clientes, Complejidades, Conductores, ConfiguracionesEjes, CentrosCosto, Feriados, ItemsChecklist, Proveedores, SistemasPreventivos, Tarifas, Tecnicos, TiposVehiculo, Vehiculos } from './Catalogos'
 import Turnos from './Turnos'
 import CatalogoTrabajos, { CatalogoMontacargas } from './CatalogoTrabajos'
 import Usuarios from './Usuarios'
@@ -36,6 +36,7 @@ const PESTANAS: Pestana[] = [
   { k: 'planes', n: 'Planes preventivos (recetas)', icono: 'fa-list-check', grupo: 'Trabajos', c: PlanesPreventivos },
   { k: 'proveedores', n: 'Proveedores', icono: 'fa-store', grupo: 'Otros', c: Proveedores },
   { k: 'listas', n: 'Listas', icono: 'fa-list-ul', grupo: 'Otros', c: Listas },
+  { k: 'unidades', n: 'Unidades de medida', icono: 'fa-ruler-combined', grupo: 'Otros', c: UnidadesMedida },
   { k: 'checklist', n: 'Checklist de accesorios', icono: 'fa-clipboard-check', grupo: 'Otros', c: ItemsChecklist },
   { k: 'parametros', n: 'Parámetros y clave', icono: 'fa-sliders', grupo: 'Otros', c: Parametros, ver: (_, m) => m },
   { k: 'exportacion', n: 'Exportación y bitácora', icono: 'fa-file-export', grupo: 'Otros', c: Exportacion, ver: (_, m) => m },

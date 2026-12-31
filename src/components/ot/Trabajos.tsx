@@ -5,7 +5,8 @@ import { cargarCatalogos } from '../../lib/catalogos'
 import { useSesion } from '../../lib/sesion'
 import { useEffect, useState } from 'react'
 import { supabase, ok, mensajeError } from '../../lib/supabase'
-import type { Tecnico, Taller } from '../../lib/tipos'
+import type { Intervencion, Sistema, Tecnico, Taller } from '../../lib/tipos'
+import { leerCatalogo, type Catalogo } from '../../lib/tempario'
 import { ESTADOS_TRABAJO, MATERIALES, ORIGENES_TRABAJO, estadoTrabajo, horasTxt, nombreMaterial, nombreOrigenTrabajo,
   type Hallazgo, type Imprevisto, type Solicitud, type Trabajo } from '../../lib/ot'
 import { Aviso, Campo, Modal, Pildora, useToast } from '../ui'
@@ -495,22 +496,82 @@ export function ModalNoRealizado({ trabajos, ctx, inicial, onCerrar, onListo, ti
   )
 }
 
+const sinTilde = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const hmTxt = (h: number | string) => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }
+
+/** 133: buscar otro trabajo del tempario (mismo taller y mismo tipo de equipo) para cambiar la línea. */
+function ElegirOtroTrabajo({ t, onElegir, onCancelar }: { t: Trabajo; onElegir: (i: Intervencion, s: Sistema, elemento_id: string) => void; onCancelar: () => void }) {
+  const [cat, setCat] = useState<Catalogo | null>(null)
+  const [q, setQ] = useState('')
+  const [sisId, setSisId] = useState(t.sistema_id)
+  const [elem, setElem] = useState(t.elemento_id || '')
+  useEffect(() => { void leerCatalogo().then(setCat) }, [])
+  if (!cat) return <p className="text-xs text-slate-400">Cargando el tempario…</p>
+  const actual = cat.sistemas.find(s => s.id === t.sistema_id)
+  const equipo = actual?.equipo || 'camion'
+  const sistemas = cat.sistemas.filter(s => s.taller === t.taller && (s.equipo || 'camion') === equipo)
+  const palabras = sinTilde(q).split(/\s+/).filter(Boolean)
+  const lista = palabras.length
+    ? cat.intervenciones.filter(i => { const s = sistemas.find(x => x.id === i.sistema_id); return !!s && palabras.every(p => sinTilde(`${s.nombre} ${i.nombre} ${i.grupo || ''} ${i.codigo || ''}`).includes(p)) }).slice(0, 60)
+    : cat.intervenciones.filter(i => i.sistema_id === sisId)
+  const elementos = cat.elementos.filter(e => e.sistema_id === sisId)
+  return (
+    <div className="rounded-lg border border-slate-200 p-2 space-y-2 text-xs" data-elegir-otro-trabajo>
+      <div className="flex flex-wrap gap-2">
+        <input aria-label="Buscar el trabajo nuevo" className="campo-texto flex-1 min-w-[12rem]" placeholder="Buscar el trabajo correcto (ej. bomba de agua)…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
+        {!palabras.length && <select aria-label="Sistema" className="campo-texto w-auto" value={sisId} onChange={e => { setSisId(e.target.value); setElem('') }}>
+          {sistemas.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>}
+        {!palabras.length && elementos.length > 0 && <select aria-label="Elemento" className="campo-texto w-auto" value={elem} onChange={e => setElem(e.target.value)}>
+          <option value="">Sin elemento</option>{elementos.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>}
+        <button type="button" className="btn-gris" onClick={onCancelar}>Cancelar</button>
+      </div>
+      <div className="max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 border border-slate-100 rounded-lg">
+        {!lista.length && <p className="p-2 text-slate-400 italic">No hay trabajos con esas palabras en este taller.</p>}
+        {lista.filter(i => i.id !== t.intervencion_id || (elem || null) !== (t.elemento_id || null)).map(i => { const s = sistemas.find(x => x.id === i.sistema_id)!
+          return <button key={i.id} type="button" data-opcion-trabajo={i.nombre} className="w-full text-left px-2 py-1.5 hover:bg-blue-50 flex justify-between gap-2"
+            onClick={() => onElegir(i, s, palabras.length ? '' : elem)}>
+            <span>{palabras.length > 0 && <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">{s.nombre}</span>}<b className="text-slate-800">{i.nombre}</b></span>
+            <span className="text-slate-500 whitespace-nowrap">{hmTxt(i.horas_estandar)} h</span></button> })}
+      </div>
+    </div>
+  )
+}
+
 /** Ventana "Editar registro de trabajo". */
 export function ModalEditarTrabajo({ t, ctx, aplicaComplejidad, onCerrar, onListo }: { t: Trabajo; ctx: ContextoOT; aplicaComplejidad: boolean; onCerrar: () => void; onListo: () => void }) {
   const toast = useToast()
   const [d, setD] = useState(datosDeTrabajo(t))
   const [error, setError] = useState('')
+  // 133: cambiar el trabajo (la intervención) sin anular la línea
+  const [cambiar, setCambiar] = useState(false)
+  const [nuevo, setNuevo] = useState<{ inv: Intervencion; sis: Sistema; elemento_id: string } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const puedeCambiar = t.estado !== 'no_realizado'
   return (
     <Modal titulo={`Editar registro de trabajo #${t.numero_linea}`} icono="fa-pen-to-square" onCerrar={onCerrar}
-      pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button><button className="btn-azul" onClick={async () => {
+      pie={<><button className="btn-gris" onClick={onCerrar}>Cancelar</button><button className="btn-azul" data-guardar-edicion disabled={ocupado} onClick={async () => {
         setError('')
         const r = paraGuardar(d, t.taller); if (r.error) return setError(r.error)
-        try { ok(await supabase.rpc('guardar_trabajo', { p: { ...r.p, id: t.id } })); toast('Registro actualizado', 'Los cambios se guardaron correctamente.'); onListo() }
-        catch (e) { setError(mensajeError(e)) }
+        setOcupado(true)
+        try {
+          if (nuevo) ok(await supabase.rpc('cambiar_intervencion_trabajo', { p_id: t.id, p_intervencion: nuevo.inv.id, p_elemento: nuevo.elemento_id || null }))
+          ok(await supabase.rpc('guardar_trabajo', { p: { ...r.p, id: t.id } }))
+          toast('Registro actualizado', nuevo ? `Ahora el trabajo es “${nuevo.inv.nombre}”.` : 'Los cambios se guardaron correctamente.'); onListo()
+        } catch (e) { setError(mensajeError(e)) } finally { setOcupado(false) }
       }}>Guardar cambios</button></>}>
-      <p className="text-xs font-bold text-slate-700">{t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
-      <FormTrabajo d={d} set={setD} ctx={ctx} taller={t.taller} aplicaComplejidad={aplicaComplejidad} horasUnitarias={Number(t.horas_unitarias)}
-        bloque={t.modo_horas === 'bloques' ? Number(t.horas_unitarias) : undefined} horasTempario={t.horas_tempario} />
+      <div className="flex flex-wrap items-center gap-2">
+        <p className={'text-xs font-bold ' + (nuevo ? 'text-slate-400 line-through' : 'text-slate-700')}>{t.sistema_nombre.toUpperCase()} {'>'} {t.elemento_nombre || '—'} {'>'} {t.intervencion_nombre}</p>
+        {puedeCambiar && !cambiar && !nuevo && <button type="button" className="btn-gris !py-1 !text-[11px]" data-cambiar-trabajo onClick={() => setCambiar(true)}><i className="fa-solid fa-right-left" />Cambiar el trabajo</button>}
+      </div>
+      {nuevo && <div className="rounded-lg border border-blue-300 bg-blue-50 p-2 text-xs space-y-1.5" data-trabajo-nuevo>
+        <p><b className="text-industrial-blue">Nuevo trabajo:</b> {nuevo.sis.nombre.toUpperCase()} {'>'} <b>{nuevo.inv.nombre}</b> · tempario {hmTxt(nuevo.inv.horas_estandar)} h
+          <button type="button" className="ml-2 text-industrial-red font-bold hover:underline" onClick={() => { setNuevo(null); setCambiar(false) }}>Deshacer</button></p>
+        <p className="text-slate-500">Se guarda al tocar «Guardar cambios». Los técnicos y su reparto se quedan; las horas se recalculan con el nuevo tiempo.</p>
+      </div>}
+      {cambiar && !nuevo && <ElegirOtroTrabajo t={t} onElegir={(inv, sis, elemento_id) => { setNuevo({ inv, sis, elemento_id }); setCambiar(false) }} onCancelar={() => setCambiar(false)} />}
+      <FormTrabajo d={d} set={setD} ctx={ctx} taller={t.taller} aplicaComplejidad={nuevo ? nuevo.sis.aplica_complejidad : aplicaComplejidad}
+        horasUnitarias={nuevo && t.modo_horas !== 'bloques' ? Number(nuevo.inv.horas_estandar) : Number(t.horas_unitarias)}
+        bloque={t.modo_horas === 'bloques' ? Number(t.horas_unitarias) : undefined} horasTempario={nuevo ? Number(nuevo.inv.horas_estandar) : t.horas_tempario} />
       {error && <Aviso tipo="mal">{error}</Aviso>}
     </Modal>
   )

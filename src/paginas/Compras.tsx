@@ -6,7 +6,7 @@ import { useSesion } from '../lib/sesion'
 import { cargarCatalogos } from '../lib/catalogos'
 import { fecha, nombreTaller } from '../lib/formato'
 import { fM, fN, leerSaldos, type SaldoArticulo } from '../lib/inventario'
-import { MEDIDAS_COMPRA, PRIORIDADES, TIPOS_COMPRA, medidaCompra, accion, estadoCompra, leerCompras, nombreTipoCompra, type Compra } from '../lib/compras'
+import { PRIORIDADES, useUnidadesMedida, TIPOS_COMPRA, medidaCompra, accion, estadoCompra, leerCompras, nombreTipoCompra, type Compra } from '../lib/compras'
 import { exportarExcel, exportarPDF, leer, type Kpi, type Seccion } from '../lib/tableros'
 import { Aviso, Campo, Cargando, Modal, Pildora, TituloSeccion, useMensaje, useToast } from '../components/ui'
 import { supabase } from '../lib/supabase'
@@ -126,6 +126,7 @@ export function ModalSolicitud({ ot, inicial, sugeridas, destinoInicial, onCerra
   const msg = useMensaje()
   const { tiene } = useSesion()
   const P = usePermisosCompra()
+  const medidas = useUnidadesMedida()
   // 101: bodega que recibe la compra. El bodeguero de soldadura siempre pide para su bodega; los demás eligen.
   const [destino, setDestino] = useState<'matriz' | 'soldadura'>(P.soloSoldadura ? 'soldadura' : inicial?.c.bodega_destino || destinoInicial || 'matriz')
   const [arts, setArts] = useState<SaldoArticulo[]>([])
@@ -204,8 +205,8 @@ export function ModalSolicitud({ ot, inicial, sugeridas, destinoInicial, onCerra
             <input aria-label="Artículo o descripción" className={"campo-texto col-span-12 " + (conUnidad ? "md:col-span-3" : "md:col-span-5")} list="dl-art-compra" placeholder="Artículo del kardex o descripción libre (servicio, herramienta…)" value={l.texto} onChange={e => poner(i, 'texto', e.target.value)} />
             <input aria-label="Cantidad" className="campo-texto col-span-3 md:col-span-1 text-right" inputMode="decimal" value={l.cantidad} onChange={e => poner(i, 'cantidad', e.target.value)} />
             <select aria-label="Medida" className="campo-texto col-span-2 md:col-span-1 !px-1" value={l.unidad} onChange={e => poner(i, 'unidad', e.target.value)}>
-              {MEDIDAS_COMPRA.map(m => <option key={m.k} value={m.k}>{m.n}</option>)}
-              {!MEDIDAS_COMPRA.some(m => m.k === l.unidad) && <option value={l.unidad}>{l.unidad} (antes)</option>}
+              {medidas.map(m => <option key={m.k} value={m.k}>{m.n}</option>)}
+              {!medidas.some(m => m.k === l.unidad) && <option value={l.unidad}>{l.unidad} (antes)</option>}
             </select>
             <select aria-label="Tipo de la línea" className="campo-texto col-span-3 md:col-span-2 !px-1" value={l.tipo} onChange={e => poner(i, 'tipo', e.target.value)}>{TIPOS_COMPRA.map(t => <option key={t.k} value={t.k}>{t.n}</option>)}</select>
             {conUnidad && <input aria-label="Para qué unidad" className="campo-texto col-span-4 md:col-span-2" list="dl-veh-compra" placeholder="Unidad (ej. DP176)" value={l.veh} onChange={e => poner(i, 'veh', e.target.value.toUpperCase())} />}

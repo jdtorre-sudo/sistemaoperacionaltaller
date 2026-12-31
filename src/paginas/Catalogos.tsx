@@ -419,6 +419,7 @@ export const Tecnicos = () => <PantallaCatalogo tabla="tecnicos" titulo="Técnic
     { k: 'saldo_vacaciones_inicial', n: 'Saldo de vacaciones al arranque (días)', tipo: 'numero', enLista: false, ayuda: 'Días de vacaciones pendientes a la fecha de abajo. Desde ahí se suman 15 días por año y se resta lo tomado.' },
     { k: 'saldo_vacaciones_fecha', n: 'Fecha de ese saldo', tipo: 'fecha', enLista: false },
     { k: 'saldo_libres_inicial', n: 'Días libres a favor al arranque', tipo: 'numero', enLista: false, ayuda: 'Feriados trabajados que todavía no se han devuelto.' },
+    { k: 'supervisor_titular', n: 'Supervisor de taller titular', tipo: 'si_no', enLista: false, ayuda: 'Marque a los supervisores titulares (133). El día que uno de ellos está libre, quien lo reemplaza (marcado en la asistencia como «Supervisor de reemplazo») cuenta al 100 % en su productividad.' },
     { k: 'usuario_id', n: 'Usuario vinculado', tipo: 'seleccion', opciones: opcionesUsuarios, mostrar: (f, c) => c.usuarios.find(u => u.id === f.usuario_id)?.nombre_completo || '—' },
     { k: 'activo', n: 'Activo', tipo: 'si_no' }
   ]}
@@ -577,6 +578,12 @@ export const Feriados = () => <PantallaCatalogo tabla="feriados" titulo="Feriado
 export const TiposParado = () => <PantallaCatalogo tabla="parados_tipos" titulo="Tipos de daño de parados" orden="orden" permiso="maestro"
   subtitulo="Cada tipo tiene sus días estándar de reparación: con ellos se calcula el atraso en la tabla de parados."
   campos={[{ k: 'nombre', n: 'Tipo de daño', requerido: true, mayusculas: true }, { k: 'dias_estandar', n: 'Días estándar', tipo: 'numero', requerido: true }, { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]} />
+
+export const UnidadesMedida = () => <PantallaCatalogo tabla="unidades_medida" titulo="Unidades de medida" orden="orden" permiso="editar_catalogos"
+  subtitulo="Las medidas que se pueden elegir en las solicitudes de compra y en los insumos de la bodega de soldadura (UND, LT, GL, KG, M, M2…). No se borran: se desactivan."
+  campos={[{ k: 'codigo', n: 'Código', requerido: true, mayusculas: true, ayuda: 'Corto, ej. KG, M2, ROLLO. Es lo que sale en la solicitud.' },
+    { k: 'nombre', n: 'Nombre', requerido: true, ayuda: 'Ej. Kilogramo, Metro cuadrado.' }, { k: 'orden', n: 'Orden', tipo: 'numero' }, { k: 'activo', n: 'Activo', tipo: 'si_no' }]}
+  nuevo={{ activo: true, orden: '100' }} />
 
 export const ComponentesFicha = () => <PantallaCatalogo tabla="componentes_ficha" titulo="Componentes de la ficha técnica" orden="orden" permiso="maestro"
   subtitulo="Lo que se anota en la ficha técnica de cada modelo (aceites, filtros…). “Se cambia con” une el componente con el mantenimiento preventivo: así Compras sabe cuánto piden los mantenimientos próximos."

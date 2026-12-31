@@ -32,7 +32,7 @@ export function BotonesExportar({ excel, pdf, deshabilitado }: { excel: () => vo
 }
 
 /** Gráfico de barras simple (SVG), en el azul institucional como el portal del técnico. */
-export function Barras({ datos, unidad = 'h', alto = 220, color = '#1e3a8a' }: { datos: { k: string; v: number; t?: string }[]; unidad?: string; alto?: number; color?: string }) {
+export function Barras({ datos, unidad = 'h', alto = 220, color = '#1e3a8a' }: { datos: { k: string; v: number; t?: string; c?: string }[]; unidad?: string; alto?: number; color?: string }) {
   if (!datos.length) return <p className="text-xs text-slate-400">Sin datos en el período.</p>
   const W = Math.max(560, datos.length * 34), H = alto, pad = { l: 36, r: 8, t: 14, b: 34 }
   const max = Math.max(1, ...datos.map(d => d.v)), paso = niceStep(max), tope = Math.ceil(max / paso) * paso
@@ -44,7 +44,7 @@ export function Barras({ datos, unidad = 'h', alto = 220, color = '#1e3a8a' }: {
         {marcas.map(v => <g key={v}><line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#f1f5f9" /><text x={pad.l - 6} y={y(v) + 3} fontSize="10" textAnchor="end" fill="#94a3b8">{Math.round(v * 10) / 10}</text></g>)}
         {datos.map((d, i) => {
           const w = Math.min(bw * 0.7, 46), x = pad.l + i * bw + (bw - w) / 2, h = Math.max(0, y(0) - y(d.v))
-          return <g key={i}><rect x={x} y={y(d.v)} width={w} height={h} rx={5} fill={color}><title>{`${d.t || d.k}: ${d.v.toLocaleString('es-EC', { maximumFractionDigits: 2 })} ${unidad}`}</title></rect>
+          return <g key={i}><rect x={x} y={y(d.v)} width={w} height={h} rx={5} fill={d.c || color}><title>{`${d.t || d.k}: ${d.v.toLocaleString('es-EC', { maximumFractionDigits: 2 })} ${unidad}`}</title></rect>
             <text x={x + w / 2} y={H - pad.b + 14} fontSize="9.5" textAnchor="middle" fill="#64748b">{d.k}</text></g>
         })}
       </svg>

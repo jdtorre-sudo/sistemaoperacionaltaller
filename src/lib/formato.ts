@@ -39,6 +39,19 @@ export function hm(horas?: number | string | null): string {
   return `${neg ? '-' : ''}${h.toLocaleString('es-EC')}:${String(m).padStart(2, '0')}`
 }
 
+/** 133: lee un tiempo escrito en horas y minutos: "1:30" → 1.5, "0:20" → 0.333, "2" → 2.
+ *  También acepta "1h30", "45m" y, por si acaso, decimales con coma o punto ("1,5"). null si no se entiende. */
+export function leerHm(t?: string | number | null): number | null {
+  const s = String(t ?? '').trim().toLowerCase().replace(/\s+/g, '')
+  if (!s) return null
+  let m = s.match(/^(\d+)[:h](\d{1,2})?m?$/)
+  if (m) { const min = Number(m[2] || 0); if (min > 59) return null; return Math.round((Number(m[1]) + min / 60) * 1000) / 1000 }
+  m = s.match(/^(\d+)m(in)?$/)
+  if (m) return Math.round(Number(m[1]) / 60 * 1000) / 1000
+  const n = Number(s.replace(',', '.'))
+  return isNaN(n) || n < 0 ? null : Math.round(n * 1000) / 1000
+}
+
 /** Día (diurno y sábados) o noche (nocturno y domingos): cruza la medianoche o es solo de domingo. */
 export function jornadaTurno(t?: { hora_inicio: string; hora_fin: string; dias?: number[] } | null): 'dia' | 'noche' | null {
   if (!t) return null

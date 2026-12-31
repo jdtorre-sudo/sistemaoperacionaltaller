@@ -7,7 +7,7 @@ import * as XLSX from 'xlsx'
 import { supabase, ok, mensajeError } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { invalidarCatalogos } from '../lib/catalogos'
-import { hoyISO, nombreTaller } from '../lib/formato'
+import { hm, hoyISO, leerHm, nombreTaller } from '../lib/formato'
 import type { Elemento, Intervencion, Sistema, SistemaPreventivo, Taller } from '../lib/tipos'
 import { Aviso, Campo, Cargando, Modal, Pildora, useToast } from '../components/ui'
 import ListaIntervenciones from '../components/ListaIntervenciones'
@@ -327,24 +327,44 @@ function ModalElemento({ e: inicial, onGuardar, onCerrar, error }: { e: Partial<
   )
 }
 
+/** 133: casilla para escribir un tiempo en horas:minutos; muestra cómo lo entendió. */
+function EntradaHm({ valor, onChange, requerido, data }: { valor: string; onChange: (v: string) => void; requerido?: boolean; data?: string }) {
+  const h = leerHm(valor)
+  return (
+    <div className="flex items-center gap-2">
+      <input required={requerido} className="campo-texto font-bold w-32" placeholder="h:mm (ej. 1:30)" value={valor} data-entrada-hm={data} onChange={e => onChange(e.target.value)} />
+      <span className="text-xs text-slate-500">{valor.trim() === '' ? 'horas:minutos' : h == null ? <b className="text-red-600">No se entiende: escriba 1:30</b>
+        : <>= <b>{Math.floor(h)} h {Math.round((h - Math.floor(h)) * 60)} min</b></>}</span>
+    </div>
+  )
+}
+
 function ModalIntervencion({ i: inicial, preventivos, sistemas, onGuardar, onCerrar, error }: { i: Partial<Intervencion>; preventivos: SistemaPreventivo[]; sistemas: Sistema[]; onGuardar: (i: Partial<Intervencion>) => void; onCerrar: () => void; error: string }) {
-  const [i, setI] = useState({ ...inicial, horas_estandar: inicial.horas_estandar ?? ('' as unknown as number) })
+  const [i, setI] = useState(inicial)
+  // 133: el tiempo se escribe en horas y minutos (1:30), no en decimales
+  const [hs, setHs] = useState(inicial.horas_estandar != null ? hm(inicial.horas_estandar) : '')
+  const [h4, setH4] = useState(inicial.horas_4x4 != null ? hm(inicial.horas_4x4) : '')
+  const [errH, setErrH] = useState('')
   const esMc = sistemas.find(s => s.id === i.sistema_id)?.equipo === 'montacargas'
-  const n4 = (v: unknown) => { const s = String(v ?? '').replace(',', '.').trim(); return s === '' || isNaN(Number(s)) ? null : Number(s) }
   return (
     <Modal titulo={i.id ? 'Editar intervención' : 'Nueva intervención'} icono="fa-clock" onCerrar={onCerrar} pie={<PieGuardar onCerrar={onCerrar} form="f-intervencion" />}>
       <form id="f-intervencion" className="space-y-4" onSubmit={ev => {
         ev.preventDefault()
-        onGuardar({ id: i.id, sistema_id: i.sistema_id, nombre: i.nombre?.trim(), horas_estandar: Number(String(i.horas_estandar).replace(',', '.')), sistema_preventivo_id: i.sistema_preventivo_id || null, orden: Number(i.orden) || 0, activo: i.activo,
-          grupo: i.grupo?.trim() || null, codigo: i.codigo?.trim() || null, nota: i.nota?.trim() || null, ...(esMc ? { horas_4x4: n4(i.horas_4x4) } : {}) })
+        const horas = leerHm(hs), horas4 = h4.trim() ? leerHm(h4) : null
+        if (horas == null) return setErrH('Escriba el tiempo en horas y minutos, ej. 1:30 (una hora y media) o 0:20 (veinte minutos).')
+        if (h4.trim() && horas4 == null) return setErrH('El tiempo Hangcha 4x4 no se entiende: escríbalo como 1:30.')
+        setErrH('')
+        onGuardar({ id: i.id, sistema_id: i.sistema_id, nombre: i.nombre?.trim(), horas_estandar: horas, sistema_preventivo_id: i.sistema_preventivo_id || null, orden: Number(i.orden) || 0, activo: i.activo,
+          grupo: i.grupo?.trim() || null, codigo: i.codigo?.trim() || null, nota: i.nota?.trim() || null, ...(esMc ? { horas_4x4: horas4 } : {}) })
       }}>
         <Campo etiqueta="Nombre de la intervención *"><input required autoFocus className="campo-texto" placeholder="Ej. Resoldar" value={i.nombre || ''} onChange={x => setI({ ...i, nombre: x.target.value })} /></Campo>
-        <Campo etiqueta="Tiempo estándar (horas-hombre totales) *" ayuda="Si el trabajo exige dos personas, ponga el tiempo ya multiplicado (ej. 2 h × 2 personas = 4).">
-          <input required className="campo-texto font-bold" inputMode="decimal" value={i.horas_estandar ?? ''} onChange={x => setI({ ...i, horas_estandar: x.target.value as unknown as number })} />
+        <Campo etiqueta="Tiempo estándar en horas:minutos (horas-hombre totales) *" ayuda="Ej. 1:30 = una hora y media; 0:20 = veinte minutos. Si el trabajo exige dos personas, ponga el tiempo ya multiplicado (ej. 2:00 × 2 personas = 4:00).">
+          <EntradaHm valor={hs} onChange={setHs} requerido data="horas-estandar" />
         </Campo>
-        {esMc && <Campo etiqueta="Tiempo Hangcha 4x4 (opcional)" ayuda="Si el montacargas es Hangcha 4x4 se usa este tiempo. Vacío = el mismo tiempo normal.">
-          <input className="campo-texto font-bold" inputMode="decimal" data-horas-4x4 value={i.horas_4x4 ?? ''} onChange={x => setI({ ...i, horas_4x4: x.target.value as unknown as number })} />
+        {esMc && <Campo etiqueta="Tiempo Hangcha 4x4 en horas:minutos (opcional)" ayuda="Si el montacargas es Hangcha 4x4 se usa este tiempo. Vacío = el mismo tiempo normal.">
+          <EntradaHm valor={h4} onChange={setH4} data="horas-4x4" />
         </Campo>}
+        {errH && <Aviso tipo="mal">{errH}</Aviso>}
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Grupo (opcional)" ayuda="Sub-categoría para ordenar la cápsula (ej. Checklist)."><input className="campo-texto" value={i.grupo || ''} onChange={x => setI({ ...i, grupo: x.target.value })} /></Campo>
           <Campo etiqueta="Código (opcional)"><input className="campo-texto" value={i.codigo || ''} onChange={x => setI({ ...i, codigo: x.target.value })} /></Campo>
@@ -374,15 +394,15 @@ function ModalCatalogo({ d, taller, edita, error, onCerrar, onAgregar }: {
   onAgregar: (sistema_id: string, elemento: string, nombre: string, horas: number) => Promise<boolean>
 }) {
   const activos = d.sistemas.filter(s => s.activo)
-  const [f, setF] = useState({ sistema_id: activos[0]?.id || '', elemento: '', nombre: '', horas: '1.0' })
+  const [f, setF] = useState({ sistema_id: activos[0]?.id || '', elemento: '', nombre: '', horas: '1:00' })
   return (
     <Modal titulo="Gestión de catálogo extensible" icono="fa-sliders" ancho="max-w-2xl" onCerrar={onCerrar} pie={<button className="btn-gris" onClick={onCerrar}>Cerrar</button>}>
       <p className="text-xs text-slate-500">Aquí puede ver la estructura de elementos e intervenciones de {nombreTaller(taller).toLowerCase()} y agregar nuevas intervenciones con su tiempo estándar en horas.</p>
       {edita && (
         <form className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3" onSubmit={async e => {
           e.preventDefault()
-          const h = Number(f.horas.replace(',', '.'))
-          if (!f.nombre.trim() || isNaN(h)) return
+          const h = leerHm(f.horas)
+          if (!f.nombre.trim() || h == null) return
           if (await onAgregar(f.sistema_id, f.elemento.trim(), f.nombre.trim(), h)) setF({ ...f, nombre: '' })
         }}>
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Agregar nueva intervención al catálogo</h4>
@@ -390,7 +410,7 @@ function ModalCatalogo({ d, taller, edita, error, onCerrar, onAgregar }: {
             <Campo etiqueta="Componente"><select className="campo-texto" value={f.sistema_id} onChange={e => setF({ ...f, sistema_id: e.target.value })}>{activos.map(s => <option key={s.id} value={s.id}>{s.nombre.toUpperCase()}</option>)}</select></Campo>
             <Campo etiqueta="Elemento específico (opcional)"><input className="campo-texto" placeholder="Ej. Bisagras (si es nuevo, se crea)" value={f.elemento} onChange={e => setF({ ...f, elemento: e.target.value })} /></Campo>
             <Campo etiqueta="Nombre de intervención"><input required className="campo-texto" placeholder="Ej. Refuerzo especial" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} /></Campo>
-            <Campo etiqueta="Tiempo estándar (horas)"><input required className="campo-texto" inputMode="decimal" value={f.horas} onChange={e => setF({ ...f, horas: e.target.value })} /></Campo>
+            <Campo etiqueta="Tiempo estándar (horas:minutos, ej. 1:30)"><EntradaHm valor={f.horas} onChange={v => setF({ ...f, horas: v })} requerido data="horas-nueva" /></Campo>
           </div>
           <div className="flex justify-end"><button className="btn-rojo">Agregar al catálogo</button></div>
         </form>

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Módulo de compras: estados, tipos y lecturas.
+import { useEffect, useState } from 'react'
 import { supabase, ok } from './supabase'
 import { rpc } from './personal'
 
@@ -17,12 +18,28 @@ export const TIPOS_COMPRA = [
 ]
 /** Medida de lo que se pide en una línea (050): unidades, litros o galones. */
 export const MEDIDAS_COMPRA = [{ k: 'UND', n: 'Unidades' }, { k: 'LT', n: 'Litros' }, { k: 'GL', n: 'Galones' }]
+/** 133: unidades de medida activas de Maestros → Unidades de medida (si no se pueden leer, las tres de siempre). */
+let unidadesMemoria: { k: string; n: string }[] | null = null
+export function useUnidadesMedida() {
+  const [u, setU] = useState<{ k: string; n: string }[]>(unidadesMemoria || MEDIDAS_COMPRA)
+  useEffect(() => {
+    if (unidadesMemoria) return
+    supabase.from('unidades_medida').select('codigo, nombre').eq('activo', true).order('orden').order('codigo').then(r => {
+      const l = (r.data || []).map(x => ({ k: String(x.codigo).toUpperCase(), n: x.nombre }))
+      if (l.length) { unidadesMemoria = l; setU(l) }
+    })
+  }, [])
+  return u
+}
 /** Lleva una medida escrita a mano (UNIDAD, LITROS, GAL…) a UND, LT o GL; si no se reconoce, la deja como está. */
 export function medidaCompra(t?: string | null) {
   const x = String(t || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '')
   if (!x || /^(U|UN|UND|UNDS|UNID|UNIDAD|UNIDADES)$/.test(x)) return 'UND'
   if (/^(L|LT|LTS|LTR|LITRO|LITROS)$/.test(x)) return 'LT'
   if (/^(GL|GLS|GAL|GALON|GALONES)$/.test(x)) return 'GL'
+  if (/^(KG|KGS|KILO|KILOS|KILOGRAMO|KILOGRAMOS)$/.test(x)) return 'KG'
+  if (/^(M|MT|MTS|METRO|METROS)$/.test(x)) return 'M'
+  if (/^(M2|M²|MT2|METRO CUADRADO|METROS CUADRADOS)$/.test(x)) return 'M2'
   return x
 }
 export const nombreTipoCompra = (k: string) => TIPOS_COMPRA.find(e => e.k === k)?.n || k

@@ -56,7 +56,7 @@ export function ProduccionTecnico({ tecnicoId, corte }: { tecnicoId?: string; co
     const kpis: [string, string | number][] = [['Técnico', nombre], ['Producción acumulada (h estándar)', Number(d.horas)], ['Trabajos realizados', Number(d.trabajos)],
       ['Imprevistos aprobados (h)', Number(d.imprevistos)], ['Horas presentes', Number(d.presentes)], ['Utilización %', d.utilizacion == null ? '—' : Number(d.utilizacion)]]
     const sec = [{ titulo: 'Producción por día', cab: ['Fecha', 'Horas estándar', 'Trabajos', 'Imprevistos (h)', 'Horas presentes', 'Asistencia'], num: [1, 2, 3, 4],
-      filas: datos.map(x => [fecha(x.fecha), Number(x.horas), Number(x.trabajos), Number(x.imprevistos), x.presentes == null ? '' : Number(x.presentes), x.estado || '']) }]
+      filas: datos.map(x => [fecha(x.fecha), Number(x.horas), Number(x.trabajos), Number(x.imprevistos), x.presentes == null ? '' : Number(x.presentes), (x.estado || '') + (x.reemplazo ? ' · supervisor de reemplazo' : '')]) }]
     return { kpis, sec }
   }
   return (
@@ -74,7 +74,8 @@ export function ProduccionTecnico({ tecnicoId, corte }: { tecnicoId?: string; co
         </div>
         <div className="tarjeta p-4 space-y-2">
           <h3 className="font-extrabold text-industrial-navy text-sm">Evolución diaria de horas estándar acreditadas</h3>
-          <Barras datos={grafico.map(x => ({ k: fCorta(x.fecha), v: Number(x.horas), t: fecha(x.fecha) }))} />
+          <Barras datos={grafico.map(x => ({ k: fCorta(x.fecha), v: Number(x.horas), t: fecha(x.fecha) + (x.reemplazo ? ' · supervisor de reemplazo (100 %)' : ''), c: x.reemplazo ? '#7c3aed' : undefined }))} />
+          {Number(d.dias_reemplazo) > 0 && <p className="text-[11px] text-violet-700 font-bold" data-dias-reemplazo><i className="fa-solid fa-user-tie mr-1" />Barras violetas: {d.dias_reemplazo} día(s) como supervisor de reemplazo. Esos días cuentan al 100 % (sus horas presentes).</p>}
         </div>
         <Aviso tipo="info"><b>Aclaración:</b> la producción estándar suma los tiempos de referencia de los trabajos terminados (su parte, si fueron varios técnicos). No son horas reloj ni define por sí sola bonificaciones; los imprevistos aprobados no le restan producción.</Aviso>
       </>}
